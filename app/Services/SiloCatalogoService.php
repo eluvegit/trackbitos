@@ -157,6 +157,45 @@ class SiloCatalogoService
             $sentencias++;
         }
 
-        return ['sentencias' => $sentencias, 'copia_previa' => $copiaPrevia];
+        // El volcado trae DROP + CREATE con el esquema de cuando se generó:
+        // una réplica antigua deja las tablas sin las columnas de migraciones
+        // posteriores (que CI4 sigue dando por aplicadas). Se reaplican aquí.
+        $reaplicadas = $this->reaplicarMigracionesPosteriores($contenido);
+
+        return ['sentencias' => $sentencias, 'copia_previa' => $copiaPrevia, 'migraciones_reaplicadas' => $reaplicadas];
+    }
+
+    /**
+     * Vuelve a ejecutar el up() de las migraciones de Silo más nuevas que la
+     * `version_esquema` de la réplica restaurada. Devuelve las aplicadas.
+     *
+     * @return list<string>
+     */
+    private function reaplicarMigracionesPosteriores(string $contenido): array
+    {
+        $cabecera = strtok($contenido, "\n");
+        $json     = json_decode((string) substr($cabecera, strpos($cabecera, '{') ?: 0), true);
+        $version  = is_array($json) ? (string) ($json['version_esquema'] ?? '') : '';
+
+        $aplicadas = [];
+        foreach (glob(APPPATH . 'Database/Migrations/*.php') ?: [] as $fichero) {
+            if (!preg_match('/^(\d{4}-\d{2}-\d{2}-\d{6})_(\w+)\.php$/', basename($fichero), $m)) {
+                continue;
+            }
+            [, $v, $clase] = $m;
+            if (($version !== '' && strcmp($v, $version) <= 0) || stripos((string) file_get_contents($fichero), 'silo_') === false) {
+                continue;
+            }
+            require_once $fichero;
+            $fqcn = 'App\\Database\\Migrations\\' . $clase;
+            try {
+                (new $fqcn())->up();
+                $aplicadas[] = "{$v}_{$clase}";
+            } catch (\Throwable $e) {
+                log_message('warning', "Silo restaurar: {$clase} no se pudo reaplicar: " . $e->getMessage());
+            }
+        }
+
+        return $aplicadas;
     }
 }

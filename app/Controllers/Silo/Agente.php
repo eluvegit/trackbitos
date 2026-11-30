@@ -112,7 +112,7 @@ class Agente extends BaseController
             $resueltas[] = [
                 'unidad_id'    => (int) $unidad['id'],
                 'nivel'        => (int) $unidad['nivel'],
-                'espejo_de'    => $unidad['espejo_de'] !== null ? (int) $unidad['espejo_de'] : null,
+                'espejo_de'    => ($unidad['espejo_de'] ?? null) !== null ? (int) $unidad['espejo_de'] : null,
                 'numero'       => (int) $unidad['numero'],
                 'etiqueta'     => $unidad['etiqueta'],
                 'ruta_montaje' => $unidad['ruta_montaje'],

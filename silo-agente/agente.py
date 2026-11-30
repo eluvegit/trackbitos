@@ -89,10 +89,14 @@ def api_post(config: dict, ruta: str, cuerpo: dict) -> dict:
     except urllib.error.HTTPError as e:
         cuerpo_error = e.read().decode("utf-8", errors="replace")
         try:
-            mensaje = json.loads(cuerpo_error).get("error", cuerpo_error)
+            datos_error = json.loads(cuerpo_error)
+            if isinstance(datos_error, dict):
+                mensaje = datos_error.get("error") or datos_error.get("message") or cuerpo_error
+            else:
+                mensaje = str(datos_error)
         except json.JSONDecodeError:
             mensaje = cuerpo_error
-        raise RuntimeError(f"HTTP {e.code} en {ruta}: {mensaje}") from e
+        raise RuntimeError(f"HTTP {e.code} en {ruta}: {str(mensaje)[:2000]}") from e
     except urllib.error.URLError as e:
         raise RuntimeError(f"no se pudo conectar con {config.get('api_base')}: {e.reason}") from e
 
@@ -138,10 +142,14 @@ def api_post_multipart(config: dict, ruta: str, campos: dict, archivo_campo: str
     except urllib.error.HTTPError as e:
         cuerpo_error = e.read().decode("utf-8", errors="replace")
         try:
-            mensaje = json.loads(cuerpo_error).get("error", cuerpo_error)
+            datos_error = json.loads(cuerpo_error)
+            if isinstance(datos_error, dict):
+                mensaje = datos_error.get("error") or datos_error.get("message") or cuerpo_error
+            else:
+                mensaje = str(datos_error)
         except json.JSONDecodeError:
             mensaje = cuerpo_error
-        raise RuntimeError(f"HTTP {e.code} en {ruta}: {mensaje}") from e
+        raise RuntimeError(f"HTTP {e.code} en {ruta}: {str(mensaje)[:2000]}") from e
     except urllib.error.URLError as e:
         raise RuntimeError(f"no se pudo conectar con {config.get('api_base')}: {e.reason}") from e
 

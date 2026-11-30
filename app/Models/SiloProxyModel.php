@@ -54,8 +54,21 @@ class SiloProxyModel extends Model
      */
     public function tieneProxiesReales(int $piezaId): bool
     {
-        return $this->where('pieza_id', $piezaId)
+        $filas = $this->select('url')->where('pieza_id', $piezaId)
             ->like('url', 'assets/silo/proxies/', 'after')
-            ->countAllResults() > 0;
+            ->findAll();
+        if ($filas === []) {
+            return false;
+        }
+
+        // Las filas pueden venir de una réplica restaurada (o de otro
+        // servidor) sin los .webp en este disco: entonces no los "tiene".
+        foreach ($filas as $f) {
+            if (!is_file(FCPATH . ltrim((string) $f['url'], '/'))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

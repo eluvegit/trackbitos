@@ -609,6 +609,11 @@ $colorStockFv = ['cero' => 'var(--fv-bad)', 'bajo' => 'var(--fv-warn)', 'ok' => 
                     <pre class="fv-cmd"><span>trackbitos subir</span><button class="fv-ibtn" type="button" data-copiar aria-label="Copiar"><i class="bi bi-copy"></i></button></pre>
                     <?php if ($bloqueo['forzable']): ?>
                         <button class="fv-link" type="button" data-bs-toggle="modal" data-bs-target="#modalForzarSesion"><i class="bi bi-lock"></i> Esa copia ya no existe: forzar cierre</button>
+                    <?php else: ?>
+                        <?php // La sesión va atada a una descarga (lo normal tras `trackbitos bajar`): se fuerza desde la descarga, que se lleva la sesión por delante. Sin esto el panel «sesión» tapaba el de «descarga» y no quedaba ningún botón. ?>
+                        <?php foreach ($pendientes as $p): ?>
+                            <button class="fv-link" type="button" data-bs-toggle="modal" data-bs-target="#modalForzar<?= $p['id'] ?>"><i class="bi bi-lock"></i> La copia de <?= esc($p['maquina']) ?> ya no existe: forzar cierre</button>
+                        <?php endforeach; ?>
                     <?php endif; ?>
 
                 <?php elseif ($est === 'descarga'): ?>
