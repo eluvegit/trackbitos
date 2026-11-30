@@ -962,6 +962,8 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     $routes->POST('pedido/(:num)/datos', 'PedidosController::editarDatos/$1');
     $routes->POST('pedido/(:num)/estado', 'PedidosController::cambiarEstado/$1');
     $routes->POST('pedido/(:num)/cargar-placa', 'Web::pedidoCargarACarrito/$1');
+    // Todos los de "Para impresión" de golpe (modo=todo|faltan).
+    $routes->POST('pedidos/cargar-placa', 'Web::pedidosParaImpresionACarrito');
     // Los .blend vigentes de sus piezas en un zip (p. ej. para un diorama).
     $routes->GET('pedido/(:num)/blends', 'PedidosController::descargarBlends/$1');
     $routes->POST('pedido/(:num)/borrar', 'PedidosController::borrar/$1');

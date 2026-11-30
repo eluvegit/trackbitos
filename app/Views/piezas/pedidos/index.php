@@ -145,7 +145,13 @@
                 <span class="badge text-bg-<?= $coloresColumna[$estado] ?>">&nbsp;</span>
                 <span class="fw-semibold"><?= esc($columna['titulo']) ?></span>
                 <span class="badge bg-body-secondary text-body-secondary border ms-auto"><?= $columna['total'] ?></span>
+                <?php if ($estado === 'para_impresion' && $columna['pedidos']): ?>
+                    <?= view('piezas/pedidos/_cargar_para_impresion', ['pedidos' => $columna['pedidos']]) ?>
+                <?php endif; ?>
             </div>
+            <?php if ($estado === 'para_impresion' && $columna['pedidos']): ?>
+                <div class="d-md-none mb-2"><?= view('piezas/pedidos/_cargar_para_impresion', ['pedidos' => $columna['pedidos'], 'ancho' => true]) ?></div>
+            <?php endif; ?>
 
             <?php if (empty($columna['pedidos'])): ?>
                 <p class="text-muted small">Nada aquí.</p>

@@ -100,7 +100,13 @@
                 <div class="pp-col-h d-none d-md-flex">
                     <span class="fv-estado <?= $tonos[$estado] ?>"><span><?= esc($columna['titulo']) ?></span></span>
                     <span class="n"><?= $columna['total'] ?></span>
+                    <?php if ($estado === 'para_impresion' && $columna['pedidos']): ?>
+                        <?= view('piezas/pedidos/_cargar_para_impresion', ['pedidos' => $columna['pedidos']]) ?>
+                    <?php endif; ?>
                 </div>
+                <?php if ($estado === 'para_impresion' && $columna['pedidos']): ?>
+                    <div class="d-md-none"><?= view('piezas/pedidos/_cargar_para_impresion', ['pedidos' => $columna['pedidos'], 'ancho' => true]) ?></div>
+                <?php endif; ?>
                 <?php if (empty($columna['pedidos'])): ?>
                     <p class="fv-vacio">Nada aquí.</p>
                 <?php endif; ?>

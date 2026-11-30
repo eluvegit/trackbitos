@@ -2615,27 +2615,82 @@ class Web extends BaseController
             return redirect()->to(site_url('piezas/pedidos'))->with('error', 'Ese pedido ya no existe.');
         }
 
-        $lineas = (new \App\Models\PiezaPedidoLineaModel())->where('pedido_id', $pedidoId)->findAll();
-
-        $versionIds = [];
-        $sinVersion = 0;
-        $sinStl     = 0;
-        foreach ($lineas as $linea) {
-            $version = $linea['variante_id'] ? $this->versionParaImprimir((int) $linea['variante_id']) : null;
-            if (!$version) {
-                $sinVersion++;
-                continue;
-            }
-            if ($this->servicio->stlsConFicheroDe((int) $version['id']) === []) {
-                $sinStl++;
-            }
-            $versionIds[] = (int) $version['id'];
-        }
-
-        if ($versionIds === []) {
+        $aviso = $this->cargarPedidosEnCarrito([$pedidoId], false);
+        if ($aviso === null) {
             return redirect()->to(site_url('piezas/pedido/' . $pedidoId))
                 ->with('error', 'Ninguna línea de este pedido tiene una versión para imprimir.');
         }
+
+        return redirect()->to(site_url('piezas/galeria'))->with('success', $aviso);
+    }
+
+    /**
+     * Lo mismo que pedidoCargarACarrito() pero con TODOS los pedidos de la
+     * columna "Para impresión" de golpe, para no ir uno a uno. modo=faltan
+     * se queda solo con las líneas a las que aún les faltan unidades
+     * (cantidad_completada < cantidad); modo=todo, con todas.
+     */
+    public function pedidosParaImpresionACarrito()
+    {
+        $soloFaltan = $this->request->getPost('modo') === 'faltan';
+        $pedidoIds = array_map('intval', array_column(
+            (new \App\Models\PiezaPedidoModel())->select('id')->where('estado', 'para_impresion')->findAll(),
+            'id'
+        ));
+        if ($pedidoIds === []) {
+            return redirect()->to(site_url('piezas/pedidos'))->with('error', 'No hay pedidos en "Para impresión".');
+        }
+
+        $aviso = $this->cargarPedidosEnCarrito($pedidoIds, $soloFaltan);
+        if ($aviso === null) {
+            return redirect()->to(site_url('piezas/pedidos'))->with('error', $soloFaltan
+                ? 'A ningún pedido de "Para impresión" le faltan piezas con versión para imprimir.'
+                : 'Ninguna línea de los pedidos de "Para impresión" tiene una versión para imprimir.');
+        }
+
+        return redirect()->to(site_url('piezas/galeria'))->with('success', $aviso);
+    }
+
+    /**
+     * Vuelca en la placa actual las piezas de unos pedidos: por cada línea
+     * con variante viva busca la versión que se ofrece para imprimir
+     * (versionParaImprimir) y la añade, tenga STL o no. Se SUMA a lo que ya
+     * hubiera en la placa. Con $soloFaltan se saltan las líneas que ya
+     * tienen todas sus unidades hechas, y los pedidos que no aporten nada
+     * no se enlazan a la placa. Devuelve el aviso, o null si no se añadió
+     * ninguna versión (ni nueva ni ya presente).
+     */
+    private function cargarPedidosEnCarrito(array $pedidoIds, bool $soloFaltan): ?string
+    {
+        $lineaModel = new \App\Models\PiezaPedidoLineaModel();
+
+        $versionIds = [];
+        $pedidosUsados = [];
+        $sinVersion = 0;
+        $sinStl     = 0;
+        foreach ($pedidoIds as $pedidoId) {
+            foreach ($lineaModel->where('pedido_id', $pedidoId)->findAll() as $linea) {
+                if ($soloFaltan && (int) $linea['cantidad_completada'] >= (int) $linea['cantidad']) {
+                    continue;
+                }
+                $version = $linea['variante_id'] ? $this->versionParaImprimir((int) $linea['variante_id']) : null;
+                if (!$version) {
+                    $sinVersion++;
+                    continue;
+                }
+                if (!in_array((int) $version['id'], $versionIds, true)
+                    && $this->servicio->stlsConFicheroDe((int) $version['id']) === []) {
+                    $sinStl++;
+                }
+                $versionIds[] = (int) $version['id'];
+                $pedidosUsados[] = (int) $pedidoId;
+            }
+        }
+
+        if ($versionIds === []) {
+            return null;
+        }
+        $versionIds = array_values(array_unique($versionIds));
 
         $carrito = $this->carritoActual();
         $pedidos = (array) session(self::SESION_CARRITO_PEDIDOS_ORIGEN);
@@ -2646,26 +2701,28 @@ class Web extends BaseController
             $pedidos = [];
         }
 
-        $nuevas = array_values(array_diff(array_unique($versionIds), $carrito));
+        $nuevas = array_values(array_diff($versionIds, $carrito));
         $this->carritoGuardar(array_merge($carrito, $nuevas));
         // Igual que placaCargar() con SESION_CARRITO_ORIGEN: se recuerda de
         // qué pedidos sale esto para que la placa que se registre a
         // continuación quede enlazada a todos, sin ningún cálculo de cobertura.
-        $pedidos[] = $pedidoId;
+        $pedidos = array_merge($pedidos, $pedidosUsados);
         session()->set(self::SESION_CARRITO_PEDIDOS_ORIGEN, array_values(array_unique(array_map('intval', $pedidos))));
 
-        $yaEstaban = count(array_unique($versionIds)) - count($nuevas);
+        $yaEstaban = count($versionIds) - count($nuevas);
+        $numPedidos = count(array_unique($pedidosUsados));
         $aviso = count($nuevas) . ' pieza(s) añadida(s) a la placa actual'
+            . (count($pedidoIds) > 1 ? ' de ' . $numPedidos . ' pedido(s)' : '')
             . ($yaEstaban > 0 ? ' (' . $yaEstaban . ' ya estaban)' : '')
             . '. Ahora lleva ' . (count($carrito) + count($nuevas)) . '.';
         if ($sinStl > 0) {
             $aviso .= ' ' . $sinStl . ' sin STL todavía (genéralos en local).';
         }
         if ($sinVersion > 0) {
-            $aviso .= ' ' . $sinVersion . ' sin versión para imprimir.';
+            $aviso .= ' ' . $sinVersion . ' línea(s) sin versión para imprimir.';
         }
 
-        return redirect()->to(site_url('piezas/galeria'))->with('success', $aviso);
+        return $aviso;
     }
 
     /**
