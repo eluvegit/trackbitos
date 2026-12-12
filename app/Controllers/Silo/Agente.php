@@ -496,6 +496,60 @@ class Agente extends BaseController
         return $this->response->setJSON($copia->plan($unidad));
     }
 
+    /**
+     * `silo --alta` con un disco que ya es de una unidad existente (lleva su
+     * `.silo_unit.json`, o se elige de las que no tienen disco): lo vincula
+     * y mide. `{ total_bytes, etiqueta_volumen?, serie? }`.
+     */
+    public function vincular(int $id)
+    {
+        $unidad = $this->unidadModel->find($id);
+        $copia  = new SiloCopiaService();
+        if (!$unidad || !$copia->esDestino($unidad)) {
+            return $this->response->setJSON(['error' => 'No es una unidad de copia (nivel 2/3 o espejo).'])->setStatusCode(404);
+        }
+
+        $body  = $this->cuerpoJson();
+        $total = (int) ($body['total_bytes'] ?? 0);
+        if ($total <= 0) {
+            return $this->response->setJSON(['error' => 'total_bytes no válido.'])->setStatusCode(422);
+        }
+
+        return $this->response->setJSON($copia->vincular(
+            $unidad,
+            $total,
+            trim((string) ($body['etiqueta_volumen'] ?? '')) ?: null,
+            trim((string) ($body['serie'] ?? '')) ?: null
+        ));
+    }
+
+    /**
+     * `silo --alta` con un USB nuevo: crea la unidad y la vincula a ese
+     * disco en el mismo paso. `{ nivel, etiqueta, agrupador?, espejo_de?,
+     * tipo_fisico?, total_bytes, etiqueta_volumen?, serie? }`.
+     */
+    public function alta()
+    {
+        $body  = $this->cuerpoJson();
+        $total = (int) ($body['total_bytes'] ?? 0);
+        if ($total <= 0) {
+            return $this->response->setJSON(['error' => 'total_bytes no válido.'])->setStatusCode(422);
+        }
+
+        $r = (new SiloCopiaService())->darDeAlta(
+            (int) ($body['nivel'] ?? 0),
+            trim((string) ($body['etiqueta'] ?? '')),
+            trim((string) ($body['agrupador'] ?? '')) ?: null,
+            (int) ($body['espejo_de'] ?? 0) ?: null,
+            $body['tipo_fisico'] ?? null,
+            $total,
+            trim((string) ($body['etiqueta_volumen'] ?? '')) ?: null,
+            trim((string) ($body['serie'] ?? '')) ?: null
+        );
+
+        return $this->response->setJSON($r)->setStatusCode(isset($r['error']) ? 422 : 200);
+    }
+
     /** El agente terminó con esa unidad: qué quedó completo, qué no y qué sobra. */
     public function resultadoCopia(int $id)
     {

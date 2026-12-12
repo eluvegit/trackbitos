@@ -222,6 +222,13 @@ class SiloCopiaService
             $hechas++;
         }
 
+        // Avance parcial durante la pasada (`silo --copiar` avisa tras cada
+        // carpeta copiada): solo marca las completas, sin evento ni resumen;
+        // el informe entero llega al terminar el USB.
+        if (!empty($body['parcial'])) {
+            return ['ok' => true, 'marcadas' => $hechas];
+        }
+
         $faltan    = (array) ($body['faltan'] ?? []);
         $errores   = (array) ($body['errores'] ?? []);
         $sobrantes = (array) ($body['sobrantes'] ?? []);
@@ -279,6 +286,101 @@ class SiloCopiaService
         return $out;
     }
 
+    /**
+     * Lo que se deja sin llenar en cada disco al medirlo: ficheros de
+     * control (manifiesto, réplica del catálogo), el redondeo por clúster
+     * de exFAT/FAT (cada fichero ocupa clústeres enteros) y algo de aire.
+     * 512 MB + 1 % del total: ~1,1 GB en un USB de 64, ~5,5 GB en 500.
+     */
+    public const RESERVA_FIJA_BYTES = 512 * 1024 * 1024;
+    public const RESERVA_PROPORCION = 0.01;
+
+    public static function capacidadUtil(int $totalBytes): int
+    {
+        return max(0, $totalBytes - self::RESERVA_FIJA_BYTES - (int) round($totalBytes * self::RESERVA_PROPORCION));
+    }
+
+    /**
+     * Vincula el disco físico conectado a esta unidad (`silo --alta`): su
+     * capacidad útil medida pasa a ser la que usa el reparto y la unidad
+     * entra en el reparto y en `silo --copiar`. Rellena la identificación
+     * física con la etiqueta y el nº de serie del volumen solo si estaba
+     * vacía (no pisa lo escrito a mano). Avisa si lo que ya le asignó el
+     * reparto no cabe en el disco real.
+     *
+     * @return array{unidad: array, capacidad_bytes: int, antes_bytes: ?int, usado_bytes: int, no_cabe: bool, fichero_control: array}
+     */
+    public function vincular(array $unidad, int $totalBytes, ?string $etiquetaVolumen, ?string $serie): array
+    {
+        $util  = self::capacidadUtil($totalBytes);
+        $antes = $unidad['capacidad_bytes'] !== null ? (int) $unidad['capacidad_bytes'] : null;
+        $datos = ['capacidad_bytes' => $util, 'vinculada_en' => date('Y-m-d H:i:s')];
+
+        if (trim((string) ($unidad['identificacion_fisica'] ?? '')) === '') {
+            $partes = [];
+            if ($etiquetaVolumen) {
+                $partes[] = 'Volumen «' . $etiquetaVolumen . '»';
+            }
+            if ($serie) {
+                $partes[] = 'nº de serie del volumen ' . $serie;
+            }
+            $partes[] = round($totalBytes / 1e9, 1) . ' GB reales';
+            $datos['identificacion_fisica'] = implode(' · ', $partes);
+        }
+
+        $this->unidadModel->update((int) $unidad['id'], $datos);
+        $usado = $this->ubicacionModel->sumaTamanoPorUnidad((int) $unidad['id']);
+        $unidad = $this->unidadModel->find((int) $unidad['id']);
+
+        return [
+            'unidad'          => $this->resumenUnidad($unidad),
+            'capacidad_bytes' => $util,
+            'antes_bytes'     => $antes,
+            'usado_bytes'     => $usado,
+            'no_cabe'         => $usado > $util,
+            'fichero_control' => json_decode((string) $unidad['fichero_control'], true) ?: [],
+        ];
+    }
+
+    /**
+     * Alta de una unidad de copia desde el agente, con su disco delante
+     * (`silo --alta`): crea la unidad y la vincula a ese disco en el mismo
+     * paso. Nivel 2 (año), 3 (temática; `agrupador` opcional = solo esa
+     * categoría) o espejo de un Maestro (`espejo_de`, nivel 1).
+     *
+     * @return array{error?: string}|array
+     */
+    public function darDeAlta(int $nivel, string $etiqueta, ?string $agrupador, ?int $espejoDe, ?string $tipoFisico, int $totalBytes, ?string $etiquetaVolumen, ?string $serie): array
+    {
+        if ($espejoDe !== null) {
+            $maestro = $this->unidadModel->find($espejoDe);
+            if (!$maestro || (int) $maestro['nivel'] !== 1 || $maestro['espejo_de'] !== null) {
+                return ['error' => 'La unidad de la que sería espejo no es un Maestro.'];
+            }
+            $nivel = 1;
+        } elseif (!in_array($nivel, [2, 3], true)) {
+            return ['error' => 'Nivel inválido: 2 (año), 3 (temática) o espejo de un Maestro.'];
+        }
+
+        if ($etiqueta === '') {
+            return ['error' => 'Falta la etiqueta.'];
+        }
+        if ($this->unidadModel->where('etiqueta', $etiqueta)->countAllResults() > 0) {
+            return ['error' => "Ya hay una unidad con la etiqueta «{$etiqueta}»."];
+        }
+        if (!in_array($tipoFisico, ['usb', 'hdd_interno', 'hdd_externo'], true)) {
+            $tipoFisico = 'usb';
+        }
+        $agrupador = $nivel === 3 && $agrupador ? $this->silo->slugify($agrupador) : null;
+
+        $nueva = $this->silo->crearUnidad($nivel, $etiqueta, $agrupador, null, null, $tipoFisico);
+        if ($espejoDe !== null) {
+            $this->unidadModel->update((int) $nueva['id'], ['espejo_de' => $espejoDe]);
+        }
+
+        return $this->vincular($this->unidadModel->find((int) $nueva['id']), $totalBytes, $etiquetaVolumen, $serie);
+    }
+
     private function resumenUnidad(array $u): array
     {
         return [
@@ -288,6 +390,7 @@ class SiloCopiaService
             'etiqueta'        => $u['etiqueta'],
             'espejo_de'       => $u['espejo_de'] !== null ? (int) $u['espejo_de'] : null,
             'capacidad_bytes' => $u['capacidad_bytes'] !== null ? (int) $u['capacidad_bytes'] : null,
+            'vinculada'       => ($u['vinculada_en'] ?? null) !== null,
             'ruta_montaje'    => $u['ruta_montaje'],
             'buckets'         => $this->silo->comprimirAnios($this->bucketModel->bucketsDe((int) $u['id'])),
         ];

@@ -237,7 +237,7 @@
             <details>
                 <summary>Más detalle</summary>
                 <ul>
-                    <li><code>unidad_id</code> puede ir a <code>null</code>: si pones la misma ruta como «ruta de montaje» de la unidad en la web, la encuentra sola.</li>
+                    <li><code>unidad_id</code> es el <b>#id</b> del Maestro en <?= $pag('silo/unidades', 'Unidades') ?>; <code>ruta</code>, dónde aparece en tu PC. Si un día sale con otra letra, cámbiala aquí (no en la web).</li>
                     <li><code>lista_negra</code>: nombres exactos de carpetas que nunca se ingestan (p. ej. «Descartes»).</li>
                     <li><code>verificar_tls: false</code> solo para la web local de desarrollo con certificado propio.</li>
                     <li>Solo usa Python 3 estándar. Para las miniaturas hace falta <code>ffmpeg</code> en el PATH; sin él escanea igual, pero sin miniaturas.</li>
@@ -250,7 +250,7 @@
             <p class="ayuda-corto">Antes de escanear, el disco tiene que existir en la web.</p>
             <ol>
                 <li>Ve a <?= $pag('silo/unidades', 'Unidades') ?> → en <b>Nivel Maestro</b>, «Añadir unidad».</li>
-                <li>Pon etiqueta, tipo, capacidad y la <b>ruta de montaje</b> (la letra/carpeta con la que aparece en tu PC).</li>
+                <li>Pon etiqueta, tipo y capacidad. La letra con la que aparece en tu PC no va en la web: va en <code>config.json</code>.</li>
                 <li>Deja «Espejo de» en <i>Ninguno</i> (es un Maestro de verdad).</li>
                 <li>Añádelo a <code>config.json</code> y escanea (<a href="#como-escanear">ver cómo</a>).</li>
             </ol>
@@ -301,15 +301,22 @@
             <div class="ayuda-ojo">Si solo quieres que deje de ingestarse sin borrarla, ponle <code>_</code> delante del nombre (ver <a href="#ignoradas">carpetas ignoradas</a>).</div>
         </article>
 
-        <article class="ayuda-ficha" id="como-alta-usb" data-claves="alta usb nuevo nivel 2 nivel 3 añadir unidad copia capacidad pendrive registrar">
-            <h3><i class="bi bi-usb-drive"></i> Dar de alta un USB nuevo (Nivel 2 o 3) <a class="ayuda-ancla" href="#como-alta-usb">#</a></h3>
+        <article class="ayuda-ficha" id="como-alta-usb" data-claves="alta usb nuevo nivel 2 nivel 3 espejo añadir unidad copia capacidad pendrive registrar vincular medir pegatina letra">
+            <h3><i class="bi bi-usb-drive"></i> Dar de alta un USB nuevo (Nivel 2, 3 o espejo) <a class="ayuda-ancla" href="#como-alta-usb">#</a></h3>
+            <p class="ayuda-corto">Se hace con el disco conectado, desde la terminal: no desde la web.</p>
+            <?= $cmd('silo --alta', 'Lánzalo y ve conectando los USB de uno en uno: detecta cada uno al conectarlo y solo pregunta por ese.') ?>
             <ol>
-                <li><?= $pag('silo/unidades', 'Unidades') ?> → «Añadir unidad» en <b>Nivel Año</b> o <b>Nivel Temática</b>.</li>
-                <li>Pon la <b>capacidad real</b> (64 GB, 128 GB…): sin ella no entra en el reparto de años.</li>
-                <li>Nivel 2: deja vacío «Año o categoría»; los años se los asigna el reparto. Nivel 3: déjalo vacío para que el reparto le asigne varias categorías, o escribe una (p. ej. <code>Viajes</code>) si quieres que guarde solo esa.</li>
+                <li>Lanza el comando. Si ya hay discos conectados, te pregunta una sola vez si alguno es de Silo (los del PC se ignoran).</li>
+                <li>Conecta el USB: lo detecta solo. Los que ya llevan su <code>.silo_unit.json</code> se reconocen sin preguntar.</li>
+                <li>Elige <b>n</b> (unidad nueva) → nivel (2 por año, 3 por temática, <i>e</i> espejo del Maestro) → etiqueta (te propone una, p. ej. <code>A64-7</code>).</li>
+                <li>Mide el disco, crea la unidad en la web con su <b>capacidad real</b> y le escribe su <code>.silo_unit.json</code>. <b>Pégale una pegatina</b> con la etiqueta.</li>
                 <li>Pulsa <a href="#como-recalcular">Recalcular reparto</a> y después <code>silo --copiar</code>.</li>
             </ol>
-            <div class="ayuda-ojo">No hace falta añadir los USB a <code>config.json</code>: <code>silo --copiar</code> los reconoce solo por su <code>.silo_unit.json</code>. Uno recién estrenado lo eliges de la lista de discos la primera vez.</div>
+            <div class="ayuda-ojo">Un «64 GB» de caja deja unos 62 GB: se guarda lo que cabe de verdad, menos una reserva (512 MB + 1 %) para los ficheros de control. Una unidad sin disco vinculado no entra en el reparto ni en <code>silo --copiar</code>. La letra con la que aparece el disco da igual: se reconoce por su <code>.silo_unit.json</code>.</div>
+            <details>
+                <summary>Unidades creadas antes en la web, sin disco</summary>
+                <p>Mismo comando: con su USB conectado, en vez de <b>n</b> eliges de la lista qué unidad es. Si el USB ya llevaba su <code>.silo_unit.json</code> (de un <code>--copiar</code> anterior), lo vincula solo.</p>
+            </details>
         </article>
 
         <article class="ayuda-ficha" id="como-recalcular" data-claves="recalcular reparto boton redistribuir reorganizar usb años nivel 2 nivel 3 pendiente">
@@ -317,6 +324,7 @@
             <p class="ayuda-corto">Vuelve a decidir qué años van a cada USB y coloca lo que estaba pendiente.</p>
             <p><b>Cuándo:</b> al dar de alta o quitar un USB, o cuando ha crecido mucho el contenido y hay cosas <a href="#pendiente">pendientes de almacenar</a>.</p>
             <ol>
+                <li>Solo cuentan las unidades con su disco <a href="#como-alta-usb">dado de alta</a> (<code>silo --alta</code>); las demás se quedan fuera y se avisan.</li>
                 <li><?= $pag('silo/unidades', 'Unidades') ?> → botón <b>Recalcular reparto</b> (arriba a la derecha).</li>
                 <li>Revisa las tarjetas: cada USB de Nivel 2 enseña su tramo de años y lo que ocupa.</li>
                 <li><code>silo --copiar</code> para llevarlo a los USB de verdad.</li>
@@ -329,10 +337,11 @@
             <h3><i class="bi bi-box-arrow-in-down"></i> Copiar a los USB <a class="ayuda-ancla" href="#como-copiar">#</a></h3>
             <p class="ayuda-corto">Lleva a cada USB (y a cada espejo) lo que la web dice que le toca.</p>
             <?= $cmd('silo --copiar', 'Te dice qué USB conectar, uno a uno («Conecta Nivel 2 #1 … y pulsa Enter»).') ?>
-            <?= $cmd('silo --copiar 55 56', 'Solo esas unidades (por su #id). Sirve también para comprobar rápido que están al día.') ?>
+            <?= $cmd('silo --copiar A64-1 A64-2', 'Solo esas unidades, por el nombre de su pegatina. Sirve también para comprobar rápido que están al día.') ?>
             <ol>
                 <li>Ten el <b>Maestro conectado</b> (de ahí salen los ficheros).</li>
-                <li>Conecta el USB que te pide y pulsa Enter.</li>
+                <li>Conecta el USB que te pide (búscalo por su pegatina) y pulsa Enter.</li>
+                <li>Si no cabe lo que le toca, avisa antes de copiar nada. Las unidades sin disco vinculado se saltan.</li>
                 <li>Copia solo lo que falta o ha cambiado, y renombra en el sitio lo que se ha renombrado.</li>
                 <li>Al acabar con cada USB, deja en él su manifiesto y una <a href="#replica">réplica del catálogo</a>.</li>
             </ol>
@@ -591,7 +600,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
             <?= $cmd('silo --daemon', 'Espera órdenes de la web («Solicitar escaneo»). --intervalo N para el sondeo.') ?>
             <?= $cmd('silo --verificar', 'Hash de todo (lento): detecta corrupción.') ?>
             <?= $cmd('silo --copiar', 'Copia a los USB y espejos pendientes, pidiéndolos de uno en uno.') ?>
-            <?= $cmd('silo --copiar 55 56', 'Solo esas unidades.') ?>
+            <?= $cmd('silo --copiar A64-1 A64-2', 'Solo esas unidades, por el nombre de su pegatina.') ?>
             <?= $cmd('silo --renombrar', 'Solo los cambios de nombre, sin copiar.') ?>
             <?= $cmd('silo --copiar --purgar', 'Además borra lo que ya no le toca (pide BORRAR).') ?>
             <?= $cmd('silo --restaurar-catalogo 55', 'Restaura la BD del Silo desde ese disco (pide RESTAURAR).') ?>
@@ -678,8 +687,8 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         <article class="ayuda-ficha" id="p-usb-desconocido" data-claves="usb no reconoce no lo encuentra disco desconocido identificar problema">
             <h3><i class="bi bi-usb-symbol"></i> <code>silo --copiar</code> no reconoce un USB <a class="ayuda-ancla" href="#p-usb-desconocido">#</a></h3>
             <ul>
-                <li>Si es nuevo, es normal: elígelo de la lista de discos sin identificar y le escribirá su <code>.silo_unit.json</code>.</li>
-                <li>Si lo has formateado o has borrado los ficheros ocultos, le pasa lo mismo: elígelo otra vez.</li>
+                <li>Si es nuevo, falta darlo de alta: <code>silo --alta</code> con él conectado.</li>
+                <li>Si lo has formateado o has borrado los ficheros ocultos, lo mismo: <code>silo --alta</code> y elige en la lista qué unidad era.</li>
             </ul>
         </article>
 

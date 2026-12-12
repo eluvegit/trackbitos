@@ -251,7 +251,7 @@
                  data-etiqueta="<?= esc($u['etiqueta'] ?? '', 'attr') ?>"
                  data-tipo-fisico="<?= esc($u['tipo_fisico'] ?? '', 'attr') ?>"
                  data-identificacion-fisica="<?= esc($u['identificacion_fisica'] ?? '', 'attr') ?>"
-                 data-ruta-montaje="<?= esc($u['ruta_montaje'] ?? '', 'attr') ?>"
+                 data-vinculada="<?= ($u['vinculada_en'] ?? null) !== null ? '1' : '' ?>"
                  data-agrupador="<?= esc($u['agrupador'] ?? '', 'attr') ?>"
                  data-espejo-de="<?= (int) ($u['espejo_de'] ?? 0) ?: '' ?>"
                  data-capacidad-valor="<?= esc($capForm['valor'], 'attr') ?>"
@@ -296,8 +296,16 @@
                 <?php if ($badgesEtq !== ''): ?>
                     <div class="silo-tarjeta-contenido"><?= $badgesEtq ?></div>
                 <?php endif; ?>
-                <?php if ($u['ruta_montaje']): ?>
-                    <div class="silo-tarjeta-ruta"><?= esc($u['ruta_montaje']) ?></div>
+                <?php if ($nivel !== 1 || $u['espejo_de'] !== null): ?>
+                    <?php if (($u['vinculada_en'] ?? null) !== null): ?>
+                        <div class="silo-tarjeta-detalle text-success" title="Disco vinculado y medido con silo --alta, <?= esc(silo_fecha_humana($u['vinculada_en']), 'attr') ?>. La capacidad es la útil real.">
+                            <i class="bi bi-link-45deg"></i> disco vinculado
+                        </div>
+                    <?php else: ?>
+                        <div class="silo-tarjeta-detalle text-warning" title="Sin disco físico vinculado: no entra en el reparto ni en silo --copiar. Conecta su USB y ejecuta silo --alta.">
+                            <i class="bi bi-link-45deg"></i> sin disco · <code>silo --alta</code>
+                        </div>
+                    <?php endif; ?>
                 <?php endif; ?>
                 <?php if ($u['espejo_de'] !== null): ?>
                     <div class="silo-tarjeta-detalle"><i class="bi bi-files"></i> espejo de la unidad #<?= (int) $u['espejo_de'] ?></div>
@@ -361,10 +369,22 @@
             </div>
         <?php endif; ?>
 
-        <div class="silo-tarjeta silo-tarjeta-anadir" title="Añadir unidad" onclick="siloAbrirAlta(<?= $nivel ?>)">
-            <i class="bi bi-plus-lg"></i>
-            <span>Añadir unidad</span>
-        </div>
+        <?php if ($nivel === 1): ?>
+            <div class="silo-tarjeta silo-tarjeta-anadir" title="Añadir unidad" onclick="siloAbrirAlta(<?= $nivel ?>)">
+                <i class="bi bi-plus-lg"></i>
+                <span>Añadir unidad</span>
+            </div>
+        <?php else: ?>
+            <!-- Un USB de copia se da de alta con el disco delante: el agente
+                 crea la unidad, mide su capacidad real y le escribe su
+                 .silo_unit.json en un solo paso. -->
+            <div class="silo-tarjeta silo-tarjeta-anadir" title="Copiar el comando"
+                 onclick="navigator.clipboard.writeText('silo --alta'); this.querySelector('small').textContent = 'Comando copiado';">
+                <i class="bi bi-usb-drive"></i>
+                <span>Añadir USB</span>
+                <small class="text-muted text-center px-2">Conéctalo y ejecuta <code>silo --alta</code></small>
+            </div>
+        <?php endif; ?>
     </div>
 <?php endforeach; ?>
 
@@ -434,9 +454,8 @@
                         <div class="form-text">Un espejo es una copia exacta del Maestro (mismos nombres). No se escanea: se rellena con <code>silo --copiar</code>.</div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small text-muted mb-1">Ruta de montaje en esta máquina</label>
-                        <input type="text" name="ruta_montaje" id="mu-ruta" class="form-control font-monospace" placeholder="ej. D:\Maestro">
+                    <div class="form-text mb-3 mt-n2" id="mu-capacidad-nota" style="display: none;">
+                        <i class="bi bi-rulers"></i> Medida en el disco real al vincularlo (<code>silo --alta</code>).
                     </div>
 
                     <div class="mb-1" id="mu-grupo-identificacion">
@@ -489,7 +508,7 @@
             capacidad: document.getElementById('mu-capacidad'),
             capacidadUnidad: document.getElementById('mu-capacidad-unidad'),
             agrupador: document.getElementById('mu-agrupador'),
-            ruta: document.getElementById('mu-ruta'),
+            capacidadNota: document.getElementById('mu-capacidad-nota'),
             espejo: document.getElementById('mu-espejo'),
             identificacion: document.getElementById('mu-identificacion'),
             nivel: document.getElementById('mu-nivel'),
@@ -508,6 +527,9 @@
 
         function limpiarFormulario() {
             form.reset();
+            campos.capacidad.readOnly = false;
+            campos.capacidadUnidad.disabled = false;
+            campos.capacidadNota.style.display = 'none';
             document.querySelectorAll('#formUnidad input[name="tipo_fisico"]').forEach(r => r.checked = false);
             Array.from(campos.espejo.options).forEach(o => o.disabled = false);
         }
@@ -518,7 +540,7 @@
             form.action = "<?= site_url('silo/unidades/crear') ?>";
             campos.nivel.value = nivel;
             grupoAgrupador.style.display = nivel === 1 ? 'none' : '';
-            grupoEspejo.style.display = nivel === 1 ? '' : 'none';
+            grupoEspejo.style.display = 'none'; // un espejo es un disco de copia: se da de alta con silo --alta
             grupoIdentificacion.style.display = 'none'; // sin disco delante todavía, no tiene sentido pedirla al alta
             grupoEscaneo.style.display = 'none'; // unidad todavía sin crear, nada que escanear
             accionesSecundarias.style.display = 'none';
@@ -535,7 +557,10 @@
             campos.capacidad.value = d.capacidadValor || '';
             campos.capacidadUnidad.value = d.capacidadUnidad || 'gb';
             campos.agrupador.value = d.agrupador || '';
-            campos.ruta.value = d.rutaMontaje || '';
+            const medida = d.vinculada === '1';
+            campos.capacidad.readOnly = medida;
+            campos.capacidadUnidad.disabled = medida;
+            campos.capacidadNota.style.display = medida ? '' : 'none';
             campos.espejo.value = d.espejoDe || '';
             Array.from(campos.espejo.options).forEach(o => o.disabled = o.value !== '' && o.value === d.id);
             campos.identificacion.value = d.identificacionFisica || '';

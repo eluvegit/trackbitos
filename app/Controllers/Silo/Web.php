@@ -282,6 +282,15 @@ class Web extends BaseController
                 . ($copia3['pendientes'] > 0 ? ", {$copia3['pendientes']} pendiente(s)" : '') . '.';
         }
 
+        // Solo reparten las unidades con su disco vinculado (silo --alta):
+        // se avisa de las que se han quedado fuera por no tenerlo.
+        $sinDisco = $this->unidadModel->where('nivel !=', 1)->where('vinculada_en', null)->findAll();
+        if ($sinDisco) {
+            $nombres  = array_map(static fn (array $u) => $u['etiqueta'] ?: ('#' . $u['id']), $sinDisco);
+            $partes[] = 'Fuera del reparto por no tener disco vinculado: ' . implode(', ', $nombres)
+                . '. Conecta cada USB y ejecuta «silo --alta».';
+        }
+
         return redirect()->to(site_url('silo/unidades'))->with('success', implode(' ', $partes));
     }
 
@@ -688,6 +697,11 @@ class Web extends BaseController
         if (!in_array($nivel, [1, 2, 3], true)) {
             return redirect()->to(site_url('silo/unidades'))->with('error', 'Nivel inválido.');
         }
+        // Un USB de copia se da de alta con el disco delante (silo --alta):
+        // así nace ya vinculado y con su capacidad real medida.
+        if ($nivel !== 1 || (int) $this->request->getPost('espejo_de') > 0) {
+            return redirect()->to(site_url('silo/unidades'))->with('error', 'Las unidades de copia se dan de alta conectando el disco y ejecutando «silo --alta».');
+        }
 
         $datos = $this->datosUnidadDesdePost($nivel);
 
@@ -721,6 +735,15 @@ class Web extends BaseController
 
         $datos = $this->datosUnidadDesdePost((int) $unidad['nivel'], $id);
         $datos['identificacion_fisica'] = trim((string) $this->request->getPost('identificacion_fisica')) ?: null;
+
+        // La capacidad medida por el agente (silo --alta) manda: el
+        // campo sale bloqueado en el modal y no se pisa con la cifra
+        // redondeada del formulario. La ruta de montaje ya no se edita en
+        // la web (la letra cambia en cada conexión): se conserva la que hay.
+        if ($unidad['vinculada_en'] !== null) {
+            unset($datos['capacidad_bytes']);
+        }
+        unset($datos['ruta_montaje']);
 
         $this->unidadModel->update($id, $datos);
 
@@ -782,15 +805,13 @@ class Web extends BaseController
             ? (int) round((float) str_replace(',', '.', $capacidadValor) * ($capacidadUnidad === 'tb' ? 1_000_000_000_000 : 1_000_000_000))
             : null;
 
-        $rutaMontaje = trim((string) $this->request->getPost('ruta_montaje'));
-
         return [
             'etiqueta'               => $etiqueta !== '' ? $etiqueta : null,
             'identificacion_fisica'  => null, // lo rellena actualizarUnidad(); crearUnidad() no lo usa (unidad recién nacida, sin datos aún)
             'tipo_fisico'            => $tipoFisico,
             'agrupador'              => $nivel !== 1 && $agrupador !== '' ? $agrupador : null,
             'capacidad_bytes'        => $capacidadBytes,
-            'ruta_montaje'           => $rutaMontaje !== '' ? $rutaMontaje : null,
+            'ruta_montaje'           => null, // ya no se pide: los discos se reconocen por su .silo_unit.json, no por la letra
             'espejo_de'              => $espejoDe,
         ];
     }

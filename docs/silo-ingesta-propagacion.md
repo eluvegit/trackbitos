@@ -288,8 +288,8 @@ ID en primera posición y es específico del Maestro).
   escanear el Maestro antes.
 - **Pedir el USB**: `silo --copiar` lista las unidades con trabajo y las va pidiendo de una
   en una ("Conecta Nivel 2 #1 «A64-1» [2001-2011] y pulsa Enter"). Las reconoce por su
-  `.silo_unit.json`; un USB nuevo se elige de la lista de discos sin identificar y se le
-  escribe. Al terminar cada una: manifiesto, `.silo_unit.json` y réplica del catálogo.
+  `.silo_unit.json` (un USB nuevo se da de alta antes con `silo --alta`, ver "Estado
+  actual del código"). Al terminar cada una: manifiesto, `.silo_unit.json` y réplica del catálogo.
 - **Sobrantes** (carpetas cuyo ID ya no le toca a esa unidad, ficheros que ya no están en
   el Maestro): se avisan (`copia_sobrante` en `/silo/avisos`) y solo se borran con
   `--purgar` (pide escribir BORRAR).
@@ -618,6 +618,18 @@ websockets.
   guarda). Avisos en `/silo/avisos`.
 - **Propagación física (Fase 3), 2026-10-11**: `silo --copiar` / `--renombrar` / `--purgar`,
   ver "Fase 3 — Propagación física → Implementación" arriba.
+- **Alta de USB = acto físico (2026-12-12)**: `silo --alta`, con el disco conectado, crea
+  la unidad de copia (nivel 2, 3 o espejo; `POST silo/agente/unidades/alta`) o vincula una
+  ya creada (`POST silo/agente/unidades/{id}/vincular`), mide el disco y le escribe su
+  `.silo_unit.json`. La web guarda en `capacidad_bytes` la capacidad útil (total − 512 MB −
+  1 %, `SiloCopiaService::capacidadUtil()`) y en `silo_unidades.vinculada_en` cuándo.
+  **Una unidad sin disco vinculado no entra en el reparto de Nivel 2/3 ni en
+  `silo --copiar`**, y `--copiar` ya no empareja discos: solo pide los ya dados de alta.
+  Motivo: el reparto llenaba hasta la cifra de la caja (un «64 GB» deja ~62) y no cabía al
+  copiar; y vincular el disco después era un parche. La web ya no da de alta unidades de
+  copia (la tarjeta «Añadir USB» enseña el comando), ni pide la «ruta de montaje»: la letra
+  cambia en cada conexión; los USB se reconocen por `.silo_unit.json` y el Maestro por
+  `config.json`. La capacidad de una unidad vinculada no se edita en el modal.
 - **No existe todavía**: disparar tareas desde la web con aprobación humana.
 
 ## Cosas que NO son features (no reintroducir)

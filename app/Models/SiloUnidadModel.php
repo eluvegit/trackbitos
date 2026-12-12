@@ -19,7 +19,7 @@ class SiloUnidadModel extends Model
     protected $updatedField  = '';
 
     protected $allowedFields = [
-        'nivel', 'espejo_de', 'numero', 'etiqueta', 'identificacion_fisica', 'tipo_fisico', 'ruta_montaje', 'agrupador', 'capacidad_bytes',
+        'nivel', 'espejo_de', 'numero', 'etiqueta', 'identificacion_fisica', 'tipo_fisico', 'ruta_montaje', 'agrupador', 'capacidad_bytes', 'vinculada_en',
         'ultima_sincronizacion', 'hash_indice', 'hash_origen', 'ultima_verificacion', 'fichero_control',
     ];
 

@@ -1236,6 +1236,9 @@ $routes->group('silo/agente', ['filter' => 'siloApi', 'namespace' => 'App\Contro
     $routes->POST('destinos', 'Agente::destinos');
     $routes->POST('unidades/(:num)/plan-copia', 'Agente::planCopia/$1');
     $routes->POST('unidades/(:num)/resultado-copia', 'Agente::resultadoCopia/$1');
+    // Alta de USB con el disco delante: silo --alta (crea o vincula + mide).
+    $routes->POST('unidades/alta', 'Agente::alta');
+    $routes->POST('unidades/(:num)/vincular', 'Agente::vincular/$1');
 });
 
 // ---- Cuenta: gestión del propio usuario (cambio de contraseña) ----

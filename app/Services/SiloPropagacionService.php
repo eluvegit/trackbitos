@@ -269,6 +269,7 @@ class SiloPropagacionService
         return $this->unidadModel->where('nivel', 3)
             ->groupStart()->where('agrupador', null)->orWhere('agrupador', '')->groupEnd()
             ->where('capacidad_bytes IS NOT NULL')
+            ->where('vinculada_en IS NOT NULL') // sin disco vinculado (silo --alta) no recibe nada
             ->orderBy('numero', 'ASC')
             ->findAll();
     }
@@ -654,6 +655,7 @@ class SiloPropagacionService
     {
         $unidades = $this->unidadModel->where('nivel', 2)
             ->where('capacidad_bytes IS NOT NULL')
+            ->where('vinculada_en IS NOT NULL') // sin disco vinculado (silo --alta) no recibe nada
             ->orderBy('numero', 'ASC')
             ->findAll();
 
@@ -916,6 +918,9 @@ class SiloPropagacionService
     private function unidadDestino(int $nivel, string $bucket, int $tamanoPieza): ?array
     {
         foreach ($this->unidadModel->buscarPorAgrupador($nivel, $bucket) as $u) {
+            if ($u['vinculada_en'] === null) {
+                continue; // sin disco vinculado (silo --alta) no recibe nada
+            }
             if ($u['capacidad_bytes'] === null) {
                 return $u; // sin límite conocido: todo el cubo cabe aquí.
             }

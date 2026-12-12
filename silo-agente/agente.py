@@ -1010,20 +1010,43 @@ def raices_montadas() -> list[Path]:
     return raices
 
 
-def _describir_disco(raiz: Path) -> str:
-    etiqueta = ""
-    if os.name == "nt":
-        import ctypes
+def _info_volumen(raiz: Path) -> tuple[str, str]:
+    """(etiqueta del volumen, nº de serie del volumen) — solo Windows; si no, vacíos."""
+    if os.name != "nt":
+        return "", ""
+    import ctypes
 
-        buf = ctypes.create_unicode_buffer(261)
-        if ctypes.windll.kernel32.GetVolumeInformationW(str(raiz), buf, 261, None, None, None, None, 0):
-            etiqueta = buf.value
+    buf = ctypes.create_unicode_buffer(261)
+    serie = ctypes.c_uint32()
+    if ctypes.windll.kernel32.GetVolumeInformationW(str(raiz), buf, 261, ctypes.byref(serie), None, None, None, 0):
+        return buf.value, f"{serie.value >> 16:04X}-{serie.value & 0xFFFF:04X}"
+    return "", ""
+
+
+LIMITE_FAT32 = 4 * 1024**3 - 1  # FAT32 no admite ficheros de 4 GB o más
+
+
+def _sistema_archivos(raiz: Path) -> str:
+    """'NTFS', 'exFAT', 'FAT32'… (solo Windows; '' si no se sabe)."""
+    if os.name != "nt":
+        return ""
+    import ctypes
+
+    fs = ctypes.create_unicode_buffer(64)
+    if ctypes.windll.kernel32.GetVolumeInformationW(str(raiz), None, 0, None, None, None, fs, 64):
+        return fs.value
+    return ""
+
+
+def _describir_disco(raiz: Path) -> str:
+    etiqueta, _ = _info_volumen(raiz)
     try:
         uso = shutil.disk_usage(raiz)
         espacio = f"{_tamano(uso.total)} ({_tamano(uso.free)} libres)"
     except OSError:
         espacio = "?"
-    return f"{raiz}  {('«' + etiqueta + '»  ') if etiqueta else ''}{espacio}"
+    fs = _sistema_archivos(raiz)
+    return f"{raiz}  {('«' + etiqueta + '»  ') if etiqueta else ''}{espacio}{('  ' + fs) if fs else ''}"
 
 
 def _unit_json(raiz: Path) -> dict | None:
@@ -1051,55 +1074,248 @@ def _conectadas_ahora() -> str:
     return "; ".join(partes) or "ninguna unidad de Silo"
 
 
+def _datos_disco(raiz: Path) -> dict:
+    etiqueta, serie = _info_volumen(raiz)
+    return {"total_bytes": shutil.disk_usage(raiz).total, "etiqueta_volumen": etiqueta, "serie": serie}
+
+
+def _informar_vinculo(r: dict, total: int) -> None:
+    antes = f" (la web tenía {_tamano(r['antes_bytes'])})" if r.get("antes_bytes") and r["antes_bytes"] != r["capacidad_bytes"] else ""
+    print(f"  Vinculado. {_tamano(total)} en el disco -> {_tamano(r['capacidad_bytes'])} útiles para el reparto{antes}.")
+    if r.get("no_cabe"):
+        print(f"  ! Lo que el reparto ya le había asignado ({_tamano(r['usado_bytes'])}) no cabe: pulsa «Recalcular reparto».")
+
+
+def _sugerir_etiqueta(nivel: int, espejo: bool, total: int, existentes: list[str]) -> str:
+    """A64-3, T500-1, E1000-1…: letra por tipo + tamaño de caja (el escalón comercial más cercano) + siguiente número."""
+    letra = "E" if espejo else {2: "A", 3: "T"}[nivel]
+    gb = total / 1e9
+    escalones = [8, 16, 32, 64, 128, 250, 256, 500, 512, 1000, 2000, 4000, 5000, 8000, 10000, 12000, 16000, 20000]
+    caja = next((e for e in escalones if gb <= e * 1.01), round(gb))
+    prefijo = f"{letra}{caja}-"
+    usados = [int(e[len(prefijo):]) for e in existentes if e and e.startswith(prefijo) and e[len(prefijo):].isdigit()]
+    return f"{prefijo}{max(usados, default=0) + 1}"
+
+
+def _destinos_por_id(config: dict) -> dict:
+    return {d["unidad_id"]: d for d in api_post(config, "/silo/agente/destinos", {}).get("destinos", [])}
+
+
+def _vincular_si_conocido(config: dict, raiz: Path, destinos: dict) -> str:
+    """
+    Disco que ya lleva `.silo_unit.json`: lo vincula si hacía falta, sin
+    preguntar. Devuelve una descripción corta de su estado, o "" si es un
+    disco sin dar de alta.
+    """
+    datos = _unit_json(raiz)
+    if not datos:
+        return ""
+    d = destinos.get(datos.get("unidad_id"))
+    if d is None:
+        return f"unidad {datos.get('unidad_id')} (no es de copia: ¿un Maestro?)"
+    if d.get("vinculada"):
+        return f"{d.get('etiqueta') or _nombre_unidad(d)}, ya dado de alta"
+    disco = _datos_disco(raiz)
+    r = api_post(config, f"/silo/agente/unidades/{d['unidad_id']}/vincular", disco)
+    d["vinculada"] = True
+    print(f"\n{raiz} es {_nombre_unidad(d)} (ya tenía su .silo_unit.json):")
+    _informar_vinculo(r, disco["total_bytes"])
+    return f"{d.get('etiqueta') or _nombre_unidad(d)}, vinculado ahora"
+
+
+def _dar_de_alta_disco(config: dict, raiz: Path, destinos: dict, maestros_cfg: list) -> bool:
+    """Las preguntas para UN disco sin `.silo_unit.json`. True si quedó dado de alta."""
+    print(f"\n== {_describir_disco(raiz)} ==")
+    contenido = [e.name for e in os.scandir(raiz) if not _ignorable(e.name)]
+    if contenido:
+        print(f"  No está vacío ({len(contenido)} entrada(s): {', '.join(contenido[:5])}{'…' if len(contenido) > 5 else ''}). No se borra nada.")
+    if _sistema_archivos(raiz).upper().startswith("FAT"):
+        print("  ! Está en FAT32: no admite ficheros de más de 4 GB (vídeos largos, montajes). Formatéalo en exFAT")
+        print("    antes de darlo de alta (Explorador -> clic derecho -> Formatear -> exFAT). Formatear BORRA lo que tenga.")
+        if input("  ¿Darlo de alta igualmente en FAT32? (s/N): ").strip().lower() != "s":
+            return False
+
+    sin_disco = sorted([d for d in destinos.values() if not d.get("vinculada")], key=lambda d: (d["nivel"], d["numero"]))
+    vinculadas = sorted([d for d in destinos.values() if d.get("vinculada")], key=lambda d: (d["nivel"], d["numero"]))
+    for i, d in enumerate(sin_disco, 1):
+        cap = f"{_tamano(d['capacidad_bytes'])} de caja" if d.get("capacidad_bytes") else "sin capacidad"
+        print(f"    {i}) {_nombre_unidad(d)}, {cap}")
+    print("    n) Una unidad NUEVA")
+    if vinculadas:
+        print("    r) Reponer una ya dada de alta (su USB se formateó o perdió el .silo_unit.json)")
+    eleccion = input("  ¿Qué USB es? (Enter = ninguno, no tocarlo): ").strip().lower()
+
+    if eleccion == "r" and vinculadas:
+        for i, d in enumerate(vinculadas, 1):
+            print(f"    {i}) {_nombre_unidad(d)}")
+        n = input("  ¿Cuál? ").strip()
+        if not n.isdigit() or not 1 <= int(n) <= len(vinculadas):
+            return False
+        d = vinculadas[int(n) - 1]
+    elif eleccion.isdigit() and 1 <= int(eleccion) <= len(sin_disco):
+        d = sin_disco[int(eleccion) - 1]
+    elif eleccion == "n":
+        d = None
+    else:
+        print("  No se toca.")
+        return False
+
+    disco = _datos_disco(raiz)
+    if d is not None:
+        r = api_post(config, f"/silo/agente/unidades/{d['unidad_id']}/vincular", disco)
+    else:
+        tipo = input("  Nivel: 2 = por año, 3 = por temática, e = espejo del Maestro: ").strip().lower()
+        if tipo not in ("2", "3", "e"):
+            print("  No se toca.")
+            return False
+        cuerpo = dict(disco)
+        if tipo == "e":
+            maestros_ids = [u["unidad_id"] for u in maestros_cfg if u.get("unidad_id")]
+            if len(maestros_ids) != 1:
+                m = input(f"  ¿Espejo de qué Maestro? id ({', '.join(map(str, maestros_ids))}): ").strip()
+                if not m.isdigit():
+                    return False
+                maestros_ids = [int(m)]
+            cuerpo["espejo_de"] = maestros_ids[0]
+            cuerpo["nivel"] = 1
+        else:
+            cuerpo["nivel"] = int(tipo)
+            if tipo == "3":
+                cuerpo["agrupador"] = input("  Categoría fija (Enter = el reparto le asigna varias): ").strip()
+        sugerida = _sugerir_etiqueta(cuerpo["nivel"], tipo == "e", disco["total_bytes"], [x.get("etiqueta") or "" for x in destinos.values()])
+        cuerpo["etiqueta"] = input(f"  Etiqueta [{sugerida}]: ").strip() or sugerida
+        cuerpo["tipo_fisico"] = "hdd_externo" if input("  ¿Es un disco duro externo en vez de un USB? (s/N): ").strip().lower() == "s" else "usb"
+        try:
+            r = api_post(config, "/silo/agente/unidades/alta", cuerpo)
+        except RuntimeError as e:
+            print(f"  ! {e}")
+            return False
+
+    escribir_atomico(raiz / ".silo_unit.json", json.dumps(r.get("fichero_control") or {}, ensure_ascii=False, indent=4).encode("utf-8"))
+    unidad = r.get("unidad") or {}
+    destinos[unidad.get("unidad_id")] = {**unidad, "pendiente": {}}
+    _informar_vinculo(r, disco["total_bytes"])
+    print(f"  Pégale una pegatina: «{unidad.get('etiqueta') or _nombre_unidad(unidad)}».")
+    return True
+
+
+def _esperar_disco_nuevo(conocidos: set, ignorar) -> Path | None:
+    """
+    Espera a que aparezca un disco que no estaba. None = el usuario pulsó q.
+    Un disco que se desconecta sale de `conocidos`, así que volver a
+    conectarlo cuenta como nuevo.
+    """
+    print("\nConecta el siguiente USB… (q = terminar)", flush=True)
+    if os.name != "nt":
+        while True:
+            if input("Pulsa Enter cuando esté conectado (q = terminar): ").strip().lower() == "q":
+                return None
+            nuevos = [r for r in raices_montadas() if not ignorar(r) and str(r).upper() not in conocidos]
+            if nuevos:
+                return nuevos[0]
+    import msvcrt
+
+    while True:
+        while msvcrt.kbhit():
+            if msvcrt.getwch().lower() == "q":
+                return None
+        actuales = {str(r).upper(): r for r in raices_montadas() if not ignorar(r)}
+        conocidos.intersection_update(actuales)
+        nuevos = [r for k, r in actuales.items() if k not in conocidos]
+        if nuevos:
+            time.sleep(2)  # que Windows termine de montarlo
+            return nuevos[0]
+        time.sleep(1)
+
+
+def alta(config: dict) -> int:
+    """
+    `silo --alta`: dar de alta un disco de copia ES conectarlo.
+      1. Los discos ya conectados se miran una vez: los que llevan su
+         `.silo_unit.json` se vinculan solos si hacía falta (USB emparejado
+         antes de existir --alta); de los demás se pregunta, en una sola
+         pregunta, si alguno es un USB de Silo (el resto suelen ser discos
+         del PC).
+      2. Después espera: cada USB que conectes se detecta solo y solo se
+         pregunta por ese.
+    Vincular = medir su capacidad real (la útil pasa a la web para el
+    reparto) y escribirle su `.silo_unit.json`. Desde ese momento entra en
+    «Recalcular reparto» y en `silo --copiar`, que lo reconoce solo.
+    """
+    sistema = Path(os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else Path("/")
+    maestros_cfg = [u for u in config.get("unidades", []) if u.get("ruta")]
+    raices_maestro = {Path(u["ruta"]).anchor.upper() for u in maestros_cfg}
+    ignorar = lambda r: r == sistema or r.anchor.upper() in raices_maestro
+    destinos = _destinos_por_id(config)
+    hechos = 0
+
+    # 1) Lo que ya está conectado.
+    conectados = [r for r in raices_montadas() if not ignorar(r)]
+    conocidos = {str(r).upper() for r in conectados}
+    sin_alta = []
+    print("Discos conectados ahora (sin contar el del sistema ni el Maestro):")
+    for r in conectados:
+        estado = _vincular_si_conocido(config, r, destinos)
+        if estado.endswith("vinculado ahora"):
+            hechos += 1
+        if not estado:
+            sin_alta.append(r)
+            estado = "sin dar de alta"
+        print(f"  {_describir_disco(r)}  ->  {estado}")
+    if not conectados:
+        print("  ninguno")
+
+    while sin_alta:
+        letra = input(f"\n¿Alguno de los «sin dar de alta» es un USB de Silo? Escribe su letra ({', '.join(str(r)[0] for r in sin_alta)}), o Enter si ninguno: ").strip().upper()
+        elegido = next((r for r in sin_alta if str(r).upper().startswith(letra)), None) if letra else None
+        if elegido is None:
+            break
+        sin_alta.remove(elegido)
+        if _dar_de_alta_disco(config, elegido, destinos, maestros_cfg):
+            hechos += 1
+
+    # 2) Ir conectando USB de uno en uno.
+    while True:
+        pendientes = [d.get("etiqueta") or "#" + str(d["unidad_id"]) for d in destinos.values() if not d.get("vinculada")]
+        if pendientes:
+            print(f"\nUnidades de la web aún sin disco: {', '.join(pendientes)}")
+        raiz = _esperar_disco_nuevo(conocidos, ignorar)
+        if raiz is None:
+            break
+        conocidos.add(str(raiz).upper())
+        estado = _vincular_si_conocido(config, raiz, destinos)
+        if estado:
+            if estado.endswith("vinculado ahora"):
+                hechos += 1
+            else:
+                print(f"\n{raiz}: {estado}.")
+            continue
+        if _dar_de_alta_disco(config, raiz, destinos, maestros_cfg):
+            hechos += 1
+
+    if hechos:
+        print(f"\n{hechos} disco(s) dado(s) de alta / vinculado(s). Ahora pulsa «Recalcular reparto» en /silo/unidades y luego silo --copiar.")
+    return 0
+
+
 def pedir_unidad(config: dict, destino: dict, fichero_control: dict, dry_run: bool) -> Path | None:
     """
-    Pide al usuario que conecte la unidad y espera a verla. Una unidad que
-    ya pasó por aquí se reconoce sola por su `.silo_unit.json`; un USB nuevo
-    (sin él) se elige de la lista de discos sin identificar y se le escribe.
+    Pide al usuario que conecte la unidad y espera a verla. Solo reconoce
+    discos ya dados de alta (su `.silo_unit.json`, escrito por `silo --alta`;
+    o el Maestro, por config.json): aquí no se emparejan discos nuevos.
     None = saltar esta unidad.
     """
     unidad_id = destino["unidad_id"]
-    sistema = Path(os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else Path("/")
-
     raiz = localizar_unidad(config, unidad_id)
     while raiz is None:
-        resp = input(f"  Conecta {_nombre_unidad(destino)} y pulsa Enter  (s = saltar esta, q = terminar): ").strip().lower()
+        resp = input(f"  Conecta {_nombre_unidad(destino)} (búscalo por su pegatina) y pulsa Enter  (s = saltar esta, q = terminar): ").strip().lower()
         if resp == "q":
             raise Abortar()
         if resp == "s":
             return None
         raiz = localizar_unidad(config, unidad_id)
-        if raiz:
-            break
-
-        nuevos = [r for r in raices_montadas() if r != sistema and _unit_json(r) is None]
-        print(f"  No encuentro su .silo_unit.json. Conectadas: {_conectadas_ahora()}.")
-        if not nuevos:
-            print("  Tampoco veo ningún disco sin identificar (¿no ha terminado de montarse?).")
-            continue
-        print("  Discos sin identificar (¿es uno de estos un USB nuevo para esta unidad?):")
-        for i, r in enumerate(nuevos, 1):
-            print(f"    {i}) {_describir_disco(r)}")
-        eleccion = input("  Número del disco (Enter = volver a buscar): ").strip()
-        if not eleccion.isdigit() or not 1 <= int(eleccion) <= len(nuevos):
-            continue
-        candidato = nuevos[int(eleccion) - 1]
-
-        contenido = [e.name for e in os.scandir(candidato) if not _ignorable(e.name)]
-        capacidad = destino.get("capacidad_bytes")
-        total = shutil.disk_usage(candidato).total
-        if capacidad and total < capacidad * 0.9:
-            print(f"  ! Ese disco tiene {_tamano(total)} y la unidad está dada de alta con {_tamano(capacidad)}.")
-        if contenido:
-            print(f"  ! No está vacío ({len(contenido)} entrada(s): {', '.join(contenido[:5])}{'…' if len(contenido) > 5 else ''}).")
-            print("    Lo que no sea una carpeta de Silo se queda tal cual (se avisa como sobrante solo si lleva un ID).")
-        if input(f"  ¿Usar {candidato} como {_nombre_unidad(destino)}? Escribe SI: ").strip().upper() != "SI":
-            continue
-        if dry_run:
-            print("  (--dry-run: no se escribe su .silo_unit.json)")
-        else:
-            escribir_atomico(candidato / ".silo_unit.json", json.dumps(fichero_control, ensure_ascii=False, indent=4).encode("utf-8"))
-        raiz = candidato
+        if raiz is None:
+            print(f"  No lo encuentro. Conectadas: {_conectadas_ahora()}.")
 
     print(f"  Unidad en {raiz}")
     return raiz
@@ -1218,6 +1434,19 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
         faltan, renombres, extras = _diff_carpeta(trabajo_dir, item["ficheros"])
         trabajo.append((item, trabajo_dir, faltan, renombres, extras, es_nueva))
 
+    # FAT32 no admite ficheros de 4 GB o más: esas carpetas no se pueden
+    # completar en este USB. Se avisa claro y no se intenta copiarlas.
+    if _sistema_archivos(raiz).upper().startswith("FAT"):
+        imposibles = [t for t in trabajo if any((f.get("tamano_bytes") or 0) > LIMITE_FAT32 for f in t[2])]
+        if imposibles:
+            print(f"    ! Este USB está en FAT32 y {len(imposibles)} carpeta(s) tienen ficheros de más de 4 GB: no caben en FAT32.")
+            print("      Formatéalo en exFAT (borra lo que tiene) y vuelve a copiar. Se copian las demás.")
+            for t in imposibles:
+                grandes = [f["nombre"] for f in t[2] if (f.get("tamano_bytes") or 0) > LIMITE_FAT32]
+                print(f"        {t[0]['ruta']}  ({', '.join(grandes)})")
+                res["errores"].append({"ruta": t[0]["ruta"], "error": "USB en FAT32: no admite ficheros de más de 4 GB (" + ", ".join(grandes) + "). Formatéalo en exFAT."})
+            trabajo = [t for t in trabajo if t not in imposibles]
+
     a_copiar = sum((f.get("tamano_bytes") or 0) for _, _, faltan, _, _, _ in trabajo for f in faltan)
     n_faltan = sum(1 for t in trabajo if t[2] or t[5])
     print(f"    {len(items)} carpeta(s) en el plan · {res['renombradas']} renombrada(s) · {n_faltan} con ficheros por copiar ({_tamano(a_copiar)}) · {len(sobrantes)} sobrante(s)")
@@ -1232,6 +1461,21 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
             sin_espacio = True
 
     copiado = 0
+    por_avisar = []  # carpetas completas aún no comunicadas a la web
+
+    def avisar_web() -> None:
+        """
+        Avance parcial: la web marca ya como copiadas estas carpetas, sin
+        esperar al final del USB — así se ve el progreso y, si la pasada se
+        corta sin Ctrl+C (ventana cerrada, USB desenchufado), no se pierde.
+        """
+        if dry_run or not por_avisar:
+            return
+        try:
+            api_post(config, f"/silo/agente/unidades/{destino['unidad_id']}/resultado-copia", {"parcial": True, "completas": list(por_avisar)})
+            por_avisar.clear()
+        except RuntimeError as e:
+            print(f"\n    ! no se pudo avisar del avance a la web (se reintenta luego): {e}")
     interrumpido = False
     for item, trabajo_dir, faltan, renombres, extras, es_nueva in trabajo:
         if interrumpido:
@@ -1296,7 +1540,12 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
                     res["sobrantes"].append(f"{item['ruta']}/{n}")
 
             if not dry_run:
-                res["completas"].append({"pieza_id": item["pieza_id"], "ubicacion_id": item.get("ubicacion_id"), "ruta": item["ruta"]})
+                completa = {"pieza_id": item["pieza_id"], "ubicacion_id": item.get("ubicacion_id"), "ruta": item["ruta"]}
+                res["completas"].append(completa)
+                por_avisar.append(completa)
+                # Tras copiar de verdad, o cada 25 que ya estaban al día.
+                if faltan or es_nueva or len(por_avisar) >= 25:
+                    avisar_web()
         except KeyboardInterrupt:
             print("\n    Interrumpido: lo copiado a medias se queda en *.silo_tmp y se retoma en la próxima pasada.")
             res["faltan"].append({"pieza_id": item["pieza_id"], "ruta": item["ruta"], "motivo": "interrumpido"})
@@ -1337,10 +1586,15 @@ def _manifiesto_destino(raiz: Path, unidad_id: int) -> dict:
 def propagar_a_copias(config: dict, ids: list[int], solo_renombrar: bool, purgar: bool, dry_run: bool) -> int:
     destinos = api_post(config, "/silo/agente/destinos", {}).get("destinos", [])
     if ids:
-        destinos = [d for d in destinos if d["unidad_id"] in ids]
-        desconocidos = set(ids) - {d["unidad_id"] for d in destinos}
+        # Por el nombre de la pegatina (A64-1, sin distinguir mayúsculas) o por #id.
+        def casa(d: dict, t: str) -> bool:
+            t = t.strip().lstrip("#")
+            return (d.get("etiqueta") or "").lower() == t.lower() or (t.isdigit() and d["unidad_id"] == int(t))
+
+        desconocidos = [t for t in ids if not any(casa(d, t) for d in destinos)]
+        destinos = [d for d in destinos if any(casa(d, t) for t in ids)]
         if desconocidos:
-            print(f"! No son unidades de copia (nivel 2/3 o espejo): {sorted(desconocidos)}")
+            print(f"! No encuentro estas unidades de copia: {', '.join(desconocidos)}. Las que hay: {', '.join(d.get('etiqueta') or '#' + str(d['unidad_id']) for d in api_post(config, '/silo/agente/destinos', {}).get('destinos', []))}")
     else:
         destinos = [d for d in destinos if not d["pendiente"]["al_dia"]]
         if solo_renombrar:
@@ -1355,6 +1609,14 @@ def propagar_a_copias(config: dict, ids: list[int], solo_renombrar: bool, purgar
         p = d["pendiente"]
         detalle = "por detrás del Maestro" if d.get("espejo_de") else f"{p['piezas']} carpeta(s) por copiar ({_tamano(p['bytes'])}), {p['renombrar']} renombrado(s)"
         print(f"  · {_nombre_unidad(d)} — {'al día' if p['al_dia'] else detalle}")
+
+    sin_disco = [d for d in destinos if not d.get("vinculada")]
+    if sin_disco:
+        print(f"\n! Sin disco vinculado, se saltan: {', '.join(d.get('etiqueta') or '#' + str(d['unidad_id']) for d in sin_disco)}.")
+        print("  Conecta cada uno y ejecuta «silo --alta»; luego «Recalcular reparto».")
+        destinos = [d for d in destinos if d.get("vinculada")]
+        if not destinos:
+            return 0
 
     errores = 0
     try:
@@ -1445,12 +1707,16 @@ def main() -> int:
     parser.add_argument("--aplicar", action="store_true", help="con --etiquetar-contenido, renombra de verdad en disco en vez de solo listar la propuesta")
     parser.add_argument("--verificar", action="store_true", help="N3: re-hashea TODOS los ficheros (lento) para detectar corrupción silenciosa; manda todas las carpetas completas")
     parser.add_argument("--restaurar-catalogo", type=int, metavar="UNIDAD_ID", help="sube a la web la réplica del catálogo (.catalogo.sql.gz) de esa unidad y restaura la BD de Silo con ella (pide confirmación)")
-    parser.add_argument("--copiar", nargs="*", type=int, metavar="UNIDAD_ID", help="propagación física: pide uno a uno los USB de nivel 2/3 y espejos con trabajo pendiente (o los indicados) y les copia/renombra lo que les toca, reconciliando por ID")
-    parser.add_argument("--renombrar", nargs="*", type=int, metavar="UNIDAD_ID", help="como --copiar pero solo propaga los cambios de nombre del Maestro (no copia nada, no hace falta el Maestro)")
+    parser.add_argument("--copiar", nargs="*", metavar="UNIDAD", help="propagación física: pide uno a uno los USB de nivel 2/3 y espejos con trabajo pendiente (o los indicados) y les copia/renombra lo que les toca, reconciliando por ID")
+    parser.add_argument("--renombrar", nargs="*", metavar="UNIDAD", help="como --copiar pero solo propaga los cambios de nombre del Maestro (no copia nada, no hace falta el Maestro)")
+    parser.add_argument("--alta", action="store_true", help="da de alta los discos de copia conectados (USB de nivel 2/3 o espejo): crea la unidad en la web o la vincula a una existente, mide su capacidad real y le escribe su .silo_unit.json")
     parser.add_argument("--purgar", action="store_true", help="con --copiar/--renombrar: borra de la copia las carpetas y ficheros que ya no le tocan (pide escribir BORRAR)")
     args = parser.parse_args()
 
     config = cargar_config()
+
+    if args.alta:
+        return alta(config)
 
     if args.copiar is not None or args.renombrar is not None:
         solo_renombrar = args.copiar is None
