@@ -191,3 +191,7 @@ span.pi-th { display: grid; place-items: center; color: var(--fv-text-3); border
   .pi-l-fila .pi-acc, .pi-l-fila .fin { display: none; }
   .pi-vgrid, .pi-c-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Nombre en tándem «pieza · variante» (index_nueva, nomPV) */
+.pi-nf { color: var(--fv-text); }
+.pi-nv { color: var(--fv-text-2); font-weight: 400; }

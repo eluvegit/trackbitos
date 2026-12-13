@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/piezas-index.css') ?>?v=6">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-index.css') ?>?v=7">
 
 <?php
 $estadoDe = static function (array $v): array {
@@ -168,6 +168,10 @@ $listaCats = array_map(static fn($c) => ['id' => (int) $c['id'], 'n' => $c['nomb
     function pad(n) { return 'v' + String(n).padStart(3, '0'); }
     function csrfInput() { return '<input type="hidden" name="' + esc(CSRF.n) + '" value="' + esc(CSRF.v) + '">'; }
     function fichaUrl(v) { return B + '/variante/' + v.id; }
+    // Siempre el tándem «pieza · variante»: dos piezas pueden llamarse igual
+    // (p. ej. «cabeza») y solo la variante las distingue; sin foto, si no,
+    // no habría forma de saber cuál es cuál.
+    function nomPV(v) { return '<span class="pi-nf">' + esc(v.fam.n) + '</span><span class="pi-nv"> · ' + esc(v.n) + '</span>'; }
 
     var todas = [];
     DATOS.forEach(function (c) {
@@ -271,7 +275,7 @@ $listaCats = array_map(static fn($c) => ['id' => (int) $c['id'], 'n' => $c['nomb
             if (!f.vars.length) { sueltas += vaciaFam(f); return; }
             if (f.vars.length === 1) {
                 var v = f.vars[0];
-                sueltas += '<div class="pi-k-card hoja"' + hojaAttr(v) + '><a href="' + fichaUrl(v) + '">' + th(v, 64) + '</a><div style="min-width:0"><a class="pi-k-nom pi-nom-a" href="' + fichaUrl(v) + '">' + esc(f.n) + '</a>'
+                sueltas += '<div class="pi-k-card hoja"' + hojaAttr(v) + '><a href="' + fichaUrl(v) + '">' + th(v, 64) + '</a><div style="min-width:0"><a class="pi-k-nom pi-nom-a" href="' + fichaUrl(v) + '">' + nomPV(v) + '</a>'
                     + '<div class="pi-k-lin">' + estado(v) + '<span class="uds" title="Unidades en existencias">' + v.uds + '</span>' + sub(v, true) + '</div></div>' + acciones(v) + orgFam(f) + '</div>';
                 return;
             }
@@ -279,7 +283,7 @@ $listaCats = array_map(static fn($c) => ['id' => (int) $c['id'], 'n' => $c['nomb
             grupos += '<div class="pi-k-fh"' + cabFam(f, id) + '><i class="bi bi-chevron-right chev"></i><span class="nom">' + esc(f.n) + '</span><span class="datos">' + f.vars.length + ' variantes · ' + udsFam(f) + ' uds</span>'
                 + '<span onclick="event.stopPropagation()">' + btnOjo('familia', f.id, f.vis) + '</span><span onclick="event.stopPropagation()">' + orgFam(f) + '</span><span class="bar">' + barraFam(f.vars) + '</span></div>'
                 + '<div class="pi-k-sub" data-de="' + id + '"><div class="pi-filtrado" hidden></div>' + f.vars.map(function (v) {
-                    return '<div class="pi-k-card hoja"' + hojaAttr(v, id) + ' title="' + esc(v.sku) + '"><a href="' + fichaUrl(v) + '">' + th(v, 64) + '</a><div style="min-width:0"><a class="pi-k-nom pi-nom-a" href="' + fichaUrl(v) + '">' + esc(v.n) + '</a>'
+                    return '<div class="pi-k-card hoja"' + hojaAttr(v, id) + ' title="' + esc(v.sku) + '"><a href="' + fichaUrl(v) + '">' + th(v, 64) + '</a><div style="min-width:0"><a class="pi-k-nom pi-nom-a" href="' + fichaUrl(v) + '">' + nomPV(v) + '</a>'
                         + '<div class="pi-k-lin">' + estado(v) + '<span class="uds">' + v.uds + '</span>' + sub(v, true) + '</div></div>' + acciones(v) + orgVar(v) + '</div>';
                 }).join('') + '</div>';
         });
@@ -289,7 +293,7 @@ $listaCats = array_map(static fn($c) => ['id' => (int) $c['id'], 'n' => $c['nomb
         var marcas = (v.adv ? '<span class="w" title="' + esc(v.adv) + '"><i class="bi bi-exclamation-triangle-fill"></i></span>' : '')
             + (v.lock ? '<span class="l" title="' + esc(v.lock) + ' trabajando"><i class="bi bi-lock-fill"></i></span>' : v.mod ? '<span title="Modificando"><i class="bi bi-pencil"></i></span>' : '');
         return '<div class="pi-tile hoja"' + hojaAttr(v, id) + '><a href="' + fichaUrl(v) + '">' + th(v, 0) + '</a>' + (marcas ? '<div class="pi-marca">' + marcas + '</div>' : '')
-            + '<div class="pi-flot">' + acciones(v) + '</div><a class="t-nom pi-nom-a" href="' + fichaUrl(v) + '">' + esc(v.n) + '</a>' + estado(v) + orgVar(v) + '</div>';
+            + '<div class="pi-flot">' + acciones(v) + '</div><a class="t-nom pi-nom-a" href="' + fichaUrl(v) + '">' + nomPV(v) + '</a>' + estado(v) + orgVar(v) + '</div>';
     }
     function cuerpoLista(c) {
         var r = '';
@@ -297,7 +301,7 @@ $listaCats = array_map(static fn($c) => ['id' => (int) $c['id'], 'n' => $c['nomb
             if (!f.vars.length) { r += vaciaFam(f); return; }
             if (f.vars.length === 1) {
                 var v = f.vars[0];
-                r += '<div class="pi-l-fila hoja"' + hojaAttr(v) + '><a href="' + fichaUrl(v) + '">' + th(v, 76) + '</a><div style="min-width:0"><a class="nom pi-nom-a" href="' + fichaUrl(v) + '">' + esc(f.n) + '</a>'
+                r += '<div class="pi-l-fila hoja"' + hojaAttr(v) + '><a href="' + fichaUrl(v) + '">' + th(v, 76) + '</a><div style="min-width:0"><a class="nom pi-nom-a" href="' + fichaUrl(v) + '">' + nomPV(v) + '</a>'
                     + '<div class="datos"><span class="fv-mono">' + esc(v.sku) + '</span><span>' + v.uds + ' uds</span>' + (v.t ? '<span>' + v.t + ' tareas</span>' : '') + '</div>' + orgFam(f) + '</div>'
                     + '<div class="est">' + estado(v) + '<span class="pi-sub">' + sub(v, false) + '</span></div>' + acciones(v) + '</div>';
                 return;
@@ -314,7 +318,7 @@ $listaCats = array_map(static fn($c) => ['id' => (int) $c['id'], 'n' => $c['nomb
         var malla = { ok: '<span class="fv-estado e-ok">limpia</span>', fallos: '<span class="fv-estado e-bad">fallos</span>' }[v.malla] || (v.malla ? '<span class="fv-estado e-neu">sin mirar</span>' : '');
         return '<tr class="hoja"' + hojaAttr(v, id) + (id ? ' data-de="' + id + '"' : '') + '>'
             + '<td class="t-foto"><a href="' + fichaUrl(v) + '">' + th(v, id ? 36 : 44) + '</a></td>'
-            + '<td class="t-nom"><a class="pi-nom-a ' + (id ? 't-var' : '') + '" href="' + fichaUrl(v) + '">' + esc(id ? v.n : v.fam.n) + '</a><div class="pi-sub">' + sub(v, false) + '</div>' + (id ? orgVar(v) : orgFam(v.fam)) + '</td>'
+            + '<td class="t-nom"><a class="pi-nom-a ' + (id ? 't-var' : '') + '" href="' + fichaUrl(v) + '">' + nomPV(v) + '</a><div class="pi-sub">' + sub(v, false) + '</div>' + (id ? orgVar(v) : orgFam(v.fam)) + '</td>'
             + '<td class="t-mono">' + esc(v.sku) + '</td><td class="t-mono t-r">' + v.uds + '</td><td>' + estado(v) + '</td>'
             + '<td class="t-mono">' + esc(v.med) + '</td><td>' + malla + '</td><td class="t-acc">' + acciones(v) + '</td></tr>';
     }
@@ -339,7 +343,7 @@ $listaCats = array_map(static fn($c) => ['id' => (int) $c['id'], 'n' => $c['nomb
             if (f.vars.length === 1) {
                 var v = f.vars[0];
                 r += '<article class="pi-tarjeta hoja"' + hojaAttr(v) + '><a href="' + fichaUrl(v) + '">' + th(v, 0) + '</a><div class="pi-flot">' + acciones(v) + '</div>'
-                    + '<div class="cuerpo"><a class="nom pi-nom-a" href="' + fichaUrl(v) + '">' + esc(f.n) + '</a>' + estado(v) + '<div class="pie"><span>' + esc(v.sku) + '</span><span>' + v.uds + ' uds</span></div>' + orgFam(f) + '</div></article>';
+                    + '<div class="cuerpo"><a class="nom pi-nom-a" href="' + fichaUrl(v) + '">' + nomPV(v) + '</a>' + estado(v) + '<div class="pie"><span>' + esc(v.sku) + '</span><span>' + v.uds + ' uds</span></div>' + orgFam(f) + '</div></article>';
                 return;
             }
             var id = 'f' + (++famN);
