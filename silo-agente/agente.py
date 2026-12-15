@@ -1538,6 +1538,89 @@ def _limpiar_cubos_vacios(raiz: Path) -> None:
                 pass
 
 
+def _duracion(segundos: float) -> str:
+    """45 s, 12 min, 2 h 05 min."""
+    s = max(0, int(round(segundos)))
+    if s < 60:
+        return f"{s} s"
+    m = round(s / 60)
+    return f"{m} min" if m < 60 else f"{m // 60} h {m % 60:02d} min"
+
+
+class Progreso:
+    """
+    Línea de avance de la copia: %, velocidad, tiempo restante y hora de fin.
+    La velocidad es la del último minuto, no la media: un USB va muy rápido
+    al principio (caché) y luego baja, y lo que cuenta es a cuánto va ahora.
+    """
+
+    VENTANA = 60   # segundos que cuentan para la velocidad
+    MINIMO = 5     # antes de esto no hay datos para estimar
+    REFRESCO = 0.5
+
+    def __init__(self, total: int):
+        self.total = total
+        self.hecho = 0
+        self.inicio = None
+        self._muestras = []
+        self._pintado = 0.0
+
+    def empezar(self) -> None:
+        if self.inicio is None:
+            self.inicio = time.monotonic()
+            self._muestras = [(self.inicio, 0)]
+
+    def sumar(self, n: int, nombre: str) -> None:
+        self.hecho += n
+        ahora = time.monotonic()
+        if ahora - self._pintado >= self.REFRESCO:
+            self._pintado = ahora
+            self._muestras.append((ahora, self.hecho))
+            while len(self._muestras) > 2 and ahora - self._muestras[1][0] >= self.VENTANA:
+                self._muestras.pop(0)
+            self.pintar(nombre)
+
+    def descartar(self, n: int) -> None:
+        """Bytes que al final no se van a copiar (carpeta con error): fuera del total."""
+        self.total = max(self.hecho, self.total - n)
+
+    def texto(self) -> str:
+        pct = min(100, self.hecho * 100 // self.total) if self.total else 100
+        partes = [f"{pct:3d}%  {_tamano(self.hecho)} / {_tamano(self.total)}"]
+        t0, h0 = self._muestras[0]
+        t1, h1 = self._muestras[-1]
+        if t1 - t0 > 0 and h1 > h0 and t1 - self.inicio >= self.MINIMO:
+            velocidad = (h1 - h0) / (t1 - t0)
+            resta = (self.total - self.hecho) / velocidad
+            fin = time.localtime(time.time() + resta)
+            dia = "" if fin.tm_yday == time.localtime().tm_yday else time.strftime("%d/%m ", fin)
+            partes.append(f"{_tamano(int(velocidad))}/s")
+            partes.append(f"quedan {_duracion(resta)} (acaba {dia}{time.strftime('%H:%M', fin)})")
+        else:
+            partes.append("calculando tiempo…")
+        return "  ·  ".join(partes)
+
+    def pintar(self, nombre: str) -> None:
+        # Nunca más ancha que la ventana: si salta de línea, \r ya no la pisa.
+        ancho = max(20, shutil.get_terminal_size((120, 25)).columns - 1)
+        print("\r" + f"      {self.texto()}  ·  {nombre}"[:ancho].ljust(ancho), end="", flush=True)
+
+    def resumen(self) -> str:
+        t = time.monotonic() - self.inicio if self.inicio is not None else 0
+        return f"{_tamano(self.hecho)} en {_duracion(t)}" + (f" ({_tamano(int(self.hecho / t))}/s de media)" if t >= 1 else "")
+
+
+def _copiar_fichero(src: Path, dst: Path, progreso: Progreso) -> None:
+    """Como shutil.copy2 (contenido + fecha), pero por trozos para poder enseñar el avance dentro de un vídeo grande."""
+    with open(src, "rb") as entrada, open(dst, "wb", buffering=0) as salida:
+        while trozo := entrada.read(8 * 1024 * 1024):
+            vista = memoryview(trozo)
+            while vista:
+                vista = vista[salida.write(vista):]
+            progreso.sumar(len(trozo), src.name)
+    shutil.copystat(src, dst)
+
+
 def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, solo_renombrar: bool, purgar: bool, dry_run: bool) -> dict:
     items = sorted(plan["items"], key=lambda i: i["ruta"].lower())
     por_id, repetidas = indexar_destino(raiz)
@@ -1597,6 +1680,7 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
             sin_espacio = True
 
     copiado = 0
+    progreso = Progreso(a_copiar)
     por_avisar = []  # carpetas completas aún no comunicadas a la web
 
     def avisar_web() -> None:
@@ -1617,6 +1701,8 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
         if interrumpido:
             res["faltan"].append({"pieza_id": item["pieza_id"], "ruta": item["ruta"], "motivo": "interrumpido"})
             continue
+        bytes_carpeta = sum(f.get("tamano_bytes") or 0 for f in faltan)
+        hecho_antes = progreso.hecho
         try:
             for viejo, nuevo in renombres:
                 print(f"    {accion}renombrar fichero  {item['ruta']}/{viejo} -> {nuevo}")
@@ -1638,6 +1724,7 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
 
                 origen = item.get("origen")
                 if not origen:
+                    progreso.descartar(bytes_carpeta)
                     res["errores"].append({"ruta": item["ruta"], "error": "la pieza no tiene Copia 1 (Maestro) de donde copiar"})
                     continue
                 if origen["unidad_id"] not in raices_maestro:
@@ -1646,11 +1733,13 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
                     raices_maestro[origen["unidad_id"]] = pedir_unidad(config, m, {}, dry_run=True)
                 maestro = raices_maestro[origen["unidad_id"]]
                 if maestro is None:
+                    progreso.descartar(bytes_carpeta)
                     res["faltan"].append({"pieza_id": item["pieza_id"], "ruta": item["ruta"], "motivo": "Maestro no conectado"})
                     continue
 
                 trabajo_dir.mkdir(parents=True, exist_ok=True)
-                print(f"    copiar  {item['ruta']}  ({len(faltan)} fichero(s))")
+                print(f"    copiar  {item['ruta']}  ({len(faltan)} fichero(s), {_tamano(bytes_carpeta)})")
+                progreso.empezar()
                 for f in faltan:
                     src = maestro / origen["ruta"] / f["nombre"]
                     if not src.is_file():
@@ -1658,11 +1747,11 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
                     if f.get("tamano_bytes") is not None and src.stat().st_size != f["tamano_bytes"]:
                         raise OSError(f"«{f['nombre']}» cambió en el Maestro desde el último escaneo; escanea el Maestro (silo) antes de copiar")
                     tmp = trabajo_dir / (f["nombre"] + TMP)
-                    shutil.copy2(src, tmp)
+                    _copiar_fichero(src, tmp, progreso)
                     os.replace(tmp, trabajo_dir / f["nombre"])
                     copiado += f.get("tamano_bytes") or 0
-                    pct = f"{copiado * 100 // a_copiar:3d}%" if a_copiar else ""
-                    print(f"\r      {pct} {_tamano(copiado)} / {_tamano(a_copiar)}  {f['nombre'][:50]:<50}", end="", flush=True)
+                if faltan:
+                    progreso.pintar(faltan[-1]["nombre"])
                 print()
                 if es_nueva:
                     os.rename(trabajo_dir, raiz / item["ruta"])
@@ -1688,9 +1777,12 @@ def sincronizar_destino(config: dict, destino: dict, raiz: Path, plan: dict, sol
             interrumpido = True
         except OSError as e:
             print()
+            progreso.descartar(bytes_carpeta - (progreso.hecho - hecho_antes))
             res["errores"].append({"ruta": item["ruta"], "error": str(e)})
             print(f"    ! {item['ruta']}: {e}")
     res["copiados_bytes"] = copiado
+    if progreso.hecho:
+        print(f"    Copiado: {progreso.resumen()}")
 
     # 3) Carpetas que ya no le tocan a esta unidad.
     for ruta in sobrantes:

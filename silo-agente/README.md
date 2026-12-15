@@ -94,6 +94,8 @@ estado (esperando agente / escaneado hace X / error).
   conectado para copiar (si no está, también lo pide).
 - `silo --copiar 55 56` — solo esas unidades (aunque estén al día: sirve de
   verificación rápida por `stat`).
+- Mientras copia enseña %, velocidad (la del último minuto), tiempo restante
+  y hora de fin de ese USB; al acabar, lo copiado y la media.
 - `silo --renombrar` — solo propaga los **cambios de nombre** del Maestro
   (carpetas y ficheros), sin copiar nada ni necesitar el Maestro.
 - `--purgar` — además borra de la copia lo que ya no le toca (pide BORRAR).
