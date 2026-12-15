@@ -33,8 +33,17 @@
                     <span class="der">sin piezas</span>
                 <?php endif; ?>
             </div>
+            <?php if ($pedido['numLineas']): ?>
+                <?php // Solo se ve en la columna Diseñando (lo decide piezas-pedidos.css). ?>
+                <?php $quedan = $pedido['numLineas'] - $pedido['lineasListas']; ?>
+                <div class="pp-listas<?= $quedan === 0 ? ' todas' : '' ?>" title="Piezas listas para imprimir del total del pedido">
+                    <div class="pp-listas-n"><b><?= $pedido['lineasListas'] ?></b><span>/<?= $pedido['numLineas'] ?></span> <small>listas</small></div>
+                    <div class="pp-listas-q"><?= $quedan === 0 ? 'Todo listo' : ($quedan === 1 ? 'Queda 1' : 'Quedan ' . $quedan) ?></div>
+                    <span class="pp-barra-p"><i style="width: <?= (int) round($pedido['lineasListas'] * 100 / $pedido['numLineas']) ?>%"></i></span>
+                </div>
+            <?php endif; ?>
             <div class="pp-ent"><?php if ($entrega): ?><span class="fv-estado <?= $tonoEntrega ?>" title="Fecha de entrega: <?= esc(date('d/m/Y', strtotime($pedido['fecha_entrega'])), 'attr') ?>">Entrega <?= esc($entrega['texto']) ?></span><?php endif; ?></div>
-            <div class="pp-progw"><?php if ($pedido['totalPiezas']): ?><?php $pct = (int) round(min($pedido['piezasHechas'], $pedido['totalPiezas']) * 100 / $pedido['totalPiezas']); ?><div class="pp-prog" title="Unidades hechas del total"><span class="pp-barra-p"><i style="width: <?= $pct ?>%"></i></span><span class="fv-mono"><?= $pedido['piezasHechas'] ?>/<?= $pedido['totalPiezas'] ?> ud.</span></div><?php endif; ?></div>
+            <div class="pp-progw<?= $pedido['piezasHechas'] ? '' : ' sin-hechas' ?>"><?php if ($pedido['totalPiezas']): ?><?php $pct = (int) round(min($pedido['piezasHechas'], $pedido['totalPiezas']) * 100 / $pedido['totalPiezas']); ?><div class="pp-prog" title="Unidades hechas del total"><span class="pp-barra-p"><i style="width: <?= $pct ?>%"></i></span><span class="fv-mono"><?= $pedido['piezasHechas'] ?>/<?= $pedido['totalPiezas'] ?> ud.</span></div><?php endif; ?></div>
             <div class="pp-card-n"><?php if ($pedido['notas']): ?><mark class="pp-nota"><?= esc($pedido['notas']) ?></mark><?php endif; ?></div>
         </div>
     </a>

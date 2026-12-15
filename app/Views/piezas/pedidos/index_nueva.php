@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=15">
-<link rel="stylesheet" href="<?= base_url('assets/css/piezas-pedidos.css') ?>?v=10">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-pedidos.css') ?>?v=12">
 <?php
     $tonos = ['idea' => 'e-neu', 'nuevo' => 'e-info', 'en_produccion' => 'e-warn', 'en_cola' => 'e-cola', 'para_impresion' => 'e-acc', 'completado' => 'e-ok'];
     $abiertos = $columnas['nuevo']['total'] + $columnas['en_produccion']['total'] + $columnas['en_cola']['total'] + $columnas['para_impresion']['total'];

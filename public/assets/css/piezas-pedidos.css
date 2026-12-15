@@ -271,3 +271,32 @@
   .pp-fase .pp-pasos li::after { top: 11px; }
   .pp-fase .pp-pasos button { gap: 4px; padding: 6px 1px 4px; font-size: 10.5px; min-height: 40px; }
 }
+
+/* Tablero, columna Diseñando: piezas listas en grande para ver lo que queda */
+.pp-listas { display: none; }
+[data-columna="en_produccion"] .pp-listas { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 10px; padding: 4px 0 2px; }
+[data-columna="en_produccion"] .pp-card-b:has(.pp-listas) .pp-card-m .der { display: none; }
+[data-columna="en_produccion"] .pp-progw.sin-hechas { display: none; }
+.pp-listas-n { white-space: nowrap; line-height: 1; color: var(--fv-text-2); font-variant-numeric: tabular-nums; }
+.pp-listas-n b { font-size: 34px; font-weight: 700; letter-spacing: -.03em; color: var(--fv-text); }
+.pp-listas-n span { font-size: 22px; font-weight: 600; }
+.pp-listas-n small { font-size: 13px; }
+.pp-listas-q { font-size: 16px; font-weight: 600; color: var(--fv-warn); white-space: nowrap; }
+.pp-listas .pp-barra-p { grid-column: 1 / -1; height: 6px; }
+.pp-listas.todas .pp-listas-n b, .pp-listas.todas .pp-listas-q { color: var(--fv-ok); }
+.pp-modo-lista [data-columna="en_produccion"] .pp-listas { grid-area: l; padding: 0; }
+.pp-modo-lista [data-columna="en_produccion"] .pp-listas-n b { font-size: 26px; }
+.pp-modo-lista [data-columna="en_produccion"] .pp-listas-n span { font-size: 18px; }
+@media (min-width: 761px) {
+  .pp-modo-lista [data-columna="en_produccion"] .pp-card-b { grid-template-columns: minmax(0, 2fr) minmax(180px, 1.3fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: "t l m e p" "n l m e p"; }
+}
+@media (max-width: 760px) {
+  .pp-modo-lista [data-columna="en_produccion"] .pp-card-b { grid-template-areas: "t" "l" "m" "e" "p" "n"; }
+}
+
+/* Ficha: sin preparar / preparadas primero (en modo Ordenar manda el orden manual) */
+.pp-primero { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12.5px; color: var(--fv-text-3); }
+.pp-primero .pp-seg b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pp-primero .pp-seg button.active { color: var(--fv-accent); background: var(--fv-accent-weak); }
+#lista-lineas.primero-pendientes:not(.modo-ordenar) .linea[data-hecha="1"],
+#lista-lineas.primero-listas:not(.modo-ordenar) .linea[data-hecha="0"] { order: 1; }

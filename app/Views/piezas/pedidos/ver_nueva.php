@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=15">
-<link rel="stylesheet" href="<?= base_url('assets/css/piezas-pedidos.css') ?>?v=10">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-pedidos.css') ?>?v=12">
 <?php
     $etiquetas = ['idea' => 'Idea', 'nuevo' => 'Nuevo', 'en_produccion' => 'Diseñando', 'en_cola' => 'En cola', 'para_impresion' => 'Para impresión', 'completado' => 'Hecho'];
     $tonos     = ['idea' => 'e-neu', 'nuevo' => 'e-info', 'en_produccion' => 'e-warn', 'en_cola' => 'e-cola', 'para_impresion' => 'e-acc', 'completado' => 'e-ok'];
@@ -94,6 +94,14 @@
                         <?php endif; ?>
                         <button type="button" class="fv-gbtn" data-modo="ordenar"><i class="bi bi-arrow-down-up"></i> Ordenar</button>
                         <button type="button" class="fv-gbtn" data-modo="seleccion"><i class="bi bi-check2-square"></i> Seleccionar</button>
+                    </div>
+                </div>
+
+                <div class="pp-primero" data-primero-barra>
+                    <span>Primero</span>
+                    <div class="pp-seg" role="group" aria-label="Qué piezas salen primero">
+                        <button type="button" data-primero="pendientes" aria-pressed="false" title="Las que faltan por preparar, arriba. Vuelve a pulsar para tu orden manual">Sin preparar <b data-primero-pendientes>0</b></button>
+                        <button type="button" data-primero="listas" aria-pressed="false" title="Las ya preparadas, arriba. Vuelve a pulsar para tu orden manual">Preparadas <b data-primero-listas>0</b></button>
                     </div>
                 </div>
 
@@ -392,9 +400,33 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelector('[data-resumen-piezas]').textContent = hechas + '/' + total;
         document.querySelector('[data-resumen-hechas]').textContent = listas + '/' + lineas.length;
         document.querySelector('[data-resumen-lineas]').textContent = lineas.length;
+        document.querySelector('[data-primero-pendientes]').textContent = lineas.length - listas;
+        document.querySelector('[data-primero-listas]').textContent = listas;
+        document.querySelector('[data-primero-barra]').classList.toggle('d-none', lineas.length < 2);
         document.querySelector('[data-sin-lineas]').classList.toggle('d-none', lineas.length > 0);
         contarSeleccion();
     }
+
+    // ---- Primero: sin preparar / preparadas ----
+    // Solo cambia cómo se ve (propiedad order en el CSS): el HTML sigue en el
+    // orden manual, que es el que se guarda y el que enseña el modo Ordenar.
+    var botonesPrimero = document.querySelectorAll('[data-primero]');
+    function ponerPrimero(cual) {
+        botonesPrimero.forEach(function (b) {
+            var activo = b.dataset.primero === cual;
+            lista.classList.toggle('primero-' + b.dataset.primero, activo);
+            b.classList.toggle('active', activo);
+            b.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        });
+    }
+    botonesPrimero.forEach(function (b) {
+        b.addEventListener('click', function () {
+            var cual = b.classList.contains('active') ? '' : b.dataset.primero;
+            localStorage.setItem('pedido.primero', cual);
+            ponerPrimero(cual);
+        });
+    });
+    ponerPrimero(localStorage.getItem('pedido.primero') || '');
 
     // ---- Modos: Ordenar / Seleccionar (excluyentes) ----
     var barraAnadir = document.querySelector('[data-barra-anadir]');
