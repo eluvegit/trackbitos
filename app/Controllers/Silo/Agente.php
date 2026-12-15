@@ -499,7 +499,10 @@ class Agente extends BaseController
     /**
      * `silo --alta` con un disco que ya es de una unidad existente (lleva su
      * `.silo_unit.json`, o se elige de las que no tienen disco): lo vincula
-     * y mide. `{ total_bytes, etiqueta_volumen?, serie? }`.
+     * y mide. `{ total_bytes, etiqueta_volumen?, serie?, serie_disco?, ids?,
+     * lleva_fichero?, confirmado?, serie_repetida? }`. Si algo no cuadra
+     * (SiloCopiaService::conflictosVinculo()) responde 409 con `conflictos`
+     * y no toca nada, salvo que venga `confirmado`.
      */
     public function vincular(int $id)
     {
@@ -515,18 +518,46 @@ class Agente extends BaseController
             return $this->response->setJSON(['error' => 'total_bytes no válido.'])->setStatusCode(422);
         }
 
+        if ($rechazo = $this->rechazoPorConflictos($copia, $unidad, (string) $unidad['etiqueta'], $body)) {
+            return $rechazo;
+        }
+
         return $this->response->setJSON($copia->vincular(
             $unidad,
             $total,
             trim((string) ($body['etiqueta_volumen'] ?? '')) ?: null,
-            trim((string) ($body['serie'] ?? '')) ?: null
+            trim((string) ($body['serie'] ?? '')) ?: null,
+            trim((string) ($body['serie_disco'] ?? '')) ?: null,
+            !empty($body['serie_repetida'])
         ));
+    }
+
+    /** 409 con los motivos si el disco no cuadra con la unidad y nadie lo ha confirmado; null = adelante. */
+    private function rechazoPorConflictos(SiloCopiaService $copia, ?array $unidad, string $etiqueta, array $body)
+    {
+        if (!empty($body['confirmado'])) {
+            return null;
+        }
+        $c = $copia->conflictosVinculo(
+            $unidad,
+            $etiqueta,
+            (int) ($body['total_bytes'] ?? 0),
+            trim((string) ($body['serie_disco'] ?? '')) ?: null,
+            array_map('strval', (array) ($body['ids'] ?? [])),
+            !empty($body['lleva_fichero'])
+        );
+        if ($c['conflictos'] === []) {
+            return null;
+        }
+
+        return $this->response->setJSON(['error' => implode(' ', $c['conflictos'])] + $c)->setStatusCode(409);
     }
 
     /**
      * `silo --alta` con un USB nuevo: crea la unidad y la vincula a ese
      * disco en el mismo paso. `{ nivel, etiqueta, agrupador?, espejo_de?,
-     * tipo_fisico?, total_bytes, etiqueta_volumen?, serie? }`.
+     * tipo_fisico?, total_bytes, etiqueta_volumen?, serie?, serie_disco?,
+     * ids?, confirmado?, serie_repetida? }`. 409 si algo no cuadra, como vincular().
      */
     public function alta()
     {
@@ -536,7 +567,12 @@ class Agente extends BaseController
             return $this->response->setJSON(['error' => 'total_bytes no válido.'])->setStatusCode(422);
         }
 
-        $r = (new SiloCopiaService())->darDeAlta(
+        $copia = new SiloCopiaService();
+        if ($rechazo = $this->rechazoPorConflictos($copia, null, trim((string) ($body['etiqueta'] ?? '')), $body)) {
+            return $rechazo;
+        }
+
+        $r = $copia->darDeAlta(
             (int) ($body['nivel'] ?? 0),
             trim((string) ($body['etiqueta'] ?? '')),
             trim((string) ($body['agrupador'] ?? '')) ?: null,
@@ -544,7 +580,9 @@ class Agente extends BaseController
             $body['tipo_fisico'] ?? null,
             $total,
             trim((string) ($body['etiqueta_volumen'] ?? '')) ?: null,
-            trim((string) ($body['serie'] ?? '')) ?: null
+            trim((string) ($body['serie'] ?? '')) ?: null,
+            trim((string) ($body['serie_disco'] ?? '')) ?: null,
+            !empty($body['serie_repetida'])
         );
 
         return $this->response->setJSON($r)->setStatusCode(isset($r['error']) ? 422 : 200);

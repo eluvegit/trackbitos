@@ -300,21 +300,138 @@ class SiloCopiaService
         return max(0, $totalBytes - self::RESERVA_FIJA_BYTES - (int) round($totalBytes * self::RESERVA_PROPORCION));
     }
 
+    /** Marca de un nº de serie que comparten dos USB distintos (los baratos lo traen repetido de fábrica). */
+    private const SERIE_REPETIDA = 'repetida:';
+
+    /**
+     * Por qué este disco NO parece el de esta unidad (o, con `$unidad` null,
+     * por qué no parece un disco nuevo). Vacío = se puede vincular sin más.
+     *   · Su nº de serie ya es el de otra unidad.
+     *   · La unidad ya tiene otro disco.
+     *   · El tamaño no cuadra con el de la etiqueta (S256-1 = 256 GB) o, si
+     *     la etiqueta no lo dice, con la capacidad que consta.
+     *   · Lo que lleva dentro no es lo que se copió en esa unidad.
+     * Si el nº de serie es el que ya tenía la unidad, es su disco (quizá
+     * formateado) y no se mira nada más.
+     *
+     * @param string[] $ids         IDs de negocio de las carpetas que hay en el disco
+     * @param bool     $llevaFichero el disco trae el `.silo_unit.json` de esta unidad
+     *
+     * @return array{conflictos: string[], otra_unidad: ?string}
+     */
+    public function conflictosVinculo(?array $unidad, string $etiqueta, int $totalBytes, ?string $serieDisco, array $ids, bool $llevaFichero): array
+    {
+        $registrada = $unidad['serie_disco'] ?? null;
+        if ($registrada !== null && $serieDisco !== null && in_array($registrada, [$serieDisco, self::SERIE_REPETIDA . $serieDisco], true)) {
+            return ['conflictos' => [], 'otra_unidad' => null];
+        }
+
+        $nombre     = $etiqueta !== '' ? $etiqueta : 'esta unidad';
+        $conflictos = [];
+
+        $otra = $serieDisco !== null ? $this->otraUnidadConSerie($serieDisco, $unidad) : null;
+        if ($otra) {
+            $conflictos[] = 'Este disco ya está dado de alta como ' . $this->nombreDe($otra) . ' (mismo nº de serie).';
+        }
+
+        if ($registrada !== null) {
+            $conflictos[] = "{$nombre} ya tiene otro disco, con distinto nº de serie.";
+        } elseif ($unidad !== null && $unidad['vinculada_en'] !== null && !$llevaFichero) {
+            $conflictos[] = "{$nombre} ya tiene un disco dado de alta el " . date('d/m/Y H:i', strtotime($unidad['vinculada_en'])) . '.';
+        }
+
+        if (preg_match('/^[a-z]+(\d+)-\d+$/i', $etiqueta, $m) && (int) $m[1] > 0) {
+            $proporcion = $totalBytes / ((int) $m[1] * 1e9);
+            $esperado   = $m[1] . ' GB';
+        } elseif (!empty($unidad['capacidad_bytes'])) {
+            $proporcion = self::capacidadUtil($totalBytes) / (int) $unidad['capacidad_bytes'];
+            $esperado   = silo_formatear_tamano((int) $unidad['capacidad_bytes']) . ' útiles';
+        } else {
+            $proporcion = 1;
+            $esperado   = '';
+        }
+        if ($proporcion < 0.85 || $proporcion > 1.15) {
+            $conflictos[] = 'El tamaño no cuadra: el disco es de ' . round($totalBytes / 1e9) . " GB y {$nombre} es de {$esperado}.";
+        }
+
+        if ($unidad !== null && $unidad['espejo_de'] === null) {
+            $copiadas = $this->copiadasPorUnidad((int) $unidad['nivel']);
+            $suyas    = $copiadas[(int) $unidad['id']] ?? [];
+            $propias  = count(array_intersect($suyas, $ids));
+            if ($suyas !== [] && $propias === 0) {
+                $conflictos[] = "Constan " . count($suyas) . " carpeta(s) copiadas en {$nombre} y en este disco no está ninguna"
+                    . ($ids === [] ? ' (no tiene carpetas de Silo).' : '.');
+            }
+            foreach ($copiadas as $id => $deOtra) {
+                $n = $id !== (int) $unidad['id'] ? count(array_intersect($deOtra, $ids)) : 0;
+                if ($n > $propias) {
+                    $conflictos[] = "Lleva {$n} carpeta(s) que constan copiadas en " . $this->nombreDe($this->unidadModel->find($id)) . ", y solo {$propias} de {$nombre}.";
+                }
+            }
+        }
+
+        return ['conflictos' => $conflictos, 'otra_unidad' => $otra ? $this->nombreDe($otra) : null];
+    }
+
+    private function nombreDe(array $unidad): string
+    {
+        return $unidad['etiqueta'] ?: "Nivel {$unidad['nivel']} #{$unidad['numero']}";
+    }
+
+    private function otraUnidadConSerie(string $serieDisco, ?array $unidad): ?array
+    {
+        if ($unidad !== null) {
+            $this->unidadModel->where('id !=', (int) $unidad['id']);
+        }
+
+        return $this->unidadModel->where('serie_disco', $serieDisco)->first();
+    }
+
+    /** @return array<int, string[]> unidad => IDs de negocio de lo que consta copiado de verdad en ella */
+    private function copiadasPorUnidad(int $nivel): array
+    {
+        $out = [];
+        foreach ($this->ubicacionModel->select('silo_ubicaciones.unidad_id, silo_piezas.id_negocio')
+            ->join('silo_piezas', 'silo_piezas.id = silo_ubicaciones.pieza_id')
+            ->join('silo_unidades', 'silo_unidades.id = silo_ubicaciones.unidad_id')
+            ->where('silo_unidades.nivel', $nivel)
+            ->where('silo_ubicaciones.copiado_en IS NOT NULL')->findAll() as $f) {
+            $out[(int) $f['unidad_id']][] = (string) $f['id_negocio'];
+        }
+
+        return $out;
+    }
+
     /**
      * Vincula el disco físico conectado a esta unidad (`silo --alta`): su
      * capacidad útil medida pasa a ser la que usa el reparto y la unidad
      * entra en el reparto y en `silo --copiar`. Rellena la identificación
      * física con la etiqueta y el nº de serie del volumen solo si estaba
      * vacía (no pisa lo escrito a mano). Avisa si lo que ya le asignó el
-     * reparto no cabe en el disco real.
+     * reparto no cabe en el disco real. Guarda también el nº de serie del
+     * aparato: si era el de otra unidad, esa se queda sin disco (hasta que
+     * se conecte el suyo), salvo `$serieRepetida` (dos USB distintos con el
+     * mismo nº), que lo anota como no fiable en las dos.
+     * Las comprobaciones van antes, en conflictosVinculo().
      *
      * @return array{unidad: array, capacidad_bytes: int, antes_bytes: ?int, usado_bytes: int, no_cabe: bool, fichero_control: array}
      */
-    public function vincular(array $unidad, int $totalBytes, ?string $etiquetaVolumen, ?string $serie): array
+    public function vincular(array $unidad, int $totalBytes, ?string $etiquetaVolumen, ?string $serie, ?string $serieDisco = null, bool $serieRepetida = false): array
     {
         $util  = self::capacidadUtil($totalBytes);
         $antes = $unidad['capacidad_bytes'] !== null ? (int) $unidad['capacidad_bytes'] : null;
         $datos = ['capacidad_bytes' => $util, 'vinculada_en' => date('Y-m-d H:i:s')];
+
+        // Mismo disco con el nº ya marcado como repetido: se conserva la marca.
+        $serieRepetida = $serieRepetida || ($serieDisco !== null && ($unidad['serie_disco'] ?? null) === self::SERIE_REPETIDA . $serieDisco);
+        $datos['serie_disco'] = $serieDisco !== null && $serieRepetida ? self::SERIE_REPETIDA . $serieDisco : $serieDisco;
+
+        $otra = $serieDisco !== null ? $this->otraUnidadConSerie($serieDisco, $unidad) : null;
+        if ($otra) {
+            $this->unidadModel->update((int) $otra['id'], $serieRepetida
+                ? ['serie_disco' => self::SERIE_REPETIDA . $serieDisco]
+                : ['serie_disco' => null, 'vinculada_en' => null]);
+        }
 
         if (trim((string) ($unidad['identificacion_fisica'] ?? '')) === '') {
             $partes = [];
@@ -350,7 +467,7 @@ class SiloCopiaService
      *
      * @return array{error?: string}|array
      */
-    public function darDeAlta(int $nivel, string $etiqueta, ?string $agrupador, ?int $espejoDe, ?string $tipoFisico, int $totalBytes, ?string $etiquetaVolumen, ?string $serie): array
+    public function darDeAlta(int $nivel, string $etiqueta, ?string $agrupador, ?int $espejoDe, ?string $tipoFisico, int $totalBytes, ?string $etiquetaVolumen, ?string $serie, ?string $serieDisco = null, bool $serieRepetida = false): array
     {
         if ($espejoDe !== null) {
             $maestro = $this->unidadModel->find($espejoDe);
@@ -378,7 +495,7 @@ class SiloCopiaService
             $this->unidadModel->update((int) $nueva['id'], ['espejo_de' => $espejoDe]);
         }
 
-        return $this->vincular($this->unidadModel->find((int) $nueva['id']), $totalBytes, $etiquetaVolumen, $serie);
+        return $this->vincular($this->unidadModel->find((int) $nueva['id']), $totalBytes, $etiquetaVolumen, $serie, $serieDisco, $serieRepetida);
     }
 
     private function resumenUnidad(array $u): array
@@ -393,6 +510,9 @@ class SiloCopiaService
             'vinculada'       => ($u['vinculada_en'] ?? null) !== null,
             'ruta_montaje'    => $u['ruta_montaje'],
             'buckets'         => $this->silo->comprimirAnios($this->bucketModel->bucketsDe((int) $u['id'])),
-        ];
+        ]
+        // Sin la columna (falta `spark migrate`) no va la clave: así el
+        // agente sabe que no puede comprobar los discos y no da altas.
+        + (array_key_exists('serie_disco', $u) ? ['serie_disco' => $u['serie_disco']] : []);
     }
 }

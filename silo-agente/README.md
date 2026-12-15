@@ -88,7 +88,9 @@ estado (esperando agente / escaneado hace X / error).
   nivel 2/3 y espejos del Maestro) y las **pide de una en una**: conecta el
   USB que te dice, pulsa Enter, y le copia/renombra lo que le toca. Un USB
   que ya pasó por aquí se reconoce solo (`.silo_unit.json`); uno nuevo se
-  elige de la lista de discos sin identificar. Hace falta el Maestro
+  da de alta antes con `silo --alta`. Si lleva el fichero de una unidad pero
+  no es su USB (otro nº de serie, tamaño o contenido), o hay dos discos con el
+  mismo fichero, no copia. Hace falta el Maestro
   conectado para copiar (si no está, también lo pide).
 - `silo --copiar 55 56` — solo esas unidades (aunque estén al día: sirve de
   verificación rápida por `stat`).

@@ -317,6 +317,14 @@
                 <summary>Unidades creadas antes en la web, sin disco</summary>
                 <p>Mismo comando: con su USB conectado, en vez de <b>n</b> eliges de la lista qué unidad es. Si el USB ya llevaba su <code>.silo_unit.json</code> (de un <code>--copiar</code> anterior), lo vincula solo.</p>
             </details>
+            <details>
+                <summary>«ALTO: este disco no parece S256-1»</summary>
+                <p>Antes de vincular se comprueba que el disco no sea ya de otra unidad (nº de serie del USB, que no cambia al formatear), que la unidad no tenga ya otro disco, que el tamaño cuadre con la etiqueta y que lleve las carpetas que constan copiadas. Si algo falla, <b>mira la pegatina</b>: solo sigue si escribes su etiqueta; Enter cancela sin tocar nada.</p>
+            </details>
+            <details>
+                <summary>He dado de alta un USB como otro que no era</summary>
+                <p>Conecta los dos y ejecuta <code>silo --alta</code>. Al equivocado elígele su unidad de verdad (<b>r</b> si ya estaba dada de alta); el otro se vuelve a medir. No borra nada de los discos. No pulses Recalcular reparto hasta terminar.</p>
+            </details>
         </article>
 
         <article class="ayuda-ficha" id="como-recalcular" data-claves="recalcular reparto boton redistribuir reorganizar usb años nivel 2 nivel 3 pendiente">

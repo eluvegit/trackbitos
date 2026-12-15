@@ -75,6 +75,15 @@ def _cabeceras(config: dict) -> dict:
     }
 
 
+class ErrorApi(RuntimeError):
+    """La web contestó con un error: `codigo` HTTP y el JSON de la respuesta en `datos`."""
+
+    def __init__(self, mensaje: str, codigo: int, datos: dict):
+        super().__init__(mensaje)
+        self.codigo = codigo
+        self.datos = datos
+
+
 def api_post(config: dict, ruta: str, cuerpo: dict) -> dict:
     datos = json.dumps(cuerpo).encode("utf-8")
     peticion = urllib.request.Request(
@@ -88,6 +97,7 @@ def api_post(config: dict, ruta: str, cuerpo: dict) -> dict:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         cuerpo_error = e.read().decode("utf-8", errors="replace")
+        datos_error = {}
         try:
             datos_error = json.loads(cuerpo_error)
             if isinstance(datos_error, dict):
@@ -96,7 +106,7 @@ def api_post(config: dict, ruta: str, cuerpo: dict) -> dict:
                 mensaje = str(datos_error)
         except json.JSONDecodeError:
             mensaje = cuerpo_error
-        raise RuntimeError(f"HTTP {e.code} en {ruta}: {str(mensaje)[:2000]}") from e
+        raise ErrorApi(f"HTTP {e.code} en {ruta}: {str(mensaje)[:2000]}", e.code, datos_error if isinstance(datos_error, dict) else {}) from e
     except urllib.error.URLError as e:
         raise RuntimeError(f"no se pudo conectar con {config.get('api_base')}: {e.reason}") from e
 
@@ -1023,6 +1033,35 @@ def _info_volumen(raiz: Path) -> tuple[str, str]:
     return "", ""
 
 
+def _serie_disco(raiz: Path) -> str:
+    """
+    Nº de serie del aparato (no del volumen: no cambia al formatear). "" si no
+    se puede saber. En un USB sale de su ruta de dispositivo, porque el
+    «SerialNumber» de muchos pendrives es de relleno (0000000005); si Windows
+    se la inventó por no traer número (2º carácter «&»), no identifica nada.
+    """
+    if os.name != "nt" or not re.match(r"^[A-Za-z]:", str(raiz)):
+        return ""
+    orden = (
+        f"$d = Get-Partition -DriveLetter {str(raiz)[0]} -ErrorAction Stop | Get-Disk; "
+        "ConvertTo-Json -Compress @{ bus = \"$($d.BusType)\"; serie = \"$($d.SerialNumber)\"; ruta = \"$($d.Path)\" }"
+    )
+    try:
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", orden],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        d = json.loads(r.stdout) if r.returncode == 0 else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
+
+    serie = (d.get("serie") or "").strip().strip(".").upper()
+    if (d.get("bus") or "").upper() == "USB":
+        partes = (d.get("ruta") or "").split("#")
+        instancia = partes[2] if len(partes) > 2 else ""
+        if instancia and instancia[1:2] != "&":
+            return re.sub(r"&\d+$", "", instancia).upper()
+    return serie if len(serie.strip("0")) >= 6 else ""
+
+
 LIMITE_FAT32 = 4 * 1024**3 - 1  # FAT32 no admite ficheros de 4 GB o más
 
 
@@ -1058,11 +1097,16 @@ def localizar_unidad(config: dict, unidad_id: int) -> Path | None:
     for u in config.get("unidades", []):
         if u.get("unidad_id") == unidad_id and Path(u["ruta"]).is_dir():
             return Path(u["ruta"])
+    encontradas = []
     for raiz in raices_montadas():
         datos = _unit_json(raiz)
         if datos and datos.get("unidad_id") == unidad_id:
-            return raiz
-    return None
+            encontradas.append(raiz)
+    if len(encontradas) > 1:
+        print(f"  ! Hay {len(encontradas)} discos conectados que dicen ser esta misma unidad: {', '.join(map(str, encontradas))}.")
+        print("    Uno está mal dado de alta: no copio en ninguno. Ejecuta «silo --alta» con los dos conectados.")
+        return None
+    return encontradas[0] if encontradas else None
 
 
 def _conectadas_ahora() -> str:
@@ -1076,7 +1120,75 @@ def _conectadas_ahora() -> str:
 
 def _datos_disco(raiz: Path) -> dict:
     etiqueta, serie = _info_volumen(raiz)
-    return {"total_bytes": shutil.disk_usage(raiz).total, "etiqueta_volumen": etiqueta, "serie": serie}
+    try:
+        ids = list(indexar_destino(raiz)[0])
+    except OSError:
+        ids = []
+    return {
+        "total_bytes": shutil.disk_usage(raiz).total, "etiqueta_volumen": etiqueta, "serie": serie,
+        "serie_disco": _serie_disco(raiz), "ids": ids,
+    }
+
+
+def _es_otro_disco(d: dict, serie: str) -> bool:
+    """¿La web tiene registrado para esa unidad un disco distinto de este?"""
+    registrada = d.get("serie_disco") or ""
+    return bool(registrada and serie and registrada not in (serie, f"repetida:{serie}"))
+
+
+def _comprobar_identidad(config: dict, raiz: Path, d: dict) -> list[str]:
+    """
+    El disco lleva el `.silo_unit.json` de `d`: ¿es de verdad ese USB? Si la
+    web aún no tenía su nº de serie (o la unidad estaba sin disco) y todo
+    cuadra, lo registra y vuelve a medirlo. Devuelve los motivos por los que
+    NO es ese USB; vacío = lo es.
+    """
+    disco = _datos_disco(raiz)
+    if _es_otro_disco(d, disco["serie_disco"]):
+        return [f"{d.get('etiqueta') or _nombre_unidad(d)} es otro disco, con distinto nº de serie."]
+    if d.get("vinculada") and (d.get("serie_disco") or not disco["serie_disco"]):
+        return []
+    try:
+        r = api_post(config, f"/silo/agente/unidades/{d['unidad_id']}/vincular", {**disco, "lleva_fichero": True})
+    except ErrorApi as e:
+        if e.codigo == 409 and e.datos.get("conflictos"):
+            return e.datos["conflictos"]
+        raise
+    d.update(r.get("unidad") or {})
+    print(f"\n{raiz} es {_nombre_unidad(d)}:")
+    _informar_vinculo(r, disco["total_bytes"])
+    return []
+
+
+def _enviar_vinculo(config: dict, ruta: str, cuerpo: dict, nombre: str) -> dict | None:
+    """
+    Vincula en la web. Si la web ve algo que no cuadra (409) lo enseña y solo
+    sigue si se escribe la etiqueta de la pegatina. None = no se ha tocado nada.
+    """
+    try:
+        return api_post(config, ruta, cuerpo)
+    except ErrorApi as e:
+        if e.codigo != 409 or not e.datos.get("conflictos"):
+            raise
+        datos = e.datos
+
+    print(f"\n  ! ALTO: este disco no parece {nombre}:")
+    for c in datos["conflictos"]:
+        print(f"    - {c}")
+    repetida = False
+    otra = datos.get("otra_unidad")
+    if otra:
+        print(f"    1) Es el mismo USB y {otra} estaba mal: {otra} se queda sin disco hasta que conectes el suyo")
+        print(f"    2) Son dos USB distintos que traen el mismo nº de serie de fábrica")
+        opcion = input("  ¿Cuál? (Enter = cancelar): ").strip()
+        if opcion not in ("1", "2"):
+            print("  Cancelado. No se toca nada.")
+            return None
+        repetida = opcion == "2"
+    if input(f"  Mira la pegatina. Para seguir escribe {nombre} (Enter = cancelar): ").strip().lower() != nombre.lower():
+        print("  Cancelado. No se toca nada.")
+        return None
+    return api_post(config, ruta, {**cuerpo, "confirmado": True, "serie_repetida": repetida})
 
 
 def _informar_vinculo(r: dict, total: int) -> None:
@@ -1104,8 +1216,8 @@ def _destinos_por_id(config: dict) -> dict:
 def _vincular_si_conocido(config: dict, raiz: Path, destinos: dict) -> str:
     """
     Disco que ya lleva `.silo_unit.json`: lo vincula si hacía falta, sin
-    preguntar. Devuelve una descripción corta de su estado, o "" si es un
-    disco sin dar de alta.
+    preguntar. Devuelve una descripción corta de su estado, o "" si hay que
+    preguntar cuál es (sin dar de alta, o lleva el fichero de otro USB).
     """
     datos = _unit_json(raiz)
     if not datos:
@@ -1113,14 +1225,18 @@ def _vincular_si_conocido(config: dict, raiz: Path, destinos: dict) -> str:
     d = destinos.get(datos.get("unidad_id"))
     if d is None:
         return f"unidad {datos.get('unidad_id')} (no es de copia: ¿un Maestro?)"
-    if d.get("vinculada"):
-        return f"{d.get('etiqueta') or _nombre_unidad(d)}, ya dado de alta"
-    disco = _datos_disco(raiz)
-    r = api_post(config, f"/silo/agente/unidades/{d['unidad_id']}/vincular", disco)
-    d["vinculada"] = True
-    print(f"\n{raiz} es {_nombre_unidad(d)} (ya tenía su .silo_unit.json):")
-    _informar_vinculo(r, disco["total_bytes"])
-    return f"{d.get('etiqueta') or _nombre_unidad(d)}, vinculado ahora"
+    antes = (d.get("vinculada"), d.get("serie_disco"))
+    nombre = d.get("etiqueta") or _nombre_unidad(d)
+    motivos = _comprobar_identidad(config, raiz, d)
+    if motivos:
+        print(f"\n! {raiz} lleva el fichero de {nombre}, pero no parece ese USB:")
+        for m in motivos:
+            print(f"    - {m}")
+        print("  Dime cuál es de verdad y se corrige.")
+        return ""
+    if antes == (d.get("vinculada"), d.get("serie_disco")):
+        return f"{nombre}, ya dado de alta"
+    return f"{nombre}, vinculado ahora"
 
 
 def _dar_de_alta_disco(config: dict, raiz: Path, destinos: dict, maestros_cfg: list) -> bool:
@@ -1147,7 +1263,7 @@ def _dar_de_alta_disco(config: dict, raiz: Path, destinos: dict, maestros_cfg: l
 
     if eleccion == "r" and vinculadas:
         for i, d in enumerate(vinculadas, 1):
-            print(f"    {i}) {_nombre_unidad(d)}")
+            print(f"    {i}) {_nombre_unidad(d)}, {_tamano(d.get('capacidad_bytes'))} útiles")
         n = input("  ¿Cuál? ").strip()
         if not n.isdigit() or not 1 <= int(n) <= len(vinculadas):
             return False
@@ -1162,7 +1278,7 @@ def _dar_de_alta_disco(config: dict, raiz: Path, destinos: dict, maestros_cfg: l
 
     disco = _datos_disco(raiz)
     if d is not None:
-        r = api_post(config, f"/silo/agente/unidades/{d['unidad_id']}/vincular", disco)
+        r = _enviar_vinculo(config, f"/silo/agente/unidades/{d['unidad_id']}/vincular", disco, d.get("etiqueta") or f"#{d['unidad_id']}")
     else:
         tipo = input("  Nivel: 2 = por año, 3 = por temática, e = espejo del Maestro: ").strip().lower()
         if tipo not in ("2", "3", "e"):
@@ -1186,14 +1302,16 @@ def _dar_de_alta_disco(config: dict, raiz: Path, destinos: dict, maestros_cfg: l
         cuerpo["etiqueta"] = input(f"  Etiqueta [{sugerida}]: ").strip() or sugerida
         cuerpo["tipo_fisico"] = "hdd_externo" if input("  ¿Es un disco duro externo en vez de un USB? (s/N): ").strip().lower() == "s" else "usb"
         try:
-            r = api_post(config, "/silo/agente/unidades/alta", cuerpo)
+            r = _enviar_vinculo(config, "/silo/agente/unidades/alta", cuerpo, cuerpo["etiqueta"])
         except RuntimeError as e:
             print(f"  ! {e}")
             return False
+    if r is None:
+        return False
 
     escribir_atomico(raiz / ".silo_unit.json", json.dumps(r.get("fichero_control") or {}, ensure_ascii=False, indent=4).encode("utf-8"))
     unidad = r.get("unidad") or {}
-    destinos[unidad.get("unidad_id")] = {**unidad, "pendiente": {}}
+    destinos.update(_destinos_por_id(config))  # otra unidad puede haberse quedado sin disco
     _informar_vinculo(r, disco["total_bytes"])
     print(f"  Pégale una pegatina: «{unidad.get('etiqueta') or _nombre_unidad(unidad)}».")
     return True
@@ -1247,6 +1365,10 @@ def alta(config: dict) -> int:
     raices_maestro = {Path(u["ruta"]).anchor.upper() for u in maestros_cfg}
     ignorar = lambda r: r == sistema or r.anchor.upper() in raices_maestro
     destinos = _destinos_por_id(config)
+    if any("serie_disco" not in d for d in destinos.values()):
+        print("! La web no tiene la versión que comprueba si un disco ya es de otra unidad.")
+        print("  Sube los ficheros de Silo y ejecuta «php spark migrate» antes de dar de alta nada.")
+        return 1
     hechos = 0
 
     # 1) Lo que ya está conectado.
@@ -1298,6 +1420,21 @@ def alta(config: dict) -> int:
     return 0
 
 
+def _localizar_comprobada(config: dict, destino: dict, dry_run: bool) -> Path | None:
+    """localizar_unidad(), pero rechazando un disco que lleva el fichero de la unidad sin ser su USB."""
+    raiz = localizar_unidad(config, destino["unidad_id"])
+    if raiz is None or dry_run or "serie_disco" not in destino:
+        return raiz
+    motivos = _comprobar_identidad(config, raiz, destino)
+    if not motivos:
+        return raiz
+    print(f"  ! {raiz} lleva el fichero de esta unidad, pero no parece ese USB. No copio en él:")
+    for m in motivos:
+        print(f"    - {m}")
+    print("    Corrígelo con «silo --alta».")
+    return None
+
+
 def pedir_unidad(config: dict, destino: dict, fichero_control: dict, dry_run: bool) -> Path | None:
     """
     Pide al usuario que conecte la unidad y espera a verla. Solo reconoce
@@ -1305,15 +1442,14 @@ def pedir_unidad(config: dict, destino: dict, fichero_control: dict, dry_run: bo
     o el Maestro, por config.json): aquí no se emparejan discos nuevos.
     None = saltar esta unidad.
     """
-    unidad_id = destino["unidad_id"]
-    raiz = localizar_unidad(config, unidad_id)
+    raiz = _localizar_comprobada(config, destino, dry_run)
     while raiz is None:
         resp = input(f"  Conecta {_nombre_unidad(destino)} (búscalo por su pegatina) y pulsa Enter  (s = saltar esta, q = terminar): ").strip().lower()
         if resp == "q":
             raise Abortar()
         if resp == "s":
             return None
-        raiz = localizar_unidad(config, unidad_id)
+        raiz = _localizar_comprobada(config, destino, dry_run)
         if raiz is None:
             print(f"  No lo encuentro. Conectadas: {_conectadas_ahora()}.")
 
