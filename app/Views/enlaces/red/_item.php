@@ -1,0 +1,29 @@
+<?php
+/**
+ * Un enlace en Descubre: título, qué sacar de él y las tres marcas.
+ * @var array $e fila de RedEnlaces::items()
+ * @var array $o texto (por qué te lo ofrezco; si falta, la ficha), papel, rotulo, grupo
+ */
+use App\Libraries\RedEnlaces;
+
+$papel = RedEnlaces::PAPELES[$o['papel'] ?? ''] ?? null;
+$dom   = enl_dominio($e['url']);
+$texto = trim((string) ($o['texto'] ?? ''));
+$ficha = trim((string) ($e['sirve_para'] ?? ''));
+$meta  = array_filter([$dom, $e['tipo'], $e['nivel']]);
+?>
+<article class="er-item<?= $e['marca'] ? ' m-' . $e['marca'] : '' ?>" data-item="<?= (int) $e['id'] ?>">
+    <?php if ($papel): ?><div class="er-papel"><i class="bi <?= $papel[1] ?>"></i><?= $papel[0] ?></div>
+    <?php elseif (!empty($o['rotulo'])): ?><div class="er-papel"><?= esc($o['rotulo']) ?></div><?php endif; ?>
+    <a class="er-t" href="<?= esc(red_url($e), 'attr') ?>" target="_blank" rel="noopener"><?= esc($e['titulo']) ?></a>
+    <p><?= $texto !== '' ? red_texto($texto) : esc($ficha ?: 'Todavía sin ficha.') ?></p>
+    <div class="er-pie">
+        <span class="er-meta"><?= esc(implode(' · ', $meta)) ?><?php if (($e['certeza'] ?? '') === 'baja'): ?> · <span title="Solo conozco su título, así que puede que no vaya de esto">poca información</span><?php endif; ?></span>
+        <span class="er-marcas">
+            <?php foreach (['sirvio' => 'bi-hand-thumbs-up', 'sabido' => 'bi-check2-all', 'no' => 'bi-x-lg'] as $k => $ico): ?>
+                <button type="button" data-marca="<?= $k ?>" aria-pressed="<?= $e['marca'] === $k ? 'true' : 'false' ?>" title="<?= RedEnlaces::MARCAS[$k] ?>"><i class="bi <?= $ico ?>"></i><span><?= RedEnlaces::MARCAS[$k] ?></span></button>
+            <?php endforeach; ?>
+            <?php if (isset($o['grupo'])): ?><button type="button" data-mover="<?= (int) $o['grupo'] ?>" title="<?= $o['grupo'] ? 'Mover o quitar del grupo' : 'Poner en un grupo' ?>"><i class="bi bi-folder-symlink"></i></button><?php endif; ?>
+        </span>
+    </div>
+</article>

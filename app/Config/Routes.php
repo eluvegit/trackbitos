@@ -559,6 +559,28 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('repaso/deshacer/(:num)',    'Enlaces::repasoDeshacer/$1'); // AJAX: id de enlaces_repasos
     $routes->POST('desarchivar/(:num)',        'Enlaces::desarchivar/$1');    // AJAX desde el listado
 
+    // Descubre: la red de conocimiento sobre lo guardado (no toca el listado)
+    $routes->GET('descubre',                        'EnlacesRed::index');
+    $routes->GET('descubre/momento/(:segment)',     'EnlacesRed::momento/$1');
+    $routes->GET('descubre/buscar',                 'EnlacesRed::buscar');             // AJAX: sin IA, mientras se escribe
+    $routes->POST('descubre/consultar',             'EnlacesRed::consultar');          // AJAX: con IA
+    $routes->GET('descubre/temas',                  'EnlacesRed::temas');
+    $routes->GET('descubre/temas/(:num)',           'EnlacesRed::tema/$1');
+    $routes->GET('descubre/sueltos',                'EnlacesRed::sueltos');
+    $routes->GET('descubre/grupo/(:num)',           'EnlacesRed::grupo/$1');
+    $routes->POST('descubre/grupo/(:num)',          'EnlacesRed::guardarGrupo/$1');
+    $routes->POST('descubre/enlace/(:num)/marca',   'EnlacesRed::marca/$1');           // AJAX
+    $routes->POST('descubre/enlace/(:num)/mover',   'EnlacesRed::mover/$1');           // AJAX
+    $routes->GET('descubre/cruces',                 'EnlacesRed::cruces');
+    $routes->POST('descubre/cruces/(:num)/estado',  'EnlacesRed::cruceEstado/$1');     // AJAX
+    $routes->GET('descubre/frentes',                'EnlacesRed::frentes');
+    $routes->POST('descubre/frentes/perfil',        'EnlacesRed::guardarPerfil');
+    $routes->POST('descubre/frente',                'EnlacesRed::guardarFrente');
+    $routes->GET('descubre/frente/(:num)',          'EnlacesRed::frente/$1');
+    $routes->POST('descubre/frente/(:num)',         'EnlacesRed::guardarFrente/$1');
+    $routes->POST('descubre/frente/(:num)/estado',  'EnlacesRed::frenteEstado/$1');    // AJAX
+    $routes->POST('descubre/frente/(:num)/pensar',  'EnlacesRed::pensar/$1');          // AJAX: con IA
+
 
 
 });

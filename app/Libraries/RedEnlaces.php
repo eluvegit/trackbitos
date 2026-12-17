@@ -1,0 +1,428 @@
+<?php
+
+namespace App\Libraries;
+
+use CodeIgniter\Database\BaseConnection;
+
+/**
+ * Datos de Descubre (`enlaces/descubre`): la red de conocimiento sobre los
+ * enlaces guardados. Solo base de datos; la IA está en Services\RedEnlacesIA.
+ *
+ * Todas las consultas parten de `enlaces_items` sin archivar, así que un enlace
+ * borrado o archivado desaparece solo de grupos, informes y búsquedas.
+ */
+class RedEnlaces
+{
+    public const MARCAS = ['sirvio' => 'Me sirvió', 'sabido' => 'Ya lo sé', 'no' => 'No me vale'];
+
+    public const PAPELES = [
+        'truco'      => ['Para hoy', 'bi-lightning-charge'],
+        'base'       => ['Lo básico', 'bi-bricks'],
+        'ahorra'     => ['Ahorra tiempo', 'bi-stopwatch'],
+        'profundiza' => ['Para meterte a fondo', 'bi-book'],
+    ];
+
+    /** Entradas sin escribir nada: qué te apetece, no qué buscas. */
+    public const MOMENTOS = [
+        'rapido'   => ['Tengo 10 minutos', 'bi-lightning-charge', 'Trucos rápidos, de ver y probar.', ['truco rápido']],
+        'aprender' => ['Quiero aprender algo', 'bi-mortarboard', 'Tutoriales y cursos para sentarse un rato.', ['tutorial', 'curso']],
+        'ahorrar'  => ['Que me ahorre trabajo', 'bi-stopwatch', 'Herramientas y recursos que ya tienes guardados.', ['herramienta', 'recurso']],
+        'inspirar' => ['Necesito ideas', 'bi-lightbulb', 'Inspiración y referencias.', ['inspiración', 'referencia']],
+        'sorpresa' => ['Sorpréndeme', 'bi-shuffle', 'De todo un poco, cada uno de un tema distinto.', []],
+    ];
+
+    protected BaseConnection $db;
+
+    public function __construct()
+    {
+        $this->db = \Config\Database::connect();
+    }
+
+    /** ¿Está la migración pasada y los datos cargados? */
+    public function lista(): bool
+    {
+        return $this->db->tableExists('enlaces_grupos') && $this->db->table('enlaces_grupos')->countAllResults() > 0;
+    }
+
+    // ---------------------------------------------------------------- enlaces
+
+    private function base()
+    {
+        return $this->db->table('enlaces_items e')
+            ->select('e.id, e.titulo, e.url, f.ensena, f.sirve_para, f.conceptos, f.tipo, f.nivel, f.certeza, m.marca')
+            ->join('enlaces_fichas f', 'f.item_id = e.id', 'left')
+            ->join('enlaces_marcas m', 'm.item_id = e.id', 'left')
+            ->where('e.archivado_at', null);
+    }
+
+    /** @return array<int, array> enlaces indexados por id, en el orden pedido */
+    public function items(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (! $ids) {
+            return [];
+        }
+        $filas = array_column($this->base()->whereIn('e.id', $ids)->get()->getResultArray(), null, 'id');
+        $orden = [];
+        foreach ($ids as $id) {
+            if (isset($filas[$id])) {
+                $orden[$id] = $filas[$id];
+            }
+        }
+
+        return $orden;
+    }
+
+    /** Enlaces al azar de un «momento», cada uno de un tema distinto y sin marcar. */
+    public function momento(string $clave, int $n = 6): array
+    {
+        $tipos = self::MOMENTOS[$clave][3];
+        $q = $this->base()->select('g.tema_id, t.nombre AS tema')
+            ->join('enlaces_grupo_items gi', 'gi.item_id = e.id')
+            ->join('enlaces_grupos g', 'g.id = gi.grupo_id')
+            ->join('enlaces_temas t', 't.id = g.tema_id')
+            ->where('m.marca', null)
+            ->where('f.certeza !=', 'baja');
+        if ($tipos) {
+            $q->whereIn('f.tipo', $tipos);
+        }
+        $filas = $q->orderBy('RAND()', '', false)->limit(300)->get()->getResultArray();
+
+        $sal = $temas = [];
+        foreach ([true, false] as $estricto) { // primero uno por tema; luego se rellena
+            foreach ($filas as $f) {
+                if (count($sal) >= $n) {
+                    break 2;
+                }
+                if (isset($sal[$f['id']]) || ($estricto && isset($temas[$f['tema_id']]))) {
+                    continue;
+                }
+                $sal[$f['id']]        = $f;
+                $temas[$f['tema_id']] = true;
+            }
+        }
+
+        return $sal;
+    }
+
+    /**
+     * Búsqueda sin IA, tolerante: no hace falta acertar con todas las palabras.
+     * Puntúa cuántas aparecen en el título, la ficha o los conceptos.
+     *
+     * @return array{grupos: array, enlaces: array}
+     */
+    public function buscar(string $texto, int $topeGrupos = 6, int $topeEnlaces = 15): array
+    {
+        $raices = $this->raices($texto);
+        if (! $raices) {
+            return ['grupos' => [], 'enlaces' => []];
+        }
+        // Las palabras raras pesan más: en «foto de noche», «noche» dice más que «foto».
+        $likes = array_map(fn ($r) => $this->db->escape('%' . $this->db->escapeLikeString($r) . '%'), $raices);
+        $cols  = array_map(static fn ($l) => "SUM(CONCAT_WS(' ', e.titulo, f.conceptos, f.sirve_para, f.ensena) LIKE $l ESCAPE '!')", $likes);
+        $veces = $this->db->query('SELECT COUNT(*), ' . implode(', ', $cols)
+            . ' FROM enlaces_items e LEFT JOIN enlaces_fichas f ON f.item_id = e.id WHERE e.archivado_at IS NULL')->getRowArray();
+        $veces = array_map('intval', array_values($veces));
+        $total = array_shift($veces);
+
+        $puntos = static function (array $pesos) use ($likes, $veces, $total): string {
+            $suma = [];
+            foreach ($likes as $n => $like) {
+                $rareza = number_format(max(0.2, log(max(1, $total) / ($veces[$n] + 1))), 2, '.', '');
+                foreach ($pesos as $campo => $peso) {
+                    $suma[] = "(CASE WHEN $campo LIKE $like ESCAPE '!' THEN $peso * $rareza ELSE 0 END)";
+                }
+            }
+
+            return '(' . implode(' + ', $suma) . ') AS puntos';
+        };
+
+        $grupos = $this->gruposBase()
+            ->select($puntos(['g.nombre' => 3, 'g.para_que' => 2]), false)
+            ->having('puntos >', 0)->orderBy('puntos', 'DESC')->limit($topeGrupos)->get()->getResultArray();
+
+        $enlaces = $this->base()
+            ->select($puntos(['e.titulo' => 3, 'f.conceptos' => 2, 'f.sirve_para' => 2, 'f.ensena' => 1]), false)
+            ->having('puntos >', 0)
+            ->orderBy('puntos', 'DESC')->orderBy('e.relevancia', 'DESC')->orderBy('e.id', 'DESC')
+            ->limit($topeEnlaces * 2)->get()->getResultArray();
+        $enlaces = array_filter($enlaces, static fn ($e) => $e['marca'] !== 'no');
+
+        return ['grupos' => $grupos, 'enlaces' => array_slice(array_column($enlaces, null, 'id'), 0, $topeEnlaces, true)];
+    }
+
+    /** «estoy pintando muñecos» → ['pinta', 'muñec']: sin relleno ni terminaciones. */
+    private function raices(string $texto): array
+    {
+        $vacias = array_flip(explode(' ', 'estoy esta este esto estos estas para como cómo quiero algo sobre tengo hacer haciendo hago necesito cosas cosa unos unas una uno con que qué los las del por mis más mas muy sin voy aprender saber mejor mejorar usar poder puedo cuando donde tiene hay ver the and ahora empezar'));
+        $cortas = ['ia', '3d', 'ai', 'ps'];
+        $sal = [];
+        foreach (preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($texto), -1, PREG_SPLIT_NO_EMPTY) as $p) {
+            $largo = mb_strlen($p);
+            if (isset($vacias[$p]) || ($largo < 3 && ! in_array($p, $cortas, true))) {
+                continue;
+            }
+            $raiz = $largo > 6 ? mb_substr($p, 0, max(5, $largo - 3)) : ($largo > 4 ? preg_replace('/s$/u', '', $p) : $p);
+            if (! isset($vacias[$raiz])) { // «hacerle» → «hacer»
+                $sal[] = $raiz;
+            }
+        }
+
+        return array_slice(array_values(array_unique($sal)), 0, 8);
+    }
+
+    // ---------------------------------------------------------- temas y grupos
+
+    public function temas(): array
+    {
+        return $this->db->query(
+            'SELECT t.*, COUNT(DISTINCT e.id) AS total, COUNT(DISTINCT g.id) AS grupos
+               FROM enlaces_temas t
+               LEFT JOIN enlaces_grupos g ON g.tema_id = t.id
+               LEFT JOIN enlaces_grupo_items gi ON gi.grupo_id = g.id
+               LEFT JOIN enlaces_items e ON e.id = gi.item_id AND e.archivado_at IS NULL
+              GROUP BY t.id ORDER BY t.orden, t.id'
+        )->getResultArray();
+    }
+
+    public function tema(int $id): ?array
+    {
+        return $this->db->table('enlaces_temas')->where('id', $id)->get()->getRowArray();
+    }
+
+    private function gruposBase()
+    {
+        return $this->db->table('enlaces_grupos g')
+            ->select('g.*, t.nombre AS tema')
+            ->select('(SELECT COUNT(*) FROM enlaces_grupo_items gi JOIN enlaces_items e ON e.id = gi.item_id AND e.archivado_at IS NULL WHERE gi.grupo_id = g.id) AS total', false)
+            ->join('enlaces_temas t', 't.id = g.tema_id');
+    }
+
+    public function gruposDeTema(int $temaId): array
+    {
+        return $this->gruposBase()->where('g.tema_id', $temaId)->orderBy('g.orden')->orderBy('g.id')->get()->getResultArray();
+    }
+
+    /** @return array<int, array> grupos (todos o los pedidos) indexados por id */
+    public function grupos(?array $ids = null): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $q = $this->gruposBase();
+        if ($ids !== null) {
+            $q->whereIn('g.id', array_map('intval', $ids));
+        }
+
+        return array_column($q->orderBy('t.orden')->orderBy('g.orden')->orderBy('g.id')->get()->getResultArray(), null, 'id');
+    }
+
+    /** Enlaces de un grupo: primero por dónde empezar; los «no me vale», al final. */
+    public function itemsDeGrupo(int $grupoId): array
+    {
+        return array_column($this->base()->select('gi.empieza')
+            ->join('enlaces_grupo_items gi', 'gi.item_id = e.id')
+            ->where('gi.grupo_id', $grupoId)
+            ->orderBy("(m.marca <=> 'no')", '', false)
+            ->orderBy('gi.empieza', 'DESC')->orderBy('gi.orden')
+            ->get()->getResultArray(), null, 'id');
+    }
+
+    /** Grupos que no has abierto nunca, de temas distintos. Cambian cada día (o con $vuelta). */
+    public function sabiasQue(int $n = 3, int $vuelta = 0): array
+    {
+        $filas = $this->gruposBase()
+            ->orderBy('(g.abierto_at IS NOT NULL)', '', false)
+            ->orderBy("MD5(CONCAT(g.id, '-', CURDATE(), '-', $vuelta))", '', false)
+            ->get()->getResultArray();
+        $sal = [];
+        foreach ($filas as $g) {
+            if ((int) $g['total'] > 0 && ! isset($sal[$g['tema_id']])) {
+                $g['muestra']        = array_slice($this->itemsDeGrupo((int) $g['id']), 0, 2, true);
+                $sal[$g['tema_id']] = $g;
+            }
+            if (count($sal) >= $n) {
+                break;
+            }
+        }
+
+        return array_values($sal);
+    }
+
+    /** Enlaces que no están en ningún grupo (incluye los nuevos, aún sin ficha). */
+    public function sueltos(): array
+    {
+        return array_column($this->base()
+            ->where('NOT EXISTS (SELECT 1 FROM enlaces_grupo_items gi WHERE gi.item_id = e.id)', null, false)
+            ->orderBy('e.id', 'DESC')->get()->getResultArray(), null, 'id');
+    }
+
+    // ----------------------------------------------------------------- cruces
+
+    public function cruces(?int $grupoId = null, int $tope = 200): array
+    {
+        $q = $this->db->table('enlaces_cruces c')
+            ->select('c.*, a.nombre AS nombre_a, b.nombre AS nombre_b, ta.nombre AS tema_a, tb.nombre AS tema_b')
+            ->join('enlaces_grupos a', 'a.id = c.grupo_a')->join('enlaces_grupos b', 'b.id = c.grupo_b')
+            ->join('enlaces_temas ta', 'ta.id = a.tema_id')->join('enlaces_temas tb', 'tb.id = b.tema_id')
+            ->where('c.estado !=', 'descartado');
+        if ($grupoId !== null) {
+            $q->groupStart()->where('c.grupo_a', $grupoId)->orWhere('c.grupo_b', $grupoId)->groupEnd();
+        }
+
+        return $q->orderBy("(c.estado = 'guardado') DESC", '', false)->orderBy('c.sorpresa', 'DESC')->orderBy('c.id')
+            ->limit($tope)->get()->getResultArray();
+    }
+
+    /** Un cruce distinto cada día, de los que no has guardado ni descartado. */
+    public function cruceDelDia(int $vuelta = 0): ?array
+    {
+        $c = array_values(array_filter($this->cruces(), static fn ($c) => $c['estado'] === ''));
+
+        return $c ? $c[((int) date('z') * 7 + $vuelta) % count($c)] : null;
+    }
+
+    // ---------------------------------------------------------------- frentes
+
+    public function frentes(array $estados, string $orden = 'orden ASC, id ASC'): array
+    {
+        return array_map([$this, 'abrirFrente'], $this->db->table('enlaces_frentes')
+            ->whereIn('estado', $estados)->orderBy($orden)->get()->getResultArray());
+    }
+
+    public function frente(int $id): ?array
+    {
+        $f = $this->db->table('enlaces_frentes')->where('id', $id)->get()->getRowArray();
+
+        return $f ? $this->abrirFrente($f) : null;
+    }
+
+    private function abrirFrente(array $f): array
+    {
+        $f['propuesta'] = json_decode((string) $f['propuesta'], true) ?: null;
+        $f['informe']   = json_decode((string) $f['informe'], true) ?: null;
+
+        return $f;
+    }
+
+    /** Ids de enlace que nombra un frente: informe, propuesta y «#123» en los textos. */
+    public static function idsDeFrente(array $f): array
+    {
+        $i = $f['informe'] ?? [];
+        $p = $f['propuesta'] ?? [];
+        preg_match_all('/#(\d{1,6})\b/', (string) json_encode([$i, $p], JSON_UNESCAPED_UNICODE), $m);
+
+        return array_map('intval', array_merge(
+            array_column($i['items'] ?? [], 'enlace'),
+            array_column($i['sorpresas'] ?? [], 'enlace'),
+            $i['cruce']['enlaces'] ?? [],
+            $p['enlaces'] ?? [],
+            $m[1]
+        ));
+    }
+
+    // ---------------------------------------------------------------- ajustes
+
+    public function ajuste(string $clave): string
+    {
+        return (string) ($this->db->table('enlaces_red_ajustes')->where('clave', $clave)->get()->getRowArray()['valor'] ?? '');
+    }
+
+    public function fijarAjuste(string $clave, string $valor): void
+    {
+        $this->db->table('enlaces_red_ajustes')->replace(['clave' => $clave, 'valor' => $valor]);
+    }
+
+    // ------------------------------------------------------------ importación
+
+    /**
+     * Carga la red inicial. Solo entra con las tablas vacías salvo $forzar, que
+     * rehace fichas, temas, grupos, cruces y frentes (las marcas y el perfil se
+     * respetan siempre). Se saltan los enlaces que ya no existen o cuyo id
+     * apunta a otra URL en esta base de datos.
+     */
+    public function importar(string $ruta, bool $forzar = false): array
+    {
+        $d = json_decode((string) @file_get_contents($ruta), true);
+        if (! is_array($d) || empty($d['grupos'])) {
+            throw new \RuntimeException('No se pudo leer ' . $ruta);
+        }
+        if ($this->lista() && ! $forzar) {
+            throw new \RuntimeException('La red ya está cargada. Con --forzar se rehace y se pierden los cambios hechos a mano en grupos, cruces y frentes.');
+        }
+        $ahora = date('Y-m-d H:i:s');
+        $urls  = array_column($this->db->table('enlaces_items')->select('id, url')->get()->getResultArray(), 'url', 'id');
+        $vale  = $fichas = [];
+        $saltados = 0;
+        foreach ($d['fichas'] as [$id, $huella, $ensena, $sirve, $conceptos, $tipo, $nivel, $certeza]) {
+            if (! isset($urls[$id]) || substr(md5($urls[$id]), 0, 8) !== $huella) {
+                $saltados++;
+                continue;
+            }
+            $vale[$id] = true;
+            $fichas[]  = ['item_id' => $id, 'ensena' => $ensena, 'sirve_para' => $sirve, 'conceptos' => $conceptos, 'tipo' => $tipo, 'nivel' => $nivel, 'certeza' => $certeza, 'created_at' => $ahora];
+        }
+        if (! $fichas) {
+            throw new \RuntimeException('Ningún enlace coincide con los de esta base de datos.');
+        }
+
+        $this->db->transException(true)->transStart();
+        foreach (['enlaces_fichas', 'enlaces_temas', 'enlaces_grupos', 'enlaces_grupo_items', 'enlaces_cruces', 'enlaces_frentes'] as $t) {
+            $this->db->query("DELETE FROM $t");
+        }
+        $this->db->table('enlaces_fichas')->insertBatch($fichas, null, 200);
+
+        $temaId = $grupoId = $gi = [];
+        foreach ($d['temas'] as $i => $t) {
+            $this->db->table('enlaces_temas')->insert(['clave' => $t['clave'], 'nombre' => $t['nombre'], 'que_entra' => $t['que_entra'], 'orden' => $i]);
+            $temaId[$t['clave']] = $this->db->insertID();
+        }
+        foreach ($d['grupos'] as $i => $g) {
+            $this->db->table('enlaces_grupos')->insert(['tema_id' => $temaId[$g['tema']], 'nombre' => $g['nombre'], 'para_que' => $g['para_que'], 'orden' => $i]);
+            $grupoId[$g['k']] = $this->db->insertID();
+            foreach (array_values(array_unique($g['enlaces'])) as $o => $item) {
+                if (isset($vale[$item])) {
+                    $gi[] = ['grupo_id' => $grupoId[$g['k']], 'item_id' => $item, 'empieza' => in_array($item, $g['empieza'], true) ? 1 : 0, 'orden' => $o];
+                }
+            }
+        }
+        $this->db->table('enlaces_grupo_items')->insertBatch($gi, null, 200);
+
+        foreach ($d['cruces'] as $c) {
+            $this->db->table('enlaces_cruces')->insert(['grupo_a' => $grupoId[$c['a']], 'grupo_b' => $grupoId[$c['b']], 'idea' => $c['idea'], 'sorpresa' => $c['sorpresa']]);
+        }
+
+        $util  = array_column($d['util'], null, 'k');
+        $json  = static fn ($x) => json_encode($x, JSON_UNESCAPED_UNICODE);
+        $orden = 0;
+        foreach ($d['frentes'] as $f) {
+            $u     = $util[$f['k']] ?? null;
+            $items = [];
+            foreach (array_keys(self::PAPELES) as $papel) {
+                if (! empty($u[$papel]['enlace'])) {
+                    $items[] = ['papel' => $papel, 'enlace' => $u[$papel]['enlace'], 'texto' => $u[$papel]['texto']];
+                }
+            }
+            $this->db->table('enlaces_frentes')->insert([
+                'titulo' => $f['t'], 'descripcion' => $f['d'], 'estado' => 'activo', 'orden' => $orden++,
+                'informe' => $u ? $json(['lectura' => '', 'items' => $items, 'sorpresas' => [], 'cruce' => $u['cruce'], 'hueco' => $u['hueco'], 'grupos' => []]) : null,
+                'informe_at' => $u ? $ahora : null, 'created_at' => $ahora, 'updated_at' => $ahora,
+            ]);
+        }
+        foreach (['guardados' => 'guardado', 'fuera' => 'fuera'] as $lista => $origen) {
+            foreach ($d['nuevos'][$lista] as $n) {
+                $this->db->table('enlaces_frentes')->insert([
+                    'titulo' => $n['nombre'], 'descripcion' => $n['gancho'] ?? $n['sale_de'], 'estado' => 'propuesto', 'orden' => $orden++,
+                    'propuesta' => $json(['origen' => $origen, 'experimento' => $n['experimento'], 'enlaces' => $n['enlaces'] ?? [], 'buscar' => $n['buscar'] ?? '']),
+                    'created_at' => $ahora, 'updated_at' => $ahora,
+                ]);
+            }
+        }
+        if ($this->ajuste('perfil') === '') {
+            $this->fijarAjuste('perfil', $d['perfil']);
+        }
+        $this->db->transComplete();
+
+        return ['fichas' => count($fichas), 'saltados' => $saltados, 'temas' => count($temaId), 'grupos' => count($grupoId), 'cruces' => count($d['cruces'])];
+    }
+}

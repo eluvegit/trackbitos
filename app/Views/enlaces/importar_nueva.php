@@ -43,19 +43,32 @@ $simulacion = str_contains($resumen, 'Simulación');
         </section>
     <?php endif; ?>
 
+    <?php if ($ultima): $dia = date('d/m/Y', strtotime($ultima['dia'])); ?>
+        <div class="fv-flash fv-flash-ok en-flash-inf"><i class="bi bi-calendar-check"></i><span>
+            <?php if ($ultima['hasta']): ?>Importado hasta el <b><?= date('d/m/Y \a \l\a\s H:i', strtotime($ultima['hasta'])) ?></b>. En Telegram, exporta desde el <b><?= $dia ?></b>: lo de ese día que ya pasó por aquí se salta solo.
+            <?php else: ?>Tu última importación fue el <b><?= $dia ?></b>. En Telegram, exporta desde ese día.<?php endif; ?>
+        </span></div>
+    <?php endif; ?>
+
     <form class="rc-form" action="<?= site_url('enlaces/importar') ?>" method="post" enctype="multipart/form-data">
         <?= csrf_field() ?>
         <div class="fv-panel">
             <label class="en-subir" id="enSubir">
                 <i class="bi bi-filetype-html"></i>
                 <span id="enSubirTxt"><b>Elige el archivo</b> o arrástralo aquí</span>
-                <span class="t3" style="font-size:12px">Normalmente <code>messages.html</code></span>
-                <input type="file" name="html_file" accept=".html,.htm,text/html" required>
+                <span class="t3" style="font-size:12px"><code>messages.html</code> y, si hay más, <code>messages2.html</code>… todos a la vez</span>
+                <input type="file" name="html_file[]" accept=".html,.htm,text/html" multiple required>
             </label>
             <label class="rc-inter">
                 <input type="checkbox" value="1" name="dry_run" checked>
                 <span><b>Solo simular</b><small>No guarda nada: sirve para ver cuántos enlaces detecta antes de importar de verdad.</small></span>
             </label>
+            <?php if (!empty($ultima['hasta'])): ?>
+                <label class="rc-inter">
+                    <input type="checkbox" value="1" name="todo">
+                    <span><b>Leer también los mensajes antiguos</b><small>Para otro chat o para recuperar algo. Pueden volver enlaces que borraste.</small></span>
+                </label>
+            <?php endif; ?>
             <div class="rc-info"><i class="bi bi-info-circle"></i><span>Los que ya tienes se saltan, y los enlaces a imágenes no se importan.</span></div>
         </div>
         <div class="rc-pie"><div class="der"><button type="submit" class="fv-btn fv-btn-pri"><i class="bi bi-upload"></i>Procesar</button></div></div>
@@ -67,7 +80,7 @@ $simulacion = str_contains($resumen, 'Simulación');
     const zona = document.getElementById('enSubir');
     const input = zona.querySelector('input');
     const txt = document.getElementById('enSubirTxt');
-    const pintar = () => { if (input.files[0]) txt.innerHTML = '<b></b>'; if (input.files[0]) txt.firstChild.textContent = input.files[0].name; };
+    const pintar = () => { if (input.files[0]) txt.innerHTML = '<b></b>'; if (input.files[0]) txt.firstChild.textContent = input.files.length > 1 ? input.files.length + ' archivos' : input.files[0].name; };
     input.addEventListener('change', pintar);
     ['dragenter', 'dragover'].forEach(ev => zona.addEventListener(ev, e => { e.preventDefault(); zona.classList.add('sobre'); }));
     ['dragleave', 'drop'].forEach(ev => zona.addEventListener(ev, () => zona.classList.remove('sobre')));

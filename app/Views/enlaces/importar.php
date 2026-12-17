@@ -25,9 +25,10 @@
 
         <div class="mb-3">
             <label class="form-label">Archivo HTML exportado de Telegram</label>
-            <input type="file" name="html_file" accept=".html,.htm,text/html" class="form-control" required>
+            <input type="file" name="html_file[]" accept=".html,.htm,text/html" class="form-control" multiple required>
             <div class="form-text">
-                Sube el archivo principal (normalmente <code>messages.html</code>).
+                Sube <code>messages.html</code> y, si hay más, <code>messages2.html</code>… todos a la vez.
+                <?php if ($ultima): ?>Exporta desde el <b><?= date('d/m/Y', strtotime($ultima['dia'])) ?></b>.<?php endif; ?>
             </div>
         </div>
 

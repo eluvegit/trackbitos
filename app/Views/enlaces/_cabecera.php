@@ -4,7 +4,7 @@
  * estilos de cabecera, listas y formularios de recordatorios.css (prefijo rc-)
  * y añade los propios en enlaces.css (prefijo en-).
  *
- * @var string      $activa   inicio | repaso | revision | categorias | etiquetas | importar | '' (pestaña activa)
+ * @var string      $activa   inicio | descubre | repaso | revision | categorias | etiquetas | importar | '' (pestaña activa)
  * @var array       $migas    [texto => url|null] tras «Enlaces» (opcional)
  * @var string|null $titulo   h1 (HTML)
  * @var string      $sub      HTML bajo el título (opcional)
@@ -28,6 +28,7 @@ $niveles = array_merge(
 );
 $pestanas = [
     'inicio'     => ['Enlaces', 'enlaces', 'bi-link-45deg'],
+    'descubre'   => ['Descubre', 'enlaces/descubre', 'bi-compass'],
     'repaso'     => ['Repaso', 'enlaces/repaso', 'bi-fire'],
     'revision'   => ['Sin título', 'enlaces/revision', 'bi-input-cursor-text'],
     'categorias' => ['Categorías', 'enlaces/categorias', 'bi-folder2'],
@@ -50,7 +51,7 @@ $iconos = ['ok' => 'bi-check-circle', 'inf' => 'bi-info-circle', 'err' => 'bi-ex
                 <?php if ($url): ?><a href="<?= $url ?>"><?= $texto ?></a><?php else: ?><span class="t1 ult"><?= $texto ?></span><?php endif; ?>
             <?php endforeach; ?>
         </nav>
-        <div class="fv-acciones"><a class="fv-ibtn" href="<?= current_url() ?>?nueva=0" title="Vista clásica"><i class="bi bi-arrow-left-right"></i></a></div>
+        <?php if ($activa !== 'descubre'): // Descubre no tiene versión clásica ?><div class="fv-acciones"><a class="fv-ibtn" href="<?= current_url() ?>?nueva=0" title="Vista clásica"><i class="bi bi-arrow-left-right"></i></a></div><?php endif; ?>
     </div>
 
     <?php if (!empty($titulo)): ?>

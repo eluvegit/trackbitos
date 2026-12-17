@@ -1031,38 +1031,85 @@ class Enlaces extends BaseController
 
     public function importarForm()
     {
-        return view(enl_vista('enlaces/importar'));
+        return view(enl_vista('enlaces/importar'), ['ultima' => $this->ultimaImportacion()]);
+    }
+
+    /**
+     * Hasta dónde se importó de Telegram. `hasta` (fecha del último mensaje) solo
+     * se sabe desde que se apunta en `enlaces_importaciones`; para lo anterior se
+     * da como pista el `dia` de la última tanda grande de altas.
+     *
+     * @return array{hasta: ?string, dia: string}|null
+     */
+    private function ultimaImportacion(): ?array
+    {
+        $db = db_connect();
+        if ($db->tableExists('enlaces_importaciones')) {
+            $hasta = $db->table('enlaces_importaciones')->selectMax('hasta')->get()->getRow()->hasta;
+            if ($hasta) {
+                return ['hasta' => $hasta, 'dia' => substr($hasta, 0, 10)];
+            }
+        }
+        $dia = $db->query('SELECT DATE(created_at) AS dia FROM enlaces_items GROUP BY dia HAVING COUNT(*) >= 5 ORDER BY dia DESC LIMIT 1')->getRow()?->dia;
+
+        return $dia ? ['hasta' => null, 'dia' => $dia] : null;
+    }
+
+    /** Fecha y hora de un mensaje del HTML de Telegram (Y-m-d H:i:s), o null. */
+    private function fechaMensaje(\DOMXPath $xp, \DOMNode $mensaje): ?string
+    {
+        $titulo = $xp->evaluate('string(.//div[contains(@class,"date")]/@title)', $mensaje);
+
+        return preg_match('/(\d{2})\.(\d{2})\.(\d{4}) (\d{2}:\d{2}:\d{2})/', $titulo, $m) ? "$m[3]-$m[2]-$m[1] $m[4]" : null;
     }
 
     public function importarUpload()
     {
-        $file   = $this->request->getFile('html_file');
         $dryRun = (bool) $this->request->getPost('dry_run');
+        $archivos = $this->request->getFiles()['html_file'] ?? [];
+        $archivos = is_array($archivos) ? $archivos : [$archivos];
 
-        $errors = [];
-        if (!$file || !$file->isValid()) {
-            $errors[] = 'Archivo no válido.';
-        } elseif (!in_array($file->getClientExtension(), ['html', 'htm'])) {
-            $errors[] = 'Debe ser un archivo .html o .htm';
+        // Telegram parte los chats largos en messages.html, messages2.html…: se
+        // leen todos juntos y se ordenan por la fecha de su primer mensaje.
+        $errors = $documentos = [];
+        foreach ($archivos as $file) {
+            if (!$file->isValid()) {
+                $errors[] = 'Archivo no válido.';
+                continue;
+            }
+            if (!in_array(strtolower($file->getClientExtension()), ['html', 'htm'], true)) {
+                $errors[] = $file->getClientName() . ': debe ser un archivo .html o .htm';
+                continue;
+            }
+            $html = file_get_contents($file->getTempName());
+            if ($html === false) {
+                $errors[] = 'No se pudo leer ' . $file->getClientName();
+                continue;
+            }
+            $html = preg_replace('/^\xEF\xBB\xBF/', '', $html); // BOM
+
+            libxml_use_internal_errors(true);
+            $dom = new \DOMDocument();
+            $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_NOWARNING | LIBXML_NOERROR);
+            libxml_clear_errors();
+            $xp = new \DOMXPath($dom);
+            $primero = $xp->query('//div[contains(@class,"message default")]')->item(0);
+            $documentos[] = [$primero ? (string) $this->fechaMensaje($xp, $primero) : '', $xp];
+        }
+        if (!$documentos && !$errors) {
+            $errors[] = 'Elige un archivo.';
         }
         if ($errors) {
             return redirect()->back()->with('errors', $errors)->withInput();
         }
+        usort($documentos, static fn ($a, $b) => $a[0] <=> $b[0]);
+        $documentos = array_column($documentos, 1);
 
-        // Cargar HTML
-        $html = file_get_contents($file->getTempName());
-        if ($html === false) {
-            return redirect()->back()->with('errors', ['No se pudo leer el archivo'])->withInput();
-        }
-        // Quitar BOM si existiera
-        $html = preg_replace('/^\xEF\xBB\xBF/', '', $html);
-
-        libxml_use_internal_errors(true);
-        $dom = new \DOMDocument();
-        $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_NOWARNING | LIBXML_NOERROR);
-        libxml_clear_errors();
-
-        $xp = new \DOMXPath($dom);
+        // Lo anterior al último mensaje importado se salta (salvo que se pida):
+        // así no vuelven los enlaces que ya pasaron por aquí y se borraron.
+        $corte      = $this->request->getPost('todo') ? null : ($this->ultimaImportacion()['hasta'] ?? null);
+        $anteriores = 0;
+        $desde      = $hasta = null;
 
         // Contadores
         $found       = 0;
@@ -1076,15 +1123,31 @@ class Enlaces extends BaseController
         $db           = db_connect();
         $enlacesTable = $db->table('enlaces_items'); // tabla correcta
 
-        // Fecha fija del día de importación
+        // Solo para mensajes sin fecha legible
         $fechaImport = date('Y-m-d');
 
-        // Recorremos solo mensajes normales
-        $history = $xp->query('//div[contains(@class,"history")]/*');
-        foreach ($history as $node) {
+        // Recorremos solo mensajes normales, en el orden del chat
+        $mensajes = [];
+        foreach ($documentos as $xp) {
+            foreach ($xp->query('//div[contains(@class,"history")]/*') as $node) {
+                $mensajes[] = [$xp, $node];
+            }
+        }
+        foreach ($mensajes as [$xp, $node]) {
             $class = $node->attributes->getNamedItem('class')?->nodeValue ?? '';
             if (strpos($class, 'message default') === false) {
                 continue;
+            }
+
+            // Fecha del mensaje: <div class="pull_right date details" title="14.01.2026 19:41:28 UTC+01:00">
+            $momento = $this->fechaMensaje($xp, $node);
+            if ($momento !== null) {
+                if ($corte !== null && $momento <= $corte) {
+                    $anteriores++;
+                    continue;
+                }
+                $desde = $desde === null ? $momento : min($desde, $momento);
+                $hasta = $hasta === null ? $momento : max($hasta, $momento);
             }
 
             // 1) Selector principal (enlaces dentro de .text)
@@ -1102,7 +1165,7 @@ class Enlaces extends BaseController
                 if ($url === '') continue;
 
                 $url = $this->limpiarUrl($url);
-                $fecha = $fechaImport;
+                $fecha = $momento !== null ? substr($momento, 0, 10) : $fechaImport;
 
                 // ⛔️ Saltar si es imagen por extensión
                 if ($this->esImagenUrl($url)) {
@@ -1157,11 +1220,20 @@ class Enlaces extends BaseController
             }
         }
 
+        // Solo si entró todo: con errores, la próxima vez hay que poder repetir. Y no
+        // con «todo»: puede ser otro chat, y su fecha taparía mensajes del habitual.
+        if (!$dryRun && !$this->request->getPost('todo') && $hasta !== null && $errorsCount === 0 && $db->tableExists('enlaces_importaciones')) {
+            $db->table('enlaces_importaciones')->insert([
+                'desde' => $desde, 'hasta' => $hasta, 'insertados' => $inserted, 'duplicados' => $duplicates, 'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+
         // Mensaje + preview (sin perder el flashdata)
         $msg = 'Detectados: ' . $found .
             ' · Insertados: ' . $inserted .
             ' · Duplicados: ' . $duplicates .
             ' · Imágenes omitidas: ' . $imagesSkipped .
+            ($anteriores ? ' · Mensajes ya importados: ' . $anteriores : '') .
             ' · Errores: ' . $errorsCount .
             ($dryRun ? ' · (Simulación: no se guardó nada)' : '');
 
