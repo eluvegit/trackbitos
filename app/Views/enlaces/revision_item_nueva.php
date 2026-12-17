@@ -58,12 +58,13 @@ $dominio = enl_dominio($item['url']);
                         <label><input type="checkbox" name="categorias[]" value="<?= (int) $c['id'] ?>"><span><?= esc($c['nombre']) ?></span></label>
                     <?php endforeach; ?>
                 </div>
+                <span class="en-ia-estado" id="enIaCat"></span>
             </div>
             <div class="rc-campo">
                 <span>Etiquetas <small>(opcional, separadas por comas)</small></span>
                 <div class="en-ia-fila">
                     <input type="text" name="etiquetas" id="enTags" class="fv-input" placeholder="Se rellenan solas al escribir el título…" autocomplete="off">
-                    <button type="button" class="fv-btn en-ia-btn" id="enIa" title="Sugerir etiquetas con IA a partir del título, las categorías y las notas"><i class="bi bi-stars"></i><span>Sugerir</span></button>
+                    <button type="button" class="fv-btn en-ia-btn" id="enIa" title="Sugerir etiquetas y categoría con IA a partir del título y las notas"><i class="bi bi-stars"></i><span>Sugerir</span></button>
                 </div>
                 <span class="en-ia-estado" id="enIaEstado"></span>
             </div>
@@ -79,65 +80,14 @@ $dominio = enl_dominio($item['url']);
     </form>
 </div>
 
+<script src="<?= base_url('assets/js/enlaces-ia.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/enlaces-ia.js') ?: 1 ?>"></script>
 <script>
-(() => {
-    // Etiquetas con IA: se piden solas la primera vez que el título queda
-    // escrito (si el campo está vacío); el botón vuelve a pedirlas cuando quieras
-    // (por ejemplo, tras marcar categorías o escribir notas).
-    const form = document.querySelector('form.rc-form');
-    const tags = document.getElementById('enTags');
-    const btn = document.getElementById('enIa');
-    const estado = document.getElementById('enIaEstado');
-    const titulo = form.querySelector('[name="titulo"]');
-    let ultimaIa = null, pidiendo = false, autoHecho = false;
-
-    async function sugerir() {
-        if (pidiendo) return;
-        if (!titulo.value.trim() && !form.querySelector('[name="extra"]').value.trim()) {
-            estado.textContent = 'Escribe antes un título.';
-            estado.className = 'en-ia-estado e-warn';
-            titulo.focus();
-            return;
-        }
-        pidiendo = true;
-        btn.disabled = true;
-        btn.classList.add('pensando');
-        estado.textContent = 'Pensando etiquetas…';
-        estado.className = 'en-ia-estado';
-        const fd = new FormData();
-        fd.append('titulo', titulo.value);
-        fd.append('url', <?= json_encode((string) $item['url']) ?>);
-        fd.append('notas', form.querySelector('[name="extra"]').value);
-        form.querySelectorAll('[name="categorias[]"]:checked').forEach(c => fd.append('categorias[]', c.value));
-        try {
-            const r = await fetch('<?= site_url('enlaces/sugerir-etiquetas') ?>', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            const d = await r.json().catch(() => ({}));
-            if (!r.ok || !Array.isArray(d.etiquetas)) throw new Error(d.error || 'No se pudieron sugerir etiquetas ahora.');
-            if (!d.etiquetas.length) { estado.textContent = 'No se le ocurre ninguna clara con tan poca información.'; return; }
-            tags.value = d.etiquetas.join(', ');
-            ultimaIa = tags.value;
-            estado.innerHTML = '<i class="bi bi-stars"></i> Sugeridas por IA: cámbialas o bórralas si no encajan.';
-            estado.className = 'en-ia-estado e-info';
-        } catch (e) {
-            estado.textContent = e.message;
-            estado.className = 'en-ia-estado e-bad';
-        } finally {
-            pidiendo = false;
-            btn.disabled = false;
-            btn.classList.remove('pensando');
-        }
-    }
-
-    btn.addEventListener('click', sugerir);
-    // Automático una sola vez: al salir del título con algo escrito y sin etiquetas puestas.
-    titulo.addEventListener('blur', () => {
-        if (autoHecho || !titulo.value.trim() || tags.value.trim() !== '') return;
-        autoHecho = true;
-        sugerir();
-    });
-    // Si tocas las etiquetas a mano, el aviso de «sugeridas» deja de aplicar.
-    tags.addEventListener('input', () => { if (ultimaIa !== null && tags.value !== ultimaIa) { estado.textContent = ''; ultimaIa = null; } });
-})();
+enlacesIa({
+    form: document.querySelector('form.rc-form'),
+    ruta: '<?= site_url('enlaces/sugerir-etiquetas') ?>',
+    url: () => <?= json_encode((string) $item['url'], JSON_HEX_TAG) ?>,
+    auto: true,
+});
 
 document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select')) return;

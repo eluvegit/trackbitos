@@ -175,16 +175,17 @@ class ClaudeService
     }
 
     /**
-     * Sugiere etiquetas para un enlace guardado a partir de su título, URL,
-     * categorías y notas. Prioriza reutilizar etiquetas que ya existen para
+     * Sugiere etiquetas (y categoría, si se pasan las disponibles) para un
+     * enlace guardado a partir de su título, URL, categorías y notas. Prioriza reutilizar etiquetas que ya existen para
      * no seguir multiplicándolas. Usa salida JSON estructurada
      * (output_config.format), así que no hay que parsear texto libre.
      *
      * @param list<string> $categorias  Nombres de las categorías marcadas
      * @param list<string> $existentes  Etiquetas que ya existen (las más usadas primero)
-     * @return list<string>|null null si falla la llamada o el modelo la rechaza
+     * @param list<string> $elegibles   Categorías entre las que puede elegir (vacío = no sugiere categoría)
+     * @return array{etiquetas: list<string>, categorias: list<string>}|null null si falla la llamada o el modelo la rechaza
      */
-    public function sugerirEtiquetasEnlace(string $titulo, string $url, array $categorias = [], ?string $notas = null, array $existentes = []): ?array
+    public function sugerirEtiquetasEnlace(string $titulo, string $url, array $categorias = [], ?string $notas = null, array $existentes = [], array $elegibles = []): ?array
     {
         $apiKey = env('braintogram.anthropicApiKey');
         if (!$apiKey) {
@@ -193,6 +194,7 @@ class ClaudeService
             return null;
         }
 
+        $elegibles = array_values(array_unique($elegibles));
         $contexto = 'Título: ' . $titulo . "\nURL: " . $url;
         if ($categorias) {
             $contexto .= "\nCategorías: " . implode(', ', $categorias);
@@ -202,6 +204,22 @@ class ClaudeService
         }
         if ($existentes) {
             $contexto .= "\n\nEtiquetas que ya existen (reutilízalas tal cual si encajan):\n" . implode(', ', $existentes);
+        }
+
+        $propiedades = [
+            'etiquetas' => [
+                'type'        => 'array',
+                'items'       => ['type' => 'string'],
+                'description' => 'Entre 2 y 6 etiquetas',
+            ],
+        ];
+        if ($elegibles) {
+            // Con enum solo puede devolver categorías que existen.
+            $propiedades['categorias'] = [
+                'type'        => 'array',
+                'items'       => ['type' => 'string', 'enum' => $elegibles],
+                'description' => 'La categoría que mejor encaja; dos solo si de verdad pertenece a ambas; vacío si ninguna encaja',
+            ];
         }
 
         $payload = [
@@ -214,14 +232,8 @@ class ClaudeService
                     'type'   => 'json_schema',
                     'schema' => [
                         'type'                 => 'object',
-                        'properties'           => [
-                            'etiquetas' => [
-                                'type'        => 'array',
-                                'items'       => ['type' => 'string'],
-                                'description' => 'Entre 2 y 6 etiquetas',
-                            ],
-                        ],
-                        'required'             => ['etiquetas'],
+                        'properties'           => $propiedades,
+                        'required'             => array_keys($propiedades),
                         'additionalProperties' => false,
                     ],
                 ],
@@ -235,7 +247,9 @@ class ClaudeService
                 . 'tipo de contenido. Si una etiqueta de la lista de existentes significa lo mismo, usa esa '
                 . 'escrita exactamente igual en vez de inventar una variante. No repitas el nombre de las '
                 . 'categorías marcadas ni pongas etiquetas genéricas como «enlace», «web» o «vídeo» salvo que '
-                . 'aporten. Si la información es muy escasa, da solo las que estén claras.',
+                . 'aporten. Si la información es muy escasa, da solo las que estén claras.'
+                . ($elegibles ? ' Elige también la categoría del enlace entre las disponibles: normalmente una, '
+                    . 'y ninguna si no encaja con claridad.' : ''),
             'messages'  => [
                 ['role' => 'user', 'content' => $contexto],
             ],
@@ -293,7 +307,10 @@ class ClaudeService
                 }
             }
 
-            return array_slice(array_values($vistas), 0, 6);
+            return [
+                'etiquetas'  => array_slice(array_values($vistas), 0, 6),
+                'categorias' => array_slice(array_values(array_intersect($elegibles, (array) ($json['categorias'] ?? []))), 0, 2),
+            ];
         }
 
         return null;

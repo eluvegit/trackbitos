@@ -1675,10 +1675,11 @@ class Enlaces extends BaseController
     }
 
     /**
-     * AJAX: propone etiquetas con IA para un enlace a partir de lo que hay
+     * AJAX: propone etiquetas y categoría con IA para un enlace a partir de lo que hay
      * escrito en el formulario (título, URL, categorías marcadas y notas).
      * Pasa también las etiquetas más usadas para que reutilice las que ya
-     * existen en vez de crear variantes. No guarda nada.
+     * existen en vez de crear variantes. La categoría solo se propone si no
+     * hay ninguna marcada, y siempre entre las que existen. No guarda nada.
      */
     public function sugerirEtiquetas()
     {
@@ -1704,12 +1705,17 @@ class Enlaces extends BaseController
             'nombre'
         );
 
-        $etiquetas = (new \App\Services\ClaudeService())->sugerirEtiquetasEnlace($titulo, $url, $cats, $notas, $existentes);
-        if ($etiquetas === null) {
+        $elegibles = $cats ? [] : array_column($this->categorias->orderBy('nombre', 'ASC')->findAll(), 'nombre', 'id');
+
+        $sugerencia = (new \App\Services\ClaudeService())->sugerirEtiquetasEnlace($titulo, $url, $cats, $notas, $existentes, $elegibles);
+        if ($sugerencia === null) {
             return $this->response->setStatusCode(502)->setJSON(['error' => 'No se pudieron sugerir etiquetas ahora.']);
         }
 
-        return $this->response->setJSON(['etiquetas' => $etiquetas]);
+        return $this->response->setJSON([
+            'etiquetas'  => $sugerencia['etiquetas'],
+            'categorias' => array_keys(array_intersect($elegibles, $sugerencia['categorias'])),
+        ]);
     }
 
     /**

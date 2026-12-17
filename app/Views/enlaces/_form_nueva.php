@@ -58,12 +58,17 @@ $volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_con
                     <label><input type="checkbox" name="categorias[]" value="<?= (int) $c['id'] ?>" <?= in_array((int) $c['id'], $selCats, true) ? 'checked' : '' ?>><span><?= esc($c['nombre']) ?></span></label>
                 <?php endforeach; ?>
             </div>
+            <span class="en-ia-estado" id="enIaCat"></span>
         </div>
-        <label class="rc-campo">
+        <div class="rc-campo">
             <span>Etiquetas <small>(opcional, separadas por comas)</small></span>
-            <input class="fv-input" name="etiquetas" id="enTags" autocomplete="off" value="<?= esc((string) old('etiquetas', implode(', ', $selTagNames ?? [])), 'attr') ?>" placeholder="blender, tutorial, luz…">
+            <div class="en-ia-fila">
+                <input class="fv-input" name="etiquetas" id="enTags" autocomplete="off" value="<?= esc((string) old('etiquetas', implode(', ', $selTagNames ?? [])), 'attr') ?>" placeholder="blender, tutorial, luz…">
+                <button type="button" class="fv-btn en-ia-btn" id="enIa" title="Sugerir etiquetas y categoría con IA a partir del título y las notas"><i class="bi bi-stars"></i><span>Sugerir</span></button>
+            </div>
+            <span class="en-ia-estado" id="enIaEstado"></span>
             <span class="en-pills" id="enTagsSug"></span>
-        </label>
+        </div>
         <label class="rc-campo">
             <span>Notas <small>(opcional)</small></span>
             <textarea class="fv-input" name="extra" rows="4" placeholder="Por qué lo guardaste, más enlaces…"><?= esc((string) old('extra', $e['extra'] ?? '')) ?></textarea>
@@ -81,6 +86,7 @@ $volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_con
     </div>
 </form>
 
+<script src="<?= base_url('assets/js/enlaces-ia.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/enlaces-ia.js') ?: 1 ?>"></script>
 <script>
 (() => {
     // Estrellas: tocar la marcada la deja como está; «quitar» vuelve a 0.
@@ -137,4 +143,10 @@ $volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_con
         tags.focus();
     });
 })();
+
+enlacesIa({
+    form: document.getElementById('enForm'),
+    ruta: '<?= site_url('enlaces/sugerir-etiquetas') ?>',
+    url: () => document.getElementById('enUrl').value,
+});
 </script>
