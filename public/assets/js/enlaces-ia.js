@@ -11,6 +11,7 @@
  *
  * enlacesIa({ form, ruta, url: () => string, auto: bool })
  *   auto: pedirlas sola la primera vez que el título queda escrito.
+ * Devuelve { solo }: la pide sin pulsar el botón, si aún no has puesto etiquetas.
  */
 window.enlacesIa = ({ form, ruta, url, auto = false }) => {
     const tags = form.querySelector('#enTags');
@@ -20,7 +21,7 @@ window.enlacesIa = ({ form, ruta, url, auto = false }) => {
     const titulo = form.querySelector('[name="titulo"]');
     const notas = form.querySelector('[name="extra"]');
     const cats = [...form.querySelectorAll('[name="categorias[]"]')];
-    let deIa = [], ultimaIa = null, pidiendo = false, autoHecho = false;
+    let deIa = [], ultimaIa = null, pidiendo = false, autoHecho = false, otraVez = false;
 
     const partir = s => s.split(',').map(x => x.trim()).filter(Boolean);
     const decir = (txt, clase = '') => {
@@ -77,7 +78,15 @@ window.enlacesIa = ({ form, ruta, url, auto = false }) => {
             pidiendo = false;
             btn.disabled = false;
             btn.classList.remove('pensando');
+            if (otraVez) { otraVez = false; solo(); }
         }
+    }
+
+    function solo() {
+        if (pidiendo) { otraVez = true; return; } // cambió la URL mientras pensaba
+        if (!titulo.value.trim() || partir(tags.value).some(t => !deIa.includes(t))) return;
+        autoHecho = true;
+        sugerir();
     }
 
     cats.forEach(c => c.addEventListener('change', () => {
@@ -91,8 +100,45 @@ window.enlacesIa = ({ form, ruta, url, auto = false }) => {
     if (auto) {
         titulo.addEventListener('blur', () => {
             if (autoHecho || !titulo.value.trim() || tags.value.trim() !== '') return;
-            autoHecho = true;
-            sugerir();
+            solo();
         });
     }
+    return { solo };
+};
+
+/*
+ * Lo que cuenta el propio enlace (miniatura, autor, texto original), en #enInfo.
+ * Si el título está vacío lo rellena con el original; uno tuyo no se toca.
+ *
+ * enlacesInfo({ form, ruta, url: () => string, campoUrl?: input que se vigila, alLlegar?: () => void })
+ */
+window.enlacesInfo = ({ form, ruta, url, campoUrl = null, alLlegar = null }) => {
+    const caja = form.querySelector('#enInfo');
+    const titulo = form.querySelector('[name="titulo"]');
+    let ultima = '', puesto = null, espera = null;
+
+    async function mirar() {
+        const u = url().trim();
+        if (u === ultima) return;
+        ultima = u;
+        caja.hidden = true;
+        if (!/^https?:\/\/[^\s/]+\.[^\s]+/i.test(u)) return;
+        caja.textContent = 'Mirando el enlace…';
+        caja.hidden = false;
+        const fd = new FormData();
+        fd.append('url', u);
+        let d = {};
+        try {
+            d = await fetch(ruta, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json());
+        } catch { /* sin información se guarda igual */ }
+        if (u !== ultima) return; // ya has puesto otra URL
+        caja.hidden = !d.ok;
+        if (!d.ok) return;
+        caja.innerHTML = d.html;
+        if (d.titulo && (!titulo.value.trim() || titulo.value === puesto)) titulo.value = puesto = d.titulo;
+        if (alLlegar) alLlegar();
+    }
+
+    if (campoUrl) campoUrl.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(mirar, 500); });
+    mirar();
 };

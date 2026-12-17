@@ -66,7 +66,9 @@ class RedEnlacesIA
                     continue;
                 }
                 $validos[(int) $e['id']] = true;
-                $s .= "#{$e['id']} {$e['titulo']} | {$e['ensena']} | sirve: {$e['sirve_para']} | {$e['tipo']}, {$e['nivel']}, certeza {$e['certeza']}"
+                // Sin ficha (los nuevos): lo que cuenta el propio enlace
+                $ensena = $e['ensena'] ?: mb_strimwidth((string) preg_replace('/\s+/u', ' ', (string) ($e['info_texto'] ?? '')), 0, 250, '…');
+                $s .= "#{$e['id']} {$e['titulo']} | {$ensena} | sirve: {$e['sirve_para']} | {$e['tipo']}, {$e['nivel']}, certeza {$e['certeza']}"
                     . ($e['marca'] === 'sirvio' ? ' | LE SIRVIÓ' : '') . "\n";
             }
 

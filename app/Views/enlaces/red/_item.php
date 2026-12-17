@@ -10,13 +10,16 @@ $papel = RedEnlaces::PAPELES[$o['papel'] ?? ''] ?? null;
 $dom   = enl_dominio($e['url']);
 $texto = trim((string) ($o['texto'] ?? ''));
 $ficha = trim((string) ($e['sirve_para'] ?? ''));
-$meta  = array_filter([$dom, $e['tipo'], $e['nivel']]);
+$orig  = trim((string) ($e['info_texto'] ?? '')); // sin ficha: al menos, lo que dice el propio enlace
+$meta  = array_filter([$dom, $e['info_autor'] ?? '', $e['tipo'], $e['nivel']]);
+$mini  = enl_mini(['imagen' => $e['info_imagen'] ?? '', 'duracion' => $e['info_duracion'] ?? 0], red_url($e));
 ?>
-<article class="er-item<?= $e['marca'] ? ' m-' . $e['marca'] : '' ?>" data-item="<?= (int) $e['id'] ?>">
+<article class="er-item<?= $mini ? ' con-mini' : '' ?><?= $e['marca'] ? ' m-' . $e['marca'] : '' ?>" data-item="<?= (int) $e['id'] ?>">
+    <?= $mini ?>
     <?php if ($papel): ?><div class="er-papel"><i class="bi <?= $papel[1] ?>"></i><?= $papel[0] ?></div>
     <?php elseif (!empty($o['rotulo'])): ?><div class="er-papel"><?= esc($o['rotulo']) ?></div><?php endif; ?>
     <a class="er-t" href="<?= esc(red_url($e), 'attr') ?>" target="_blank" rel="noopener"><?= esc($e['titulo']) ?></a>
-    <p><?= $texto !== '' ? red_texto($texto) : esc($ficha ?: 'Todavía sin ficha.') ?></p>
+    <p><?= $texto !== '' ? red_texto($texto) : esc($ficha ?: mb_strimwidth($orig, 0, 200, '…') ?: 'Todavía sin ficha.') ?></p>
     <div class="er-pie">
         <span class="er-meta"><?= esc(implode(' · ', $meta)) ?><?php if (($e['certeza'] ?? '') === 'baja'): ?> · <span title="Solo conozco su título, así que puede que no vaya de esto">poca información</span><?php endif; ?></span>
         <span class="er-marcas">

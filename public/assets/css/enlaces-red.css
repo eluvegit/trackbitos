@@ -101,3 +101,9 @@
   .er-marcas .bi { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .er-pensando .bi { animation: none; } }
+
+/* ---------- miniatura en las tarjetas ---------- */
+.er-item.con-mini { grid-template-columns: minmax(0, 1fr) 72px; column-gap: 12px; }
+.er-item.con-mini > .en-mini { grid-column: 2; grid-row: 1 / span 3; }
+.er-item.con-mini > :not(.en-mini) { grid-column: 1; }
+.er-item.con-mini > .er-pie { grid-column: 1 / -1; }

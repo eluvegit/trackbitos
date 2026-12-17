@@ -54,6 +54,7 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
             $titulo  = trim((string) $e['titulo']) !== '' ? $e['titulo'] : ($dominio ?: $e['url']);
             $nota    = trim(strip_tags((string) ($e['extra'] ?? '')));
             $archivado = !empty($e['archivado_at']);
+            $info    = $infoPorUrl[$e['url']] ?? null;
             ?>
             <div class="en-item<?= $visto ? ' visto' : '' ?><?= $archivado ? ' archivado' : '' ?>" data-id="<?= $id ?>">
                 <button type="button" class="en-check btn-toggle-visto" data-id="<?= $id ?>" aria-pressed="<?= $visto ? 'true' : 'false' ?>" title="<?= $visto ? 'Visto (tocar para desmarcar)' : 'Marcar como visto' ?>"><i class="bi <?= $visto ? 'bi-check-circle-fill' : 'bi-circle' ?>"></i></button>
@@ -64,6 +65,7 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
                         <?php if ($dominio): ?>
                             <span class="en-dominio"><img src="https://www.google.com/s2/favicons?domain=<?= urlencode($dominio) ?>&sz=32" alt="" width="14" height="14" loading="lazy" onerror="this.remove()"><?= esc($dominio) ?></span>
                         <?php endif; ?>
+                        <?php if (!empty($info['autor'])): ?><span class="en-autor"><?= esc($info['autor']) ?></span><?php endif; ?>
                         <span title="<?= esc(date('d/m/Y', strtotime($e['fecha'])), 'attr') ?>"><?= esc(enl_hace($e['fecha'])) ?></span>
                         <?php if ($rel > 0): ?><span class="en-rel"><?= str_repeat('★', $rel) ?></span><?php endif; ?>
                         <?php if ($archivado): ?><span class="e-neu"><i class="bi bi-archive"></i>Archivado</span><?php endif; ?>
@@ -85,6 +87,8 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
                         </div>
                     <?php endif; ?>
                 </div>
+
+                <?= enl_mini($info, $e['url']) ?>
 
                 <div class="rc-btns en-btns">
                     <?php if ($archivado): ?>

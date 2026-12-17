@@ -553,6 +553,10 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('revision/borrar/(:num)',  'Enlaces::revisionBorrar/$1');   // borra y va al siguiente
     $routes->POST('revision/saltar/(:num)',  'Enlaces::revisionSaltar/$1');   // siguiente sin cambios
 
+    // Autor, texto original y miniatura de cada enlace (tabla enlaces_info)
+    $routes->POST('info',                      'EnlacesInfo::ver');           // AJAX: de una URL, al pegarla
+    $routes->POST('info/siguiente',            'EnlacesInfo::siguiente');     // AJAX: completa uno de los que faltan
+
     // Repaso diario: una tarjeta al azar, una decisión, racha
     $routes->GET('repaso',                     'Enlaces::repaso');
     $routes->POST('repaso/accion/(:num)',      'Enlaces::repasoAccion/$1');   // AJAX: decide y devuelve la siguiente

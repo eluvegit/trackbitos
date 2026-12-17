@@ -73,10 +73,46 @@ $simulacion = str_contains($resumen, 'Simulación');
         </div>
         <div class="rc-pie"><div class="der"><button type="submit" class="fv-btn fv-btn-pri"><i class="bi bi-upload"></i>Procesar</button></div></div>
     </form>
+
+    <?php if (!empty($faltaInfo)): ?>
+        <section class="fv-panel en-completar" id="enCompletar">
+            <div><b>Miniatura y autor</b><span class="t3" id="enCompTxt">Faltan <?= (int) $faltaInfo ?> enlaces. Deja esta página abierta mientras se piden; si la cierras, sigue otro día por donde iba.</span></div>
+            <button type="button" class="fv-btn" id="enCompBtn"><i class="bi bi-image"></i><span>Completar</span></button>
+        </section>
+    <?php endif; ?>
 </div>
 
 <script>
 (() => {
+    // Completar miniatura y autor: de uno en uno y con pausa, para que Instagram no nos bloquee.
+    const comp = document.getElementById('enCompBtn');
+    if (comp) {
+        const info = document.getElementById('enCompTxt');
+        let activo = false, seguidos = 0;
+        const parar = txt => { activo = false; comp.lastChild.textContent = 'Completar'; info.textContent = txt; };
+        const paso = async () => {
+            if (!activo) return;
+            let d;
+            try {
+                const r = await fetch('<?= site_url('enlaces/info/siguiente') ?>', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!r.ok) throw 0;
+                d = await r.json();
+            } catch { parar('Se ha cortado la conexión. Dale otra vez para seguir.'); return; }
+            if (!activo) return;
+            if (!d.faltan) { parar('Hecho: no queda ninguno por pedir.'); comp.hidden = true; return; }
+            seguidos = d.estado === 'fallo' ? seguidos + 1 : 0;
+            if (seguidos >= 8) { parar(`Ocho fallos seguidos: parece que nos bloquean. Prueba más tarde. Faltan ${d.faltan}.`); return; }
+            info.textContent = `Faltan ${d.faltan} · ${d.titulo}`;
+            setTimeout(paso, 1500);
+        };
+        comp.addEventListener('click', () => {
+            if (activo) { parar('En pausa.'); return; }
+            activo = true; seguidos = 0;
+            comp.lastChild.textContent = 'Pausar';
+            paso();
+        });
+    }
+
     const zona = document.getElementById('enSubir');
     const input = zona.querySelector('input');
     const txt = document.getElementById('enSubirTxt');

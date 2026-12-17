@@ -23,6 +23,7 @@ $dominio = enl_dominio($item['url']);
     <form class="rc-form" action="<?= site_url('enlaces/revision/guardar/' . $id) ?>" method="post">
         <?= csrf_field() ?>
         <div class="en-url-grande"><i class="bi bi-link-45deg"></i><a href="<?= esc($item['url'], 'attr') ?>" target="_blank" rel="noopener"><?= esc($item['url']) ?></a></div>
+        <div class="en-info" id="enInfo" hidden></div>
 
         <div class="fv-panel">
             <label class="rc-campo">
@@ -63,7 +64,7 @@ $dominio = enl_dominio($item['url']);
             <div class="rc-campo">
                 <span>Etiquetas <small>(opcional, separadas por comas)</small></span>
                 <div class="en-ia-fila">
-                    <input type="text" name="etiquetas" id="enTags" class="fv-input" placeholder="Se rellenan solas al escribir el título…" autocomplete="off">
+                    <input type="text" name="etiquetas" id="enTags" class="fv-input" placeholder="Se rellenan solas…" autocomplete="off">
                     <button type="button" class="fv-btn en-ia-btn" id="enIa" title="Sugerir etiquetas y categoría con IA a partir del título y las notas"><i class="bi bi-stars"></i><span>Sugerir</span></button>
                 </div>
                 <span class="en-ia-estado" id="enIaEstado"></span>
@@ -82,11 +83,17 @@ $dominio = enl_dominio($item['url']);
 
 <script src="<?= base_url('assets/js/enlaces-ia.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/enlaces-ia.js') ?: 1 ?>"></script>
 <script>
-enlacesIa({
+const ia = enlacesIa({
     form: document.querySelector('form.rc-form'),
     ruta: '<?= site_url('enlaces/sugerir-etiquetas') ?>',
     url: () => <?= json_encode((string) $item['url'], JSON_HEX_TAG) ?>,
     auto: true,
+});
+enlacesInfo({
+    form: document.querySelector('form.rc-form'),
+    ruta: '<?= site_url('enlaces/info') ?>',
+    url: () => <?= json_encode((string) $item['url'], JSON_HEX_TAG) ?>,
+    alLlegar: ia.solo,
 });
 
 document.addEventListener('keydown', e => {

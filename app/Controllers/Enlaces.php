@@ -253,6 +253,9 @@ class Enlaces extends BaseController
             }
         }
 
+        // Autor, texto original y miniatura (tabla enlaces_info), por URL
+        $infoPorUrl = (new \App\Services\EnlacesInfoService())->guardadas(array_column($enlaces, 'url'));
+
         // Conteo de enlaces por categoría (global; rápido y simple)
         $conteos = $db->table('enlaces_item_categorias ec')
             ->select('ec.categoria_id, COUNT(*) AS total')
@@ -350,6 +353,9 @@ class Enlaces extends BaseController
                 $titulo  = mb_strtolower((string) $e['titulo']);
                 $url     = mb_strtolower((string) $e['url']);
                 $nota    = mb_strtolower(strip_tags((string) ($e['extra'] ?? '')));
+                $info    = $infoPorUrl[$e['url']] ?? [];
+                $autor   = mb_strtolower((string) ($info['autor'] ?? ''));
+                $orig    = mb_strtolower(($info['titulo'] ?? '') . ' ' . ($info['texto'] ?? ''));
 
                 foreach ($qWords as $w) {
                     $wl = mb_strtolower($w);
@@ -359,6 +365,10 @@ class Enlaces extends BaseController
                         $motivos['URL'] = true;
                     } elseif ($nota !== '' && mb_strpos($nota, $wl) !== false) {
                         $motivos['nota'] = true;
+                    } elseif (mb_strpos($autor, $wl) !== false) {
+                        $motivos['autor'] = true;
+                    } elseif (mb_strpos($orig, $wl) !== false) {
+                        $motivos['texto original'] = true;
                     }
                     foreach ($catsPorEnlace[$e['id']] ?? [] as $c) {
                         if (mb_strpos(mb_strtolower($c['nombre']), $wl) !== false) {
@@ -407,6 +417,7 @@ class Enlaces extends BaseController
             'etiquetas'        => $etiquetas,
             'catsPorEnlace'    => $catsPorEnlace,
             'tagsPorEnlace'    => $tagsPorEnlace,
+            'infoPorUrl'       => $infoPorUrl,
             'cats'             => $cats,
             'tags'             => $tags,       // si sigues mostrando el input de texto
             'tagIdsSel'        => $tagIdsSel,  // seleccion actual (IDs)
@@ -443,8 +454,8 @@ class Enlaces extends BaseController
     /**
      * Añade a un builder sobre `enlaces_items e` la búsqueda de texto libre:
      * una palabra por término en AND, y cada término casa si aparece en el
-     * título, la URL, la nota (`extra`) o el nombre de alguna categoría o
-     * etiqueta del enlace. Lo de categorías/etiquetas va como EXISTS y no
+     * título, la URL, la nota (`extra`), el autor o texto originales
+     * (`enlaces_info`) o el nombre de alguna categoría o etiqueta del enlace. Lo de categorías/etiquetas va como EXISTS y no
      * como JOIN para no dejar fuera los enlaces que no tienen ninguna.
      *
      * @param \CodeIgniter\Database\BaseBuilder    $builder
@@ -453,10 +464,20 @@ class Enlaces extends BaseController
      */
     private function aplicarBusquedaTexto($builder, array $words, $db): void
     {
+        $conInfo = (new \App\Services\EnlacesInfoService())->disponible();
         foreach ($words as $w) {
             $like = $db->escape('%' . $db->escapeLikeString($w) . '%');
-            $builder->groupStart()
-                ->like('e.titulo', $w)
+            $builder->groupStart();
+            if ($conInfo) {
+                $builder->orWhere(
+                    "EXISTS (SELECT 1 FROM enlaces_info _i WHERE _i.huella = MD5(TRIM(e.url)) "
+                    . "AND CONCAT_WS(' ', _i.autor, _i.titulo, _i.texto) LIKE {$like} ESCAPE '!')",
+                    null,
+                    false
+                );
+            }
+            $builder
+                ->orLike('e.titulo', $w)
                 ->orLike('e.url', $w)
                 ->orLike('e.extra', $w)
                 ->orWhere(
@@ -1031,7 +1052,10 @@ class Enlaces extends BaseController
 
     public function importarForm()
     {
-        return view(enl_vista('enlaces/importar'), ['ultima' => $this->ultimaImportacion()]);
+        return view(enl_vista('enlaces/importar'), [
+            'ultima'    => $this->ultimaImportacion(),
+            'faltaInfo' => (new \App\Services\EnlacesInfoService())->faltan(),
+        ]);
     }
 
     /**
@@ -1705,9 +1729,12 @@ class Enlaces extends BaseController
             'nombre'
         );
 
+        $info     = (new \App\Services\EnlacesInfoService())->guardadas([$url])[$url] ?? [];
+        $original = trim(implode("\n", array_filter([$info['autor'] ?? '', $info['titulo'] ?? '', $info['texto'] ?? ''])));
+
         $elegibles = $cats ? [] : array_column($this->categorias->orderBy('nombre', 'ASC')->findAll(), 'nombre', 'id');
 
-        $sugerencia = (new \App\Services\ClaudeService())->sugerirEtiquetasEnlace($titulo, $url, $cats, $notas, $existentes, $elegibles);
+        $sugerencia = (new \App\Services\ClaudeService())->sugerirEtiquetasEnlace($titulo, $url, $cats, $notas, $existentes, $elegibles, $original);
         if ($sugerencia === null) {
             return $this->response->setStatusCode(502)->setJSON(['error' => 'No se pudieron sugerir etiquetas ahora.']);
         }

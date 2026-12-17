@@ -33,7 +33,7 @@ ob_start(); ?>
         <div class="en-barra">
             <label class="en-q">
                 <i class="bi bi-search"></i>
-                <input type="text" name="q" value="<?= esc($q) ?>" class="fv-input" autocomplete="off" placeholder="Buscar en título, URL, nota, categoría o etiqueta…">
+                <input type="text" name="q" value="<?= esc($q) ?>" class="fv-input" autocomplete="off" placeholder="Buscar en título, autor, texto, nota, categoría o etiqueta…">
                 <kbd class="en-kbd" id="kbdBarra"<?= $q === '' ? '' : ' hidden' ?>>/</kbd>
                 <button type="button" class="en-q-x" id="btnLimpiarTexto"<?= $q === '' ? ' hidden' : '' ?> title="Quitar solo el texto"><i class="bi bi-x-lg"></i></button>
             </label>

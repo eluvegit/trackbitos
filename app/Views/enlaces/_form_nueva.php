@@ -24,6 +24,7 @@ $volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_con
             <input class="fv-input rc-grande" type="text" name="url" id="enUrl" required value="<?= esc((string) old('url', $e['url']), 'attr') ?>" placeholder="https://…" <?= $editar ? '' : 'autofocus' ?> inputmode="url" autocomplete="off">
             <span class="en-url-ok" id="enUrlOk"></span>
         </label>
+        <div class="en-info" id="enInfo" hidden></div>
         <label class="rc-campo">
             <span>Título</span>
             <input class="fv-input" name="titulo" required maxlength="255" value="<?= esc((string) old('titulo', $e['titulo']), 'attr') ?>" placeholder="Qué es, en tus palabras">
@@ -144,9 +145,18 @@ $volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_con
     });
 })();
 
-enlacesIa({
+const ia = enlacesIa({
     form: document.getElementById('enForm'),
     ruta: '<?= site_url('enlaces/sugerir-etiquetas') ?>',
     url: () => document.getElementById('enUrl').value,
+    auto: <?= $editar ? 'false' : 'true' ?>,
+});
+enlacesInfo({
+    form: document.getElementById('enForm'),
+    ruta: '<?= site_url('enlaces/info') ?>',
+    url: () => document.getElementById('enUrl').value,
+    campoUrl: document.getElementById('enUrl'),
+    // Al editar no: un enlace que ya revisaste no se vuelve a etiquetar solo.
+    alLlegar: <?= $editar ? 'null' : 'ia.solo' ?>,
 });
 </script>

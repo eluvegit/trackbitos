@@ -26,6 +26,26 @@ if (!function_exists('enl_dominio')) {
     }
 }
 
+if (!function_exists('enl_duracion')) {
+    /** 75 → «1:15», 3700 → «1:01:40». */
+    function enl_duracion($segundos): string
+    {
+        $s = (int) $segundos;
+        return $s >= 3600 ? sprintf('%d:%02d:%02d', intdiv($s, 3600), intdiv($s, 60) % 60, $s % 60) : sprintf('%d:%02d', intdiv($s, 60), $s % 60);
+    }
+}
+
+if (!function_exists('enl_mini')) {
+    /** Miniatura de un enlace (fila de enlaces_info) que lo abre, o ''. */
+    function enl_mini(?array $info, string $url): string
+    {
+        if (empty($info['imagen'])) return '';
+        return '<a class="en-mini" href="' . esc($url, 'attr') . '" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="'
+            . esc(\App\Services\EnlacesInfoService::imagenUrl($info['imagen']), 'attr') . '" alt="" loading="lazy" onerror="this.parentNode.remove()">'
+            . (!empty($info['duracion']) ? '<span>' . enl_duracion($info['duracion']) . '</span>' : '') . '</a>';
+    }
+}
+
 if (!function_exists('enl_hace')) {
     /** «hoy», «hace 3 días», «hace 2 meses», «hace 1 año». */
     function enl_hace(?string $fecha): string

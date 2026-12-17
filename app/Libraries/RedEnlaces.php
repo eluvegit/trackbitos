@@ -46,13 +46,25 @@ class RedEnlaces
 
     // ---------------------------------------------------------------- enlaces
 
+    /** ¿Hay tabla de información original (autor, texto, miniatura)? */
+    private function conInfo(): bool
+    {
+        return (new \App\Services\EnlacesInfoService())->disponible();
+    }
+
     private function base()
     {
-        return $this->db->table('enlaces_items e')
+        $q = $this->db->table('enlaces_items e')
             ->select('e.id, e.titulo, e.url, f.ensena, f.sirve_para, f.conceptos, f.tipo, f.nivel, f.certeza, m.marca')
             ->join('enlaces_fichas f', 'f.item_id = e.id', 'left')
             ->join('enlaces_marcas m', 'm.item_id = e.id', 'left')
             ->where('e.archivado_at', null);
+        if ($this->conInfo()) {
+            $q->select('i.autor AS info_autor, i.texto AS info_texto, i.imagen AS info_imagen, i.duracion AS info_duracion')
+                ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'left', false);
+        }
+
+        return $q;
     }
 
     /** @return array<int, array> enlaces indexados por id, en el orden pedido */
@@ -107,7 +119,7 @@ class RedEnlaces
 
     /**
      * Búsqueda sin IA, tolerante: no hace falta acertar con todas las palabras.
-     * Puntúa cuántas aparecen en el título, la ficha o los conceptos.
+     * Puntúa cuántas aparecen en el título, la ficha, los conceptos o el texto original.
      *
      * @return array{grupos: array, enlaces: array}
      */
@@ -117,11 +129,15 @@ class RedEnlaces
         if (! $raices) {
             return ['grupos' => [], 'enlaces' => []];
         }
+        $info = $this->conInfo();
+        // Tabla por tabla: sus cotejamientos pueden no coincidir y juntarlas en un CONCAT falla.
         // Las palabras raras pesan más: en «foto de noche», «noche» dice más que «foto».
         $likes = array_map(fn ($r) => $this->db->escape('%' . $this->db->escapeLikeString($r) . '%'), $raices);
-        $cols  = array_map(static fn ($l) => "SUM(CONCAT_WS(' ', e.titulo, f.conceptos, f.sirve_para, f.ensena) LIKE $l ESCAPE '!')", $likes);
+        $cols  = array_map(static fn ($l) => "SUM(e.titulo LIKE $l ESCAPE '!' OR CONCAT_WS(' ', f.conceptos, f.sirve_para, f.ensena) LIKE $l ESCAPE '!'"
+            . ($info ? " OR CONCAT_WS(' ', i.autor, i.titulo, i.texto) LIKE $l ESCAPE '!'" : '') . ')', $likes);
         $veces = $this->db->query('SELECT COUNT(*), ' . implode(', ', $cols)
-            . ' FROM enlaces_items e LEFT JOIN enlaces_fichas f ON f.item_id = e.id WHERE e.archivado_at IS NULL')->getRowArray();
+            . ' FROM enlaces_items e LEFT JOIN enlaces_fichas f ON f.item_id = e.id'
+            . ($info ? ' LEFT JOIN enlaces_info i ON i.huella = MD5(TRIM(e.url))' : '') . ' WHERE e.archivado_at IS NULL')->getRowArray();
         $veces = array_map('intval', array_values($veces));
         $total = array_shift($veces);
 
@@ -142,7 +158,7 @@ class RedEnlaces
             ->having('puntos >', 0)->orderBy('puntos', 'DESC')->limit($topeGrupos)->get()->getResultArray();
 
         $enlaces = $this->base()
-            ->select($puntos(['e.titulo' => 3, 'f.conceptos' => 2, 'f.sirve_para' => 2, 'f.ensena' => 1]), false)
+            ->select($puntos(['e.titulo' => 3, 'f.conceptos' => 2, 'f.sirve_para' => 2, 'f.ensena' => 1] + ($info ? ["CONCAT_WS(' ', i.autor, i.titulo, i.texto)" => 1] : [])), false)
             ->having('puntos >', 0)
             ->orderBy('puntos', 'DESC')->orderBy('e.relevancia', 'DESC')->orderBy('e.id', 'DESC')
             ->limit($topeEnlaces * 2)->get()->getResultArray();

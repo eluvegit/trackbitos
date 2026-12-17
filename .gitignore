@@ -60,3 +60,6 @@ silo-agente/config.json
 # Subidas de la copia local (sesiones, etc.): las reales están en producción.
 # Además PHP de ServBay las crea con permisos que git no puede leer.
 /public/uploads/
+
+# Miniaturas de Enlaces: copias regenerables con `php spark enlaces:info`.
+/public/enlaces-img/
