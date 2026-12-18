@@ -61,3 +61,21 @@ if (!function_exists('enl_hace')) {
         return 'hace ' . $anios . ($anios === 1 ? ' año' : ' años');
     }
 }
+
+if (!function_exists('enl_volver')) {
+    /**
+     * Adónde volver tras editar o borrar un enlace: solo páginas de Enlaces
+     * de esta misma web (nunca otra web ni el propio formulario); si no
+     * vale, cadena vacía.
+     */
+    function enl_volver(?string $url): string
+    {
+        $url  = trim((string) $url);
+        $base = rtrim(site_url('enlaces'), '/');
+        if ($url === '' || !str_starts_with($url, $base)) return '';
+        $resto = substr($url, strlen($base));
+        if ($resto !== '' && !in_array($resto[0], ['/', '?', '#'], true)) return '';
+        if (str_contains($url, '/editar/') || str_contains($url, '/crear') || str_contains($url, '/borrar/')) return '';
+        return $url;
+    }
+}

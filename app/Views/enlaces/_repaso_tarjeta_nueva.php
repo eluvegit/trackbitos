@@ -48,6 +48,8 @@ $item = $tarjeta['item'];
         <div class="en-rep-fila">
             <a href="<?= esc($item['url'], 'attr') ?>" target="_blank" rel="noopener" class="fv-btn"><i class="bi bi-box-arrow-up-right"></i>Abrir <kbd>O</kbd></a>
             <a href="<?= site_url('enlaces/pagina/' . $item['id']) ?>" target="_blank" class="fv-btn fv-btn-sm" style="height:36px"><i class="bi bi-journal-text"></i>Página</a>
+            <?php $volverRep = site_url('enlaces/repaso') . '?ver=' . (int) $item['id'] . (!empty($tarjeta['cat']) ? '&cat=' . (int) $tarjeta['cat'] : ''); ?>
+            <a href="<?= site_url('enlaces/editar/' . $item['id']) . '?volver=' . rawurlencode($volverRep) ?>" class="fv-btn fv-btn-sm" style="height:36px" title="Editar o borrar"><i class="bi bi-pencil"></i>Editar</a>
             <?php // Opcionales: se guardan junto con la decisión (no hace falta tocarlas). ?>
             <div class="en-estrellas rep-estrellas der" data-rel="<?= $rel ?>" title="Puntuar (opcional, Shift+1–5): se guarda con la decisión">
                 <?php for ($i = 1; $i <= 5; $i++): ?>

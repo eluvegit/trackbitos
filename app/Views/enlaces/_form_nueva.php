@@ -14,10 +14,13 @@ $e = $enlace ?? ['titulo' => '', 'url' => '', 'visto' => 0, 'relevancia' => 0, '
 $editar = !empty($enlace['id']);
 $selCats = array_map('intval', (array) old('categorias', $selCats ?? []));
 $rel = (int) old('relevancia', $e['relevancia']);
-$volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_contains(previous_url(), '/editar/') && !str_contains(previous_url(), '/crear') ? previous_url() : site_url('enlaces');
+// Adónde volver: la página que lo pidió (?volver=, p. ej. Descubre o el repaso) o la anterior.
+$volverPedido = enl_volver(old('volver', service('request')->getGet('volver')));
+$volver = $volverPedido ?: (enl_volver(previous_url()) ?: site_url('enlaces'));
 ?>
 <form class="rc-form" method="post" action="<?= $action ?>" id="enForm">
     <?= csrf_field() ?>
+    <?php if ($volverPedido): ?><input type="hidden" name="volver" value="<?= esc($volverPedido, 'attr') ?>"><?php endif; ?>
     <div class="fv-panel">
         <label class="rc-campo">
             <span>URL</span>
@@ -78,7 +81,7 @@ $volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_con
 
     <div class="rc-pie">
         <?php if ($editar): ?>
-            <a class="fv-btn fv-btn-peligro" href="<?= site_url('enlaces/borrar/' . (int) $e['id']) ?>" onclick="return confirm('¿Eliminar este enlace?');"><i class="bi bi-trash"></i>Eliminar</a>
+            <a class="fv-btn fv-btn-peligro" href="<?= site_url('enlaces/borrar/' . (int) $e['id']) . ($volverPedido ? '?volver=' . rawurlencode($volverPedido) : '') ?>" onclick="return confirm('¿Eliminar este enlace?');"><i class="bi bi-trash"></i>Eliminar</a>
         <?php endif; ?>
         <div class="der">
             <a class="fv-btn" href="<?= esc($volver, 'attr') ?>">Cancelar</a>
@@ -110,8 +113,16 @@ $volver = previous_url() && str_contains(previous_url(), '/enlaces') && !str_con
     const ok = document.getElementById('enUrlOk');
     const verUrl = () => {
         try {
-            const h = new URL(url.value.trim()).hostname.replace(/^www\./, '');
+            const u = new URL(url.value.trim());
+            const h = u.hostname.replace(/^www\./, '');
             ok.innerHTML = h ? `<img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=32" width="14" height="14" alt="">${h.replace(/</g, '&lt;')}` : '';
+            if (h && /^https?:$/.test(u.protocol)) {
+                const ir = document.createElement('a');   // ir al enlace tal y como esté escrito ahora
+                ir.href = u.href; ir.target = '_blank'; ir.rel = 'noopener';
+                ir.className = 'en-url-ir';
+                ir.innerHTML = '<i class="bi bi-box-arrow-up-right"></i>Abrir';
+                ok.append(ir);
+            }
         } catch { ok.textContent = ''; }
     };
     url.addEventListener('input', verUrl);

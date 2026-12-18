@@ -115,6 +115,8 @@
 .en-estrellas .en-quitar { margin-left: 8px; font-size: 12px; color: var(--fv-text-3); }
 .en-url-ok { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fv-text-3); min-height: 18px; }
 .en-url-ok img { border-radius: 3px; }
+.en-url-ir { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--fv-accent, inherit); font-weight: 500; text-decoration: none; }
+.en-url-ir:hover { text-decoration: underline; }
 
 /* ---------- categorías / etiquetas (gestión) ---------- */
 .en-nueva { display: flex; gap: 8px; }

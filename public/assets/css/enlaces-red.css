@@ -41,8 +41,8 @@
 .er-pie { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .er-meta { font-size: 12px; color: var(--fv-text-3); flex: 1 1 130px; min-width: 0; }
 .er-marcas { display: flex; gap: 2px; margin-left: auto; }
-.er-marcas button { display: inline-flex; align-items: center; gap: 6px; height: 34px; min-width: 34px; padding: 0 8px; justify-content: center; border-radius: var(--fv-r-sm); color: var(--fv-text-3); font-size: 12px; }
-.er-marcas button:hover { background: var(--fv-hover); color: var(--fv-text); }
+.er-marcas button, .er-marcas a { display: inline-flex; align-items: center; gap: 6px; height: 34px; min-width: 34px; padding: 0 8px; justify-content: center; border-radius: var(--fv-r-sm); color: var(--fv-text-3); font-size: 12px; }
+.er-marcas button:hover, .er-marcas a:hover { background: var(--fv-hover); color: var(--fv-text); }
 .er-marcas button span { display: none; }
 .er-marcas button[aria-pressed="true"] { background: var(--fv-accent-weak); color: var(--fv-text); }
 .er-marcas button[aria-pressed="true"] span { display: inline; }
@@ -97,7 +97,7 @@
 .er-fila.pausado a { opacity: .55; }
 
 @media (max-width: 620px) {
-  .er-marcas button { height: 40px; min-width: 42px; font-size: 13px; }
+  .er-marcas button, .er-marcas a { height: 40px; min-width: 42px; font-size: 13px; }
   .er-marcas .bi { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .er-pensando .bi { animation: none; } }

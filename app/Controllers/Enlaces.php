@@ -742,14 +742,16 @@ class Enlaces extends BaseController
             return redirect()->back()->withInput()->with('error', 'Fallo de transacción al actualizar.');
         }
 
-        return redirect()->to(site_url('enlaces'))->with('mensaje', 'Enlace actualizado');
+        $volver = enl_volver((string) $this->request->getPost('volver')) ?: site_url('enlaces');
+        return redirect()->to($volver)->with('mensaje', 'Enlace actualizado');
     }
 
 
     public function borrar($id)
     {
         $this->enlaces->delete($id);
-        return redirect()->to(site_url('enlaces'))->with('mensaje', 'Enlace eliminado');
+        $volver = enl_volver((string) $this->request->getGet('volver')) ?: site_url('enlaces');
+        return redirect()->to($volver)->with('mensaje', 'Enlace eliminado');
     }
 
     // CRUD simple de categorías/etiquetas
@@ -1355,12 +1357,20 @@ class Enlaces extends BaseController
             return view(enl_vista('enlaces/repaso'), ['sinMigrar' => true]);
         }
 
+        // ?ver=ID: al volver de editar, la misma tarjeta otra vez delante
+        // (si se borró o se archivó, se sigue con la cola normal).
+        $cola = $this->repasoCola($db, $cat);
+        $ver  = (int) $this->request->getGet('ver');
+        if ($ver > 0 && $db->table('enlaces_items')->where('id', $ver)->where('archivado_at', null)->countAllResults() > 0) {
+            $cola = array_values(array_unique(array_merge([$ver], $cola)));
+        }
+
         return view(enl_vista('enlaces/repaso'), [
             'sinMigrar'  => false,
             'cat'        => $cat,
             'categorias' => $this->repasoCategorias($db, $cat),
             'stats'      => $this->repasoStats($db),
-            'tarjeta'    => $this->repasoTarjeta($db, $this->repasoCola($db, $cat), $cat),
+            'tarjeta'    => $this->repasoTarjeta($db, $cola, $cat),
         ]);
     }
 
