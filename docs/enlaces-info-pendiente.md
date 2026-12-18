@@ -8,6 +8,11 @@ Subir por FTP y ejecutar en producción:
 
     php spark migrate
 
+OJO: estos tres cambiaron el 17/12 por la noche (sugerencia automática al pegar
+el enlace). Si los subiste antes de las 20:25, súbelos otra vez:
+public/assets/js/enlaces-ia.js, app/Views/enlaces/_form_nueva.php y
+app/Views/enlaces/revision_item_nueva.php.
+
 Nuevos:
 
 - app/Commands/EnlacesInfo.php
@@ -50,6 +55,11 @@ Si Descubre o la importación de Telegram no estaban subidos, van también:
 y, después del migrate, una sola vez: `php spark enlaces:red-importar`
 
 ## 2. Terminar de pedir la información (en el PC)
+
+**17/12/2026, 21:25: hecho casi todo y exportado.** Se puede pasar ya al paso 3
+(el `--exportar` está hecho). Quedan 102 enlaces: Instagram cortó al final y
+otros son webs que no responden o no dejan. Repetir esto otro día es opcional;
+si se repite, hay que volver a hacer el paso 3 entero.
 
 En PowerShell, dentro de C:\ServBay\www\trackbitos:
 
