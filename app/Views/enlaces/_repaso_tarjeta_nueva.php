@@ -35,7 +35,7 @@ $item = $tarjeta['item'];
             <span title="<?= esc((string) $item['fecha'], 'attr') ?>">guardado <?= esc(enl_hace($item['fecha'])) ?></span>
         </div>
 
-        <a href="<?= esc($item['url'], 'attr') ?>" target="_blank" rel="noopener" class="en-rep-titulo" data-rep-abrir><?= esc($titulo) ?></a>
+        <a href="<?= esc($item['url'], 'attr') ?>" target="_blank" rel="noopener" class="en-rep-titulo" data-rep-abrir><?= esc($titulo) ?></a><?= enl_marca_ia($item) ?>
 
         <?php if (!empty($tarjeta['cats'])): ?>
             <div class="en-badges">

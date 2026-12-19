@@ -221,7 +221,7 @@ class Enlaces extends BaseController
         $enlaces = array_slice($filas, 0, $limite);
 
         $pendientesRevision = (int) $db->table('enlaces_items')
-            ->selectCount('id', 'c')->where('(titulo IS NULL OR titulo = "")', null, false)
+            ->selectCount('id', 'c')->where($this->sinConfirmarSql(), null, false)
             ->get()->getRow('c');
 
         // Carga para filtros y chips
@@ -697,7 +697,9 @@ class Enlaces extends BaseController
             'relevancia' => (int)$this->request->getPost('relevancia'),
             'fecha'      => $this->request->getPost('fecha') ?: date('Y-m-d'),
             'extra'      => $this->request->getPost('extra') ?: null,
+            'titulo_ia'  => 0, // guardado a mano: el título ya es tuyo
         ];
+        if (!$this->propuestasDisponibles()) unset($data['titulo_ia']);
 
         if (!$this->enlaces->update($id, $data)) {
             $db->transRollback();
@@ -1059,6 +1061,7 @@ class Enlaces extends BaseController
         return view(enl_vista('enlaces/importar'), [
             'ultima'    => $this->ultimaImportacion(),
             'faltaInfo' => (new \App\Services\EnlacesInfoService())->faltan(),
+            'faltan'    => (new \App\Services\EnlacesPropuestas())->faltan(), // lo nuevo, preparándose solo
         ]);
     }
 
@@ -1667,11 +1670,15 @@ class Enlaces extends BaseController
     {
         $db = \Config\Database::connect();
         $pendientes = $db->table('enlaces_items')
-            ->selectCount('id', 'c')->where('(titulo IS NULL OR titulo = "")', null, false)
+            ->selectCount('id', 'c')->where($this->sinConfirmarSql(), null, false)
             ->get()->getRow('c');
 
+        $prop = new \App\Services\EnlacesPropuestas();
+
         return view(enl_vista('enlaces/revision'), [
-            'pendientes' => (int)$pendientes,
+            'pendientes'    => (int)$pendientes,
+            'provisionales' => $prop->provisionales(),
+            'faltan'        => $prop->faltan(),
         ]);
     }
 
@@ -1684,7 +1691,7 @@ class Enlaces extends BaseController
         if ($id === null) {
             $row = $db->table('enlaces_items')
                 ->select('*')
-                ->where('(titulo IS NULL OR titulo = "")', null, false)
+                ->where($this->sinConfirmarSql(), null, false)
                 ->orderBy('id', 'ASC')
                 ->get(1)->getRowArray();
             if (!$row) {
@@ -1707,7 +1714,13 @@ class Enlaces extends BaseController
         $categorias = $this->categorias->orderBy('nombre', 'ASC')->findAll();
         $etiquetas  = $this->etiquetas->orderBy('nombre', 'ASC')->findAll();
 
-        return view(enl_vista('enlaces/revision_item'), compact('item', 'nextId', 'categorias', 'etiquetas'));
+        // Lo que ya tiene (p. ej. lo que puso la IA), para que el formulario salga relleno
+        $itemCats = array_map('intval', array_column($this->enlaceCategorias->where('item_id', $id)->findAll(), 'categoria_id'));
+        $itemTags = implode(', ', array_column($db->table('enlaces_item_etiquetas it')->select('t.nombre')
+            ->join('enlaces_etiquetas t', 't.id = it.etiqueta_id')->where('it.item_id', (int) $id)->orderBy('t.nombre')
+            ->get()->getResultArray(), 'nombre'));
+
+        return view(enl_vista('enlaces/revision_item'), compact('item', 'nextId', 'categorias', 'etiquetas', 'itemCats', 'itemTags'));
     }
 
     /**
@@ -1774,7 +1787,9 @@ class Enlaces extends BaseController
             'visto'      => $this->request->getPost('visto') ? 1 : 0,
             'fecha'      => $this->request->getPost('fecha') ?: $item['fecha'],
             'extra'      => $this->request->getPost('extra') ?: null,
+            'titulo_ia'  => 0, // revisado: deja de ser provisional
         ];
+        if (!$this->propuestasDisponibles()) unset($data['titulo_ia']);
 
         if ($data['titulo'] === '') {
             return redirect()->back()->withInput()->with('error', 'El título es obligatorio para cerrar este enlace');
@@ -1856,6 +1871,22 @@ class Enlaces extends BaseController
         return redirect()->to(site_url('enlaces/revision'))->with('msg', 'No quedan pendientes 🎉');
     }
 
+    private function propuestasDisponibles(): bool
+    {
+        return (new \App\Services\EnlacesPropuestas())->disponible();
+    }
+
+    /**
+     * «Sin título» = sin título o con el título que puso la IA sin confirmar
+     * (titulo_ia = 1). Los archivados no cuentan.
+     */
+    private function sinConfirmarSql(): string
+    {
+        return $this->propuestasDisponibles()
+            ? '(archivado_at IS NULL AND (titulo IS NULL OR titulo = "" OR titulo_ia = 1))'
+            : '(titulo IS NULL OR titulo = "")';
+    }
+
     /**
      * ID del siguiente enlace sin título, posterior al actual.
      */
@@ -1864,7 +1895,7 @@ class Enlaces extends BaseController
         $db = \Config\Database::connect();
         $row = $db->table('enlaces_items')
             ->select('id')
-            ->where('(titulo IS NULL OR titulo = "")', null, false)
+            ->where($this->sinConfirmarSql(), null, false)
             ->where('id >', (int)$currentId)
             ->orderBy('id', 'ASC')
             ->get(1)->getRowArray();
@@ -1874,7 +1905,7 @@ class Enlaces extends BaseController
         // Si no hay posterior, intenta el primero pendiente (cierre de bucle)
         $row = $db->table('enlaces_items')
             ->select('id')
-            ->where('(titulo IS NULL OR titulo = "")', null, false)
+            ->where($this->sinConfirmarSql(), null, false)
             ->orderBy('id', 'ASC')
             ->get(1)->getRowArray();
 

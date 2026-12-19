@@ -209,7 +209,7 @@
 
 <?= $this->include('piezas/_modal_mov_stock') ?>
 
-<div class="cj-visor" id="cjVisor" hidden>
+<div class="cj-visor" id="cjVisor" hidden data-visor-atras>
     <button type="button" class="cj-visor-cerrar" data-cj-cerrar title="Cerrar (Esc)"><i class="bi bi-x-lg"></i></button>
     <button type="button" class="cj-visor-nav ant" data-cj-paso="-1" title="Anterior (←)"><i class="bi bi-chevron-left"></i></button>
     <figure>
@@ -218,6 +218,7 @@
     </figure>
     <button type="button" class="cj-visor-nav sig" data-cj-paso="1" title="Siguiente (→)"><i class="bi bi-chevron-right"></i></button>
 </div>
+<?= view('piezas/_visor_atras') ?>
 
 <style>
     .cj-busca { position: sticky; top: 0; z-index: 8; background: var(--fv-bg); padding: 8px 0 12px; margin: -8px 0 4px; }

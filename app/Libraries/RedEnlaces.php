@@ -59,6 +59,9 @@ class RedEnlaces
             ->join('enlaces_fichas f', 'f.item_id = e.id', 'left')
             ->join('enlaces_marcas m', 'm.item_id = e.id', 'left')
             ->where('e.archivado_at', null);
+        if ((new \App\Services\EnlacesPropuestas())->disponible()) {
+            $q->select('e.titulo_ia'); // título de la IA sin confirmar: se marca con «IA»
+        }
         if ($this->conInfo()) {
             $q->select('i.autor AS info_autor, i.titulo AS info_titulo, i.texto AS info_texto, i.imagen AS info_imagen, i.duracion AS info_duracion')
                 ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'left', false);
@@ -346,6 +349,9 @@ class RedEnlaces
             return [];
         }
         $q = $this->db->table('enlaces_items e')->select('e.id, e.titulo, e.url, e.extra')->whereIn('e.id', $ids);
+        if ((new \App\Services\EnlacesPropuestas())->disponible()) {
+            $q->select('e.titulo_ia');
+        }
         if ($this->conInfo()) {
             $q->select('i.titulo AS info_titulo, i.texto AS info_texto, i.autor AS info_autor')
                 ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'left', false);

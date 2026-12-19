@@ -475,7 +475,7 @@ if (window.top !== window.self) {
     </div>
 </div>
 
-<div class="bt-visor" id="btVisor" hidden role="dialog" aria-modal="true" aria-label="Captura del laminador">
+<div class="bt-visor" id="btVisor" hidden data-visor-atras role="dialog" aria-modal="true" aria-label="Captura del laminador">
     <div class="bt-visor-barra">
         <span class="bt-visor-tit">#<?= $idPlaca ?> · Captura del laminador <span data-visor-cuenta></span></span>
         <span class="bt-visor-nota" data-visor-nota></span>
@@ -489,6 +489,7 @@ if (window.top !== window.self) {
     </div>
 </div>
 
+<?= view('piezas/_visor_atras') ?>
 <?= view('piezas/_bitacora_nueva_js', ['idPlaca' => $idPlaca, 'idForm' => $idForm]) ?>
 
 <style>

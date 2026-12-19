@@ -79,3 +79,12 @@ if (!function_exists('enl_volver')) {
         return $url;
     }
 }
+
+if (!function_exists('enl_marca_ia')) {
+    /** Marquita «IA» si el título lo puso la IA y aún no lo has confirmado (enlaces_items.titulo_ia). */
+    function enl_marca_ia(?array $e): string
+    {
+        if (empty($e['titulo_ia']) || trim((string) ($e['titulo'] ?? '')) === '') return '';
+        return '<a class="en-ia-marca" href="' . site_url('enlaces/revision/filas') . '" title="Título puesto por la IA, sin confirmar. Toca para revisarlo.">IA</a>';
+    }
+}

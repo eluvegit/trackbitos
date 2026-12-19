@@ -70,7 +70,7 @@
             <div class="d-flex flex-wrap gap-2">
                 <?php foreach ($categorias as $c): ?>
                     <label class="border rounded px-2 py-1 small mb-0">
-                        <input type="checkbox" name="categorias[]" value="<?= (int)$c['id'] ?>"> <?= esc($c['nombre']) ?>
+                        <input type="checkbox" name="categorias[]" value="<?= (int)$c['id'] ?>"<?= in_array((int)$c['id'], $itemCats ?? [], true) ? ' checked' : '' ?>> <?= esc($c['nombre']) ?>
                     </label>
                 <?php endforeach; ?>
             </div>
@@ -78,7 +78,7 @@
 
         <div class="mt-2">
             <label class="form-label mb-1">Etiquetas (coma-separado)</label>
-            <input type="text" name="etiquetas" class="form-control form-control-sm" placeholder="ej: ia, lectura, dev">
+            <input type="text" name="etiquetas" class="form-control form-control-sm" placeholder="ej: ia, lectura, dev" value="<?= esc($itemTags ?? '', 'attr') ?>">
         </div>
 
         <div class="d-flex flex-wrap gap-2 mt-3">

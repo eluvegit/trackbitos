@@ -67,7 +67,7 @@
 </section>
 
 <?php if ($imagenes): ?>
-    <div class="modal fade" id="visorReferencias" tabindex="-1" aria-label="Imágenes de referencia">
+    <div class="modal fade" id="visorReferencias" tabindex="-1" aria-label="Imágenes de referencia" data-visor-atras>
         <div class="modal-dialog modal-fullscreen">
             <div class="modal-content">
                 <div class="visor-barra">
@@ -80,7 +80,7 @@
                             <?= csrf_field() ?>
                             <button class="btn btn-sm btn-outline-danger rounded-pill" title="Borrar"><i class="bi bi-trash"></i></button>
                         </form>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        <button type="button" class="btn btn-outline-light rounded-pill px-3" data-bs-dismiss="modal" aria-label="Cerrar" title="Cerrar (Esc)"><i class="bi bi-x-lg"></i><span class="d-none d-sm-inline"> Cerrar</span></button>
                     </div>
                 </div>
                 <div class="visor-cuerpo">
@@ -93,6 +93,7 @@
             </div>
         </div>
     </div>
+    <?= view('piezas/_visor_atras') ?>
 <?php endif; ?>
 
 <script>

@@ -545,6 +545,14 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('importar', 'Enlaces::importarForm');
     $routes->POST('importar', 'Enlaces::importarUpload');
 
+    // Propuestas de la IA para los sin título (ya en uso; aquí solo se confirman)
+    $routes->GET('revision/filas',                  'EnlacesPropuestas::index');          // revisión por filas
+    $routes->POST('revision/aceptar/(:num)',        'EnlacesPropuestas::aceptar/$1');     // AJAX: tal cual, con título nuevo o editado
+    $routes->POST('revision/aceptar-varias',        'EnlacesPropuestas::aceptarVarias');  // AJAX: ids[]
+    $routes->POST('revision/fuera/(:num)',          'EnlacesPropuestas::fuera/$1');       // AJAX: archivar
+    $routes->POST('revision/desarchivar/(:num)',    'EnlacesPropuestas::desarchivar/$1'); // AJAX: deshacer «Fuera»
+    $routes->POST('preparar',                       'EnlacesPropuestas::preparar');       // AJAX: leer webs + proponer + colocar (una tanda)
+
     $routes->GET('revision',               'Enlaces::revision');              // dashboard de revisión
     $routes->GET('revision/item',          'Enlaces::revisionItem');          // coge el primero pendiente
     $routes->GET('revision/item/(:num)',   'Enlaces::revisionItem/$1');       // revisar uno concreto

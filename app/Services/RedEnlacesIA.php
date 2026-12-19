@@ -13,7 +13,7 @@ use App\Libraries\RedEnlaces;
 class RedEnlacesIA
 {
     private const API_URL        = 'https://api.anthropic.com/v1/messages';
-    private const MODELO_MAPA    = 'claude-haiku-5-5';
+    public const MODELO_MAPA     = 'claude-haiku-5-5';
     private const MODELO_INFORME = 'claude-sonnet-5-5';
 
     public function __construct(private RedEnlaces $red)
@@ -186,7 +186,7 @@ class RedEnlacesIA
         $corta  = static fn (?string $s, int $n) => mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', (string) $s)), 0, $n, '…');
         $enlaces = '';
         foreach ($datos as $e) {
-            $enlaces .= "\n#{$e['id']} TÍTULO (del usuario): " . $corta($e['titulo'], 200) . "\nURL: " . $corta($e['url'], 120);
+            $enlaces .= "\n#{$e['id']} TÍTULO (" . (empty($e['titulo_ia']) ? 'del usuario' : 'propuesto por la IA') . '): ' . $corta($e['titulo'], 200) . "\nURL: " . $corta($e['url'], 120);
             if (! empty($e['categorias']) || ! empty($e['etiquetas'])) {
                 $enlaces .= "\nCategorías: " . implode(', ', $e['categorias'] ?? []) . ' | Etiquetas: ' . implode(', ', $e['etiquetas'] ?? []);
             }
@@ -229,7 +229,8 @@ class RedEnlacesIA
         return $sal;
     }
 
-    private function llamar(string $modelo, string $system, string $user, array $esquema, int $max): array
+    /** Llamada con salida JSON por esquema. Pública para EnlacesPropuestas (mismo modelo y misma reconexión). */
+    public static function llamar(string $modelo, string $system, string $user, array $esquema, int $max): array
     {
         $clave = env('braintogram.anthropicApiKey');
         if (! $clave) {

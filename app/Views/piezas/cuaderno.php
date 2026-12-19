@@ -198,14 +198,16 @@ $texto = static fn (string $t) => nl2br(esc($t));
     <p class="text-muted d-none" id="cuVacio">Nada coincide con el filtro.</p>
 </div>
 
-<div class="modal fade" id="cuVisor" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="cuVisor" tabindex="-1" aria-hidden="true" data-visor-atras>
     <div class="modal-dialog modal-xl modal-dialog-centered">
         <div class="modal-content bg-transparent border-0">
+            <button type="button" class="visor-x" data-bs-dismiss="modal" aria-label="Cerrar" title="Cerrar (Esc)"><i class="bi bi-x-lg"></i></button>
             <img id="cuVisorImg" src="" alt="" class="img-fluid rounded mx-auto d-block" style="max-height: 85vh;" data-bs-dismiss="modal">
             <div id="cuVisorNota" class="text-center text-light small mt-2"></div>
         </div>
     </div>
 </div>
+<?= view('piezas/_visor_atras') ?>
 
 <script>
 (function () {

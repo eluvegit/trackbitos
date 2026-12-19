@@ -6,7 +6,7 @@ class EnlacesModel extends Model
 {
     protected $table         = 'enlaces_items';
     protected $primaryKey    = 'id';
-    protected $allowedFields = ['titulo','url','visto','relevancia','fecha','extra'];
+    protected $allowedFields = ['titulo','url','visto','relevancia','fecha','extra','titulo_ia'];
     protected $useTimestamps = true;
 
     protected $validationRules = [

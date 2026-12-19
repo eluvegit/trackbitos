@@ -16,7 +16,7 @@ $dominio = enl_dominio($item['url']);
 <div class="fv rc estrecho">
     <?= view('enlaces/_cabecera', [
         'migas'  => ['Sin título' => site_url('enlaces/revision'), '#' . $id => null],
-        'titulo' => 'Ponle título',
+        'titulo' => !empty($item['titulo_ia']) ? 'Confirma lo que puso la IA' : 'Ponle título',
         'sub'    => $dominio ? '<span class="en-dominio" style="display:inline-flex;gap:6px;align-items:center"><img src="https://www.google.com/s2/favicons?domain=' . urlencode($dominio) . '&sz=32" width="14" height="14" alt="">' . esc($dominio) . '</span>' : '',
     ]) ?>
 
@@ -56,7 +56,7 @@ $dominio = enl_dominio($item['url']);
                 <span>Categorías <small>(opcional)</small></span>
                 <div class="rc-cats">
                     <?php foreach ($categorias as $c): ?>
-                        <label><input type="checkbox" name="categorias[]" value="<?= (int) $c['id'] ?>"><span><?= esc($c['nombre']) ?></span></label>
+                        <label><input type="checkbox" name="categorias[]" value="<?= (int) $c['id'] ?>"<?= in_array((int) $c['id'], $itemCats ?? [], true) ? ' checked' : '' ?>><span><?= esc($c['nombre']) ?></span></label>
                     <?php endforeach; ?>
                 </div>
                 <span class="en-ia-estado" id="enIaCat"></span>
@@ -64,7 +64,7 @@ $dominio = enl_dominio($item['url']);
             <div class="rc-campo">
                 <span>Etiquetas <small>(opcional, separadas por comas)</small></span>
                 <div class="en-ia-fila">
-                    <input type="text" name="etiquetas" id="enTags" class="fv-input" placeholder="Se rellenan solas…" autocomplete="off">
+                    <input type="text" name="etiquetas" id="enTags" class="fv-input" placeholder="Se rellenan solas…" autocomplete="off" value="<?= esc($itemTags ?? '', 'attr') ?>">
                     <button type="button" class="fv-btn en-ia-btn" id="enIa" title="Sugerir etiquetas y categoría con IA a partir del título y las notas"><i class="bi bi-stars"></i><span>Sugerir</span></button>
                 </div>
                 <span class="en-ia-estado" id="enIaEstado"></span>

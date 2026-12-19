@@ -43,6 +43,8 @@ $simulacion = str_contains($resumen, 'Simulación');
         </section>
     <?php endif; ?>
 
+    <?= view('enlaces/_preparar', ['faltan' => $faltan ?? []]) ?>
+
     <?php if ($ultima): $dia = date('d/m/Y', strtotime($ultima['dia'])); ?>
         <div class="fv-flash fv-flash-ok en-flash-inf"><i class="bi bi-calendar-check"></i><span>
             <?php if ($ultima['hasta']): ?>Importado hasta el <b><?= date('d/m/Y \a \l\a\s H:i', strtotime($ultima['hasta'])) ?></b>. En Telegram, exporta desde el <b><?= $dia ?></b>: lo de ese día que ya pasó por aquí se salta solo.

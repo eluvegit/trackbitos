@@ -23,6 +23,9 @@
     </p>
     <?php if ($pendientes > 0): ?>
       <a href="<?= site_url('enlaces/revision/item') ?>" class="btn btn-primary">Empezar / Continuar</a>
+      <?php if (!empty($provisionales)): ?>
+        <a href="<?= site_url('enlaces/revision/filas') ?>" class="btn btn-outline-primary">Por filas (<?= (int)$provisionales ?> de la IA)</a>
+      <?php endif; ?>
     <?php else: ?>
       <div class="text-muted">No hay nada que revisar 🎉</div>
     <?php endif; ?>

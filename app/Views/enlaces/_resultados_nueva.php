@@ -60,7 +60,7 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
                 <button type="button" class="en-check btn-toggle-visto" data-id="<?= $id ?>" aria-pressed="<?= $visto ? 'true' : 'false' ?>" title="<?= $visto ? 'Visto (tocar para desmarcar)' : 'Marcar como visto' ?>"><i class="bi <?= $visto ? 'bi-check-circle-fill' : 'bi-circle' ?>"></i></button>
 
                 <div class="en-cuerpo">
-                    <a href="<?= esc($e['url'], 'attr') ?>" target="_blank" rel="noopener" class="en-titulo"><?= esc($titulo) ?></a>
+                    <a href="<?= esc($e['url'], 'attr') ?>" target="_blank" rel="noopener" class="en-titulo"><?= esc($titulo) ?></a><?= enl_marca_ia($e) ?>
                     <div class="rc-meta en-meta">
                         <?php if ($dominio): ?>
                             <span class="en-dominio"><img src="https://www.google.com/s2/favicons?domain=<?= urlencode($dominio) ?>&sz=32" alt="" width="14" height="14" loading="lazy" onerror="this.remove()"><?= esc($dominio) ?></span>
