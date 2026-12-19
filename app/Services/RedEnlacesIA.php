@@ -253,6 +253,9 @@ class RedEnlacesIA
             throw new \RuntimeException('La IA no ha respondido. Prueba otra vez.');
         }
 
+        // La espera puede pasar del tiempo que el hosting deja una conexión parada («MySQL server has gone away»)
+        \Config\Database::connect()->reconnect();
+
         $d = json_decode((string) $r->getBody(), true);
         if ($r->getStatusCode() >= 400 || ($d['stop_reason'] ?? '') !== 'end_turn') {
             log_message('error', 'RedEnlacesIA: HTTP {c} {b}', ['c' => $r->getStatusCode(), 'b' => mb_substr((string) $r->getBody(), 0, 500)]);

@@ -37,7 +37,7 @@ class EnlacesRed extends BaseController
             'cruce'   => $this->red->cruceDelDia($vuelta),
             'vuelta'  => $vuelta,
             // Enlaces nuevos sin colocar (si el servidor no pudo al guardarlos): la página pide una tanda por detrás
-            'pendientes' => env('braintogram.anthropicApiKey') ? $this->red->faltanPorColocar() : 0,
+            'pendientes' => env('braintogram.anthropicApiKey') ? $this->red->faltanPorColocar() + $this->red->faltanPorLeer() : 0,
         ]);
     }
 
@@ -96,6 +96,7 @@ class EnlacesRed extends BaseController
             'items'     => $this->red->sueltos(),
             'grupos'    => $this->red->grupos(),
             'faltan'    => $this->red->faltanPorColocar(),
+            'porLeer'   => $this->red->faltanPorLeer(),
             'recientes' => $this->red->recienColocados(),
             'conIA'     => (bool) env('braintogram.anthropicApiKey'),
         ]);
@@ -247,20 +248,35 @@ class EnlacesRed extends BaseController
     /** AJAX: coloca una tanda de enlaces sin ficha. La página la repite hasta que no queda ninguno. */
     public function colocar()
     {
-        $ids = $this->red->porColocar(20);
-        if (! $ids) {
-            return $this->response->setJSON(['colocados' => 0, 'sueltos' => 0, 'quedan' => 0]);
-        }
         session_write_close();
         set_time_limit(220);
-        try {
-            $r = (new RedEnlacesIA($this->red))->colocar($ids);
-        } catch (\RuntimeException $e) {
-            return $this->fallo($e->getMessage(), 502);
+        // 1. Los que no tienen ni título: preguntar a la web qué son (unos 25 s como mucho por tanda)
+        $leidos = 0;
+        $info   = new \App\Services\EnlacesInfoService();
+        $hasta  = microtime(true) + 25;
+        foreach ($this->red->porLeer(12) as $url) {
+            if (microtime(true) > $hasta) {
+                break;
+            }
+            $this->db()->reconnect();
+            $info->obtener($url);
+            $leidos++;
+        }
+        // 2. Ficha y grupo para los que ya tienen algo que leer
+        $r = [];
+        if ($ids = $this->red->porColocar(12)) {
+            try {
+                $r = (new RedEnlacesIA($this->red))->colocar($ids);
+            } catch (\RuntimeException $e) {
+                return $this->fallo($e->getMessage(), 502);
+            }
         }
         $sueltos = count(array_filter($r, static fn ($g) => ! $g));
 
-        return $this->response->setJSON(['colocados' => count($r) - $sueltos, 'sueltos' => $sueltos, 'quedan' => $this->red->faltanPorColocar()]);
+        return $this->response->setJSON([
+            'colocados' => count($r) - $sueltos, 'sueltos' => $sueltos, 'leidos' => $leidos,
+            'quedan'    => $this->red->faltanPorColocar() + $this->red->faltanPorLeer(),
+        ]);
     }
 
     // ------------------------------------------------------------- formularios

@@ -60,7 +60,7 @@ class RedEnlaces
             ->join('enlaces_marcas m', 'm.item_id = e.id', 'left')
             ->where('e.archivado_at', null);
         if ($this->conInfo()) {
-            $q->select('i.autor AS info_autor, i.texto AS info_texto, i.imagen AS info_imagen, i.duracion AS info_duracion')
+            $q->select('i.autor AS info_autor, i.titulo AS info_titulo, i.texto AS info_texto, i.imagen AS info_imagen, i.duracion AS info_duracion')
                 ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'left', false);
         }
 
@@ -290,6 +290,35 @@ class RedEnlaces
         }
 
         return $q;
+    }
+
+    /**
+     * Sin ficha y sin nada que leer (los de Telegram sin título): primero hay que
+     * pedir a la web qué son. Los que ya fallaron del todo no cuentan.
+     */
+    private function sinNadaQueLeer()
+    {
+        return $this->db->table('enlaces_items e')
+            ->join('enlaces_fichas f', 'f.item_id = e.id', 'left')
+            ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'left', false)
+            ->where('e.archivado_at', null)->where('f.item_id', null)
+            ->where("TRIM(COALESCE(e.titulo, '')) =", '')
+            ->like('e.url', 'http', 'after')
+            ->groupStart()
+            ->where('i.huella', null)
+            ->orGroupStart()->where('i.estado', 'fallo')->where('i.intentos <', \App\Services\EnlacesInfoService::MAX_INTENTOS)->groupEnd()
+            ->groupEnd();
+    }
+
+    public function faltanPorLeer(): int
+    {
+        return $this->lista() && $this->conInfo() ? $this->sinNadaQueLeer()->countAllResults() : 0;
+    }
+
+    /** @return list<string> URL por leer, las más nuevas primero */
+    public function porLeer(int $tope): array
+    {
+        return $this->conInfo() ? array_column($this->sinNadaQueLeer()->select('e.url')->orderBy('e.id', 'DESC')->limit($tope)->get()->getResultArray(), 'url') : [];
     }
 
     public function faltanPorColocar(): int

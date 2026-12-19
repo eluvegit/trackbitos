@@ -2,14 +2,18 @@
 <?php $this->section('content'); ?>
 <?php
 // Los recién colocados salen arriba con su grupo; abajo, el resto de sueltos sin repetirlos.
-$items = array_diff_key($items, $recientes);
+$items    = array_diff_key($items, $recientes);
+$probados = count(array_filter($items, static fn ($e) => $e['ensena'] !== null)); // los demás aún no se han mirado
+$pend     = $faltan + $porLeer;
+$sub      = $probados . ($probados === 1 ? ' enlace no encajó' : ' enlaces no encajaron') . ' en ningún grupo'
+    . ($probados < count($items) ? ' y ' . (count($items) - $probados) . ' aún no tienen ficha' : '') . '. Con la carpeta los pones en uno.';
 ?>
 <div class="fv rc">
-    <?= view('enlaces/red/_cab', ['sec' => 'temas', 'titulo' => 'Sin grupo', 'sub' => '<span>' . count($items) . ' enlaces que no encajaron en ningún grupo. Con la carpeta los pones en uno.</span>', 'migas' => ['Descubre' => site_url('enlaces/descubre'), 'Qué tengo' => site_url('enlaces/descubre/temas'), 'Sin grupo' => null]], ['saveData' => false]) ?>
+    <?= view('enlaces/red/_cab', ['sec' => 'temas', 'titulo' => 'Sin grupo', 'sub' => '<span>' . esc($sub) . '</span>', 'migas' => ['Descubre' => site_url('enlaces/descubre'), 'Qué tengo' => site_url('enlaces/descubre/temas'), 'Sin grupo' => null]], ['saveData' => false]) ?>
 
-    <?php if ($faltan && $conIA): ?>
+    <?php if ($pend && $conIA): ?>
         <section class="fv-panel er-colocar">
-            <p class="er-nada"><b><?= $faltan ?></b> <?= $faltan === 1 ? 'enlace nuevo está' : 'enlaces nuevos están' ?> sin ficha. Los que guardas desde el formulario se colocan solos; estos (importados u otros) puedes colocarlos ahora.</p>
+            <p class="er-nada"><b><?= $pend ?></b> <?= $pend === 1 ? 'enlace está' : 'enlaces están' ?> sin ficha<?= $porLeer ? ' (' . $porLeer . ' sin título: primero miro en la web qué son)' : '' ?>. Los que guardas desde el formulario se colocan solos; estos puedes colocarlos ahora. Puedes cerrar la página a medias: lo hecho queda.</p>
             <div class="er-sigue">
                 <button type="button" class="fv-btn fv-btn-pri" data-colocar><i class="bi bi-magic"></i><span>Colocarlos en sus grupos</span></button>
                 <span class="er-estado" aria-live="polite"></span>

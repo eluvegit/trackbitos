@@ -120,17 +120,19 @@
             // Por tandas de 20 hasta acabar; se para si una tanda no avanza.
             if (b.disabled) return;
             const estado = b.parentElement.querySelector('.er-estado');
-            let colocados = 0, sueltos = 0;
+            let colocados = 0, sueltos = 0, leidos = 0, quedan = 0;
             b.disabled = true;
             b.classList.add('er-pensando');
             estado.classList.remove('mal');
             try {
                 for (;;) {
-                    estado.textContent = 'Leyendo y colocando… ' + (colocados + sueltos ? (colocados + sueltos) + ' hechos' : '');
+                    estado.textContent = 'Leyendo y colocando… ' + (colocados + sueltos + leidos ? colocados + ' colocados, ' + leidos + ' leídos · quedan ' + quedan : '');
                     const j = await post('/colocar');
                     colocados += j.colocados;
                     sueltos += j.sueltos;
-                    if (!j.quedan || !(j.colocados + j.sueltos)) break;
+                    leidos += j.leidos;
+                    quedan = j.quedan;
+                    if (!j.quedan || !(j.colocados + j.sueltos + j.leidos)) break;
                 }
                 location.reload();
                 return;

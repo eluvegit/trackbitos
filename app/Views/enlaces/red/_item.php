@@ -18,7 +18,7 @@ $mini  = enl_mini(['imagen' => $e['info_imagen'] ?? '', 'duracion' => $e['info_d
     <?= $mini ?>
     <?php if ($papel): ?><div class="er-papel"><i class="bi <?= $papel[1] ?>"></i><?= $papel[0] ?></div>
     <?php elseif (!empty($o['rotulo'])): ?><div class="er-papel"><?= esc($o['rotulo']) ?></div><?php endif; ?>
-    <a class="er-t" href="<?= esc(red_url($e), 'attr') ?>" target="_blank" rel="noopener"><?= esc($e['titulo']) ?></a>
+    <a class="er-t" href="<?= esc(red_url($e), 'attr') ?>" target="_blank" rel="noopener"><?= esc(trim((string) $e['titulo']) ?: (trim((string) ($e['info_titulo'] ?? '')) ?: $dom)) ?></a>
     <p><?= $texto !== '' ? red_texto($texto) : esc($ficha ?: mb_strimwidth($orig, 0, 200, '…') ?: 'Todavía sin ficha.') ?></p>
     <div class="er-pie">
         <span class="er-meta"><?= esc(implode(' · ', $meta)) ?><?php if (($e['certeza'] ?? '') === 'baja'): ?> · <span title="Solo conozco su título, así que puede que no vaya de esto">poca información</span><?php endif; ?></span>
