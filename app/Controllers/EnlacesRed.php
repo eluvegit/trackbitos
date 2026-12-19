@@ -36,6 +36,8 @@ class EnlacesRed extends BaseController
             'sabias'  => $this->red->sabiasQue(3, $vuelta),
             'cruce'   => $this->red->cruceDelDia($vuelta),
             'vuelta'  => $vuelta,
+            // Enlaces nuevos sin colocar (si el servidor no pudo al guardarlos): la página pide una tanda por detrás
+            'pendientes' => env('braintogram.anthropicApiKey') ? $this->red->faltanPorColocar() : 0,
         ]);
     }
 
@@ -90,7 +92,13 @@ class EnlacesRed extends BaseController
 
     public function sueltos()
     {
-        return view('enlaces/red/sueltos', ['items' => $this->red->sueltos(), 'grupos' => $this->red->grupos()]);
+        return view('enlaces/red/sueltos', [
+            'items'     => $this->red->sueltos(),
+            'grupos'    => $this->red->grupos(),
+            'faltan'    => $this->red->faltanPorColocar(),
+            'recientes' => $this->red->recienColocados(),
+            'conIA'     => (bool) env('braintogram.anthropicApiKey'),
+        ]);
     }
 
     public function cruces()
@@ -234,6 +242,25 @@ class EnlacesRed extends BaseController
             ->update(['informe' => json_encode($informe, JSON_UNESCAPED_UNICODE), 'informe_at' => $ahora, 'updated_at' => $ahora]);
 
         return $this->response->setJSON(['url' => site_url('enlaces/descubre/frente/' . $id)]);
+    }
+
+    /** AJAX: coloca una tanda de enlaces sin ficha. La página la repite hasta que no queda ninguno. */
+    public function colocar()
+    {
+        $ids = $this->red->porColocar(20);
+        if (! $ids) {
+            return $this->response->setJSON(['colocados' => 0, 'sueltos' => 0, 'quedan' => 0]);
+        }
+        session_write_close();
+        set_time_limit(220);
+        try {
+            $r = (new RedEnlacesIA($this->red))->colocar($ids);
+        } catch (\RuntimeException $e) {
+            return $this->fallo($e->getMessage(), 502);
+        }
+        $sueltos = count(array_filter($r, static fn ($g) => ! $g));
+
+        return $this->response->setJSON(['colocados' => count($r) - $sueltos, 'sueltos' => $sueltos, 'quedan' => $this->red->faltanPorColocar()]);
     }
 
     // ------------------------------------------------------------- formularios

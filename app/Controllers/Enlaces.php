@@ -675,6 +675,7 @@ class Enlaces extends BaseController
         if ($db->transStatus() === false) {
             return redirect()->back()->withInput()->with('error', 'Fallo de transacción al guardar.');
         }
+        \App\Services\RedEnlacesIA::colocarAlTerminar((int) $id); // ficha + grupo en Descubre, sin hacer esperar
 
         return redirect()->to(site_url('enlaces'))->with('mensaje', 'Enlace agregado');
     }
@@ -741,6 +742,7 @@ class Enlaces extends BaseController
         if ($db->transStatus() === false) {
             return redirect()->back()->withInput()->with('error', 'Fallo de transacción al actualizar.');
         }
+        \App\Services\RedEnlacesIA::colocarAlTerminar((int) $id); // solo si aún no tenía ficha
 
         $volver = enl_volver((string) $this->request->getPost('volver')) ?: site_url('enlaces');
         return redirect()->to($volver)->with('mensaje', 'Enlace actualizado');
@@ -1814,6 +1816,8 @@ class Enlaces extends BaseController
                 }
             }
         }
+
+        \App\Services\RedEnlacesIA::colocarAlTerminar((int) $id); // ya tiene título: a su grupo de Descubre
 
         // Ir al siguiente pendiente si lo hay
         $nextId = $this->revisionSiguienteId($id);

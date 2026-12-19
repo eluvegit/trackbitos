@@ -39,6 +39,13 @@
     }
     const falla = (e) => avisa(e.message);
 
+    /* Enlaces nuevos aún sin grupo: una tanda por detrás, sin molestar. */
+    if (+sec.dataset.pendientes > 0) {
+        post('/colocar').then((j) => {
+            if (j.colocados) avisa(j.colocados === 1 ? 'He colocado 1 enlace nuevo en su grupo.' : 'He colocado ' + j.colocados + ' enlaces nuevos en sus grupos.');
+        }).catch(() => { /* ya se hará en otra visita o desde «Sin grupo» */ });
+    }
+
     /* Preguntar a la IA tarda: botón ocupado, texto que cambia y salto al resultado. */
     async function piensa(boton, estado, ruta, datos) {
         if (boton.disabled) return;
@@ -109,6 +116,30 @@
             if (a === moviendo.de) dlg.close(); else mueve(a);
         } else if (b.matches('[data-mover-quitar]')) {
             mueve(0);
+        } else if (b.matches('[data-colocar]')) {
+            // Por tandas de 20 hasta acabar; se para si una tanda no avanza.
+            if (b.disabled) return;
+            const estado = b.parentElement.querySelector('.er-estado');
+            let colocados = 0, sueltos = 0;
+            b.disabled = true;
+            b.classList.add('er-pensando');
+            estado.classList.remove('mal');
+            try {
+                for (;;) {
+                    estado.textContent = 'Leyendo y colocando… ' + (colocados + sueltos ? (colocados + sueltos) + ' hechos' : '');
+                    const j = await post('/colocar');
+                    colocados += j.colocados;
+                    sueltos += j.sueltos;
+                    if (!j.quedan || !(j.colocados + j.sueltos)) break;
+                }
+                location.reload();
+                return;
+            } catch (e) {
+                estado.classList.add('mal');
+                estado.textContent = e.message + (colocados + sueltos ? ' (llevaba ' + (colocados + sueltos) + ')' : '');
+            }
+            b.disabled = false;
+            b.classList.remove('er-pensando');
         } else if (b.dataset.cruceEstado) {
             const c = b.closest('[data-cruce]');
             const ruta = '/cruces/' + c.dataset.cruce + '/estado';

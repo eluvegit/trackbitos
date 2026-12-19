@@ -571,6 +571,7 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('descubre/temas',                  'EnlacesRed::temas');
     $routes->GET('descubre/temas/(:num)',           'EnlacesRed::tema/$1');
     $routes->GET('descubre/sueltos',                'EnlacesRed::sueltos');
+    $routes->POST('descubre/colocar',               'EnlacesRed::colocar');            // AJAX: con IA, por tandas
     $routes->GET('descubre/grupo/(:num)',           'EnlacesRed::grupo/$1');
     $routes->POST('descubre/grupo/(:num)',          'EnlacesRed::guardarGrupo/$1');
     $routes->POST('descubre/enlace/(:num)/marca',   'EnlacesRed::marca/$1');           // AJAX

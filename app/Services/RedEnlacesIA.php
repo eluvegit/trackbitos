@@ -115,6 +115,120 @@ class RedEnlacesIA
         return $r;
     }
 
+    /**
+     * Al guardar un enlace: en cuanto la respuesta llega al navegador, pide la
+     * información de la web y lo coloca. Sin red cargada, sin clave o si el
+     * servidor no sabe soltar la respuesta antes, no hace nada (queda para el
+     * botón de «Sin grupo»).
+     */
+    public static function colocarAlTerminar(int $id): void
+    {
+        if (! env('braintogram.anthropicApiKey') || is_cli() || (! function_exists('fastcgi_finish_request') && ! function_exists('litespeed_finish_request'))) {
+            return;
+        }
+        register_shutdown_function(static function () use ($id): void {
+            while (ob_get_level() > 0) {
+                ob_end_flush();
+            }
+            flush();
+            function_exists('fastcgi_finish_request') ? fastcgi_finish_request() : litespeed_finish_request();
+            ignore_user_abort(true);
+            set_time_limit(150);
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            try {
+                $red = new RedEnlaces();
+                if (! $red->lista()) {
+                    return;
+                }
+                $info = new EnlacesInfoService();
+                $url  = (string) (\Config\Database::connect()->table('enlaces_items')->select('url')->where('id', $id)->get()->getRowArray()['url'] ?? '');
+                if ($info->disponible() && $url !== '') {
+                    $info->obtener($url);
+                }
+                if ($red->sinColocar($id)) {
+                    (new self($red))->colocar([$id]);
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'RedEnlacesIA colocar #{id}: {m}', ['id' => $id, 'm' => $e->getMessage()]);
+            }
+        });
+    }
+
+    public const TIPOS    = ['truco rápido', 'tutorial', 'curso', 'herramienta', 'recurso', 'inspiración', 'referencia', 'ocio'];
+    private const NIVELES = ['básico', 'medio', 'avanzado'];
+
+    /**
+     * Ficha + grupos para enlaces nuevos, de una sola vez (Haiku, céntimos).
+     * Lo que no encaja de verdad se queda sin grupo: mejor suelto que mal puesto.
+     *
+     * @param list<int> $ids como mucho ~25 por llamada
+     * @return array<int, list<int>> grupos en los que ha entrado cada enlace
+     * @throws \RuntimeException si la API falla
+     */
+    public function colocar(array $ids): array
+    {
+        $datos = $this->red->paraColocar($ids);
+        if (! $datos) {
+            return [];
+        }
+        $grupos = $this->red->grupos();
+        $mapa   = '';
+        $tema   = null;
+        foreach ($grupos as $g) {
+            if ($g['tema'] !== $tema) {
+                $tema  = $g['tema'];
+                $mapa .= "\n== $tema ==\n";
+            }
+            $mapa .= "[{$g['id']}] {$g['nombre']}: {$g['para_que']}\n";
+        }
+        $corta  = static fn (?string $s, int $n) => mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', (string) $s)), 0, $n, '…');
+        $enlaces = '';
+        foreach ($datos as $e) {
+            $enlaces .= "\n#{$e['id']} TÍTULO (del usuario): " . $corta($e['titulo'], 200) . "\nURL: " . $corta($e['url'], 120);
+            if (! empty($e['categorias']) || ! empty($e['etiquetas'])) {
+                $enlaces .= "\nCategorías: " . implode(', ', $e['categorias'] ?? []) . ' | Etiquetas: ' . implode(', ', $e['etiquetas'] ?? []);
+            }
+            foreach (['extra' => ['Notas', 600], 'info_autor' => ['Autor', 120], 'info_titulo' => ['Título original', 300], 'info_texto' => ['Descripción', 500]] as $k => [$rotulo, $n]) {
+                if (trim((string) ($e[$k] ?? '')) !== '') {
+                    $enlaces .= "\n$rotulo: " . $corta(strip_tags((string) $e[$k]), $n);
+                }
+            }
+            $enlaces .= "\n";
+        }
+
+        $T = ['type' => 'string'];
+        $enum = static fn (array $v) => ['type' => 'string', 'enum' => $v];
+        $objeto = static fn (array $p) => ['type' => 'object', 'properties' => $p, 'required' => array_keys($p), 'additionalProperties' => false];
+        $r = $this->llamar(
+            self::MODELO_MAPA,
+            'Haces la ficha de enlaces que una persona acaba de guardar y los colocas en los grupos de su colección. Por enlace: «ensena» (qué contiene, una frase corta), «sirve_para» (para qué resultado práctico serviría, una frase corta), 2-5 «conceptos» (minúscula, singular), tipo, nivel. Básate solo en los datos: no inventes el contenido. «certeza» baja si el título es vago y no hay descripción.'
+            . ' «grupos»: el número del grupo donde encaja por PROPÓSITO y, solo si sirve de verdad a otro, un segundo; vacío si ninguno encaja claramente (mejor suelto que mal colocado). Una ficha por cada enlace.',
+            "GRUPOS\n$mapa\n\nENLACES\n$enlaces",
+            $objeto(['fichas' => ['type' => 'array', 'items' => $objeto([
+                'id' => ['type' => 'integer'], 'ensena' => $T, 'sirve_para' => $T, 'conceptos' => ['type' => 'array', 'items' => $T],
+                'tipo' => $enum(self::TIPOS), 'nivel' => $enum(self::NIVELES), 'certeza' => $enum(['alta', 'media', 'baja']),
+                'grupos' => ['type' => 'array', 'items' => ['type' => 'integer']],
+            ])]]),
+            2000 + 400 * count($datos)
+        );
+
+        $sal = [];
+        foreach ($r['fichas'] as $f) {
+            $id = (int) $f['id'];
+            if (! isset($datos[$id]) || isset($sal[$id])) {
+                continue; // id inventado o repetido
+            }
+            $gs = array_slice(array_values(array_unique(array_filter(array_map('intval', $f['grupos']), static fn ($g) => isset($grupos[$g])))), 0, 2);
+            $f['conceptos'] = array_slice(array_map(static fn ($c) => mb_substr(mb_strtolower(trim($c)), 0, 40), $f['conceptos']), 0, 5);
+            $this->red->guardarColocacion($id, $f, $gs);
+            $sal[$id] = $gs;
+        }
+
+        return $sal;
+    }
+
     private function llamar(string $modelo, string $system, string $user, array $esquema, int $max): array
     {
         $clave = env('braintogram.anthropicApiKey');

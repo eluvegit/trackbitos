@@ -5,7 +5,7 @@
 use App\Libraries\RedEnlaces;
 ?>
 <div class="fv rc">
-    <?= view('enlaces/red/_cab', ['sec' => 'para_ti', 'titulo' => 'Descubre', 'sub' => '<span>Lo que ya tienes guardado y te puede servir ahora.</span>'], ['saveData' => false]) ?>
+    <?= view('enlaces/red/_cab', ['sec' => 'para_ti', 'pendientes' => $pendientes, 'titulo' => 'Descubre', 'sub' => '<span>Lo que ya tienes guardado y te puede servir ahora.</span>'], ['saveData' => false]) ?>
 
     <section class="er-pide">
         <form id="erPide">

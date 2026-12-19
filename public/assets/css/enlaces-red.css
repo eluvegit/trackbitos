@@ -107,3 +107,6 @@
 .er-item.con-mini > .en-mini { grid-column: 2; grid-row: 1 / span 3; }
 .er-item.con-mini > :not(.en-mini) { grid-column: 1; }
 .er-item.con-mini > .er-pie { grid-column: 1 / -1; }
+
+/* «Sin grupo»: colocar con IA los que no tienen ficha */
+.er-colocar { display: grid; gap: 10px; }

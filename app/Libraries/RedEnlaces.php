@@ -273,6 +273,107 @@ class RedEnlaces
             ->orderBy('e.id', 'DESC')->get()->getResultArray(), null, 'id');
     }
 
+    // ------------------------------------------------- colocar enlaces nuevos
+
+    /** Enlaces sin ficha (guardados después de cargar la red), con algo que leer: título o texto original. */
+    private function sinFicha()
+    {
+        $q = $this->db->table('enlaces_items e')
+            ->join('enlaces_fichas f', 'f.item_id = e.id', 'left')
+            ->where('e.archivado_at', null)
+            ->where('f.item_id', null);
+        if ($this->conInfo()) {
+            $q->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'left', false)
+                ->where("(TRIM(COALESCE(e.titulo, '')) != '' OR TRIM(COALESCE(i.texto, i.titulo, '')) != '')", null, false);
+        } else {
+            $q->where("TRIM(COALESCE(e.titulo, '')) !=", '');
+        }
+
+        return $q;
+    }
+
+    public function faltanPorColocar(): int
+    {
+        return $this->lista() ? $this->sinFicha()->countAllResults() : 0;
+    }
+
+    /** @return list<int> los más nuevos primero */
+    public function porColocar(int $tope = 20): array
+    {
+        return array_map('intval', array_column($this->sinFicha()->select('e.id')->orderBy('e.id', 'DESC')->limit($tope)->get()->getResultArray(), 'id'));
+    }
+
+    /** ¿Le falta la ficha a este enlace? (los que ya la tienen no se vuelven a colocar solos) */
+    public function sinColocar(int $id): bool
+    {
+        return $this->lista() && $this->sinFicha()->where('e.id', $id)->countAllResults() > 0;
+    }
+
+    /** Lo que la IA lee de cada enlace: lo que puso la persona + lo que cuenta la propia web. */
+    public function paraColocar(array $ids): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if (! $ids) {
+            return [];
+        }
+        $q = $this->db->table('enlaces_items e')->select('e.id, e.titulo, e.url, e.extra')->whereIn('e.id', $ids);
+        if ($this->conInfo()) {
+            $q->select('i.titulo AS info_titulo, i.texto AS info_texto, i.autor AS info_autor')
+                ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'left', false);
+        }
+        $filas = array_column($q->get()->getResultArray(), null, 'id');
+        foreach (['categorias' => ['enlaces_item_categorias', 'enlaces_categorias', 'categoria_id'], 'etiquetas' => ['enlaces_item_etiquetas', 'enlaces_etiquetas', 'etiqueta_id']] as $campo => [$puente, $tabla, $col]) {
+            $rs = $this->db->table("$puente p")->select('p.item_id, t.nombre')->join("$tabla t", "t.id = p.$col")
+                ->whereIn('p.item_id', $ids)->get()->getResultArray();
+            foreach ($rs as $r) {
+                $filas[$r['item_id']][$campo][] = $r['nombre'];
+            }
+        }
+
+        return $filas;
+    }
+
+    /**
+     * Guarda la ficha y mete el enlace en sus grupos (al final). Si ya tenía ficha
+     * no hace nada: lo que se haya movido a mano no se toca.
+     *
+     * @param list<int> $grupos
+     */
+    public function guardarColocacion(int $id, array $ficha, array $grupos): void
+    {
+        $this->db->transStart();
+        $this->db->table('enlaces_fichas')->ignore(true)->insert([
+            'item_id' => $id, 'ensena' => $ficha['ensena'], 'sirve_para' => $ficha['sirve_para'],
+            'conceptos' => implode(', ', $ficha['conceptos']), 'tipo' => $ficha['tipo'], 'nivel' => $ficha['nivel'],
+            'certeza' => $ficha['certeza'], 'created_at' => date('Y-m-d H:i:s'),
+        ]);
+        if ($this->db->affectedRows() > 0) {
+            foreach ($grupos as $g) {
+                $this->db->table('enlaces_grupo_items')->ignore(true)->insert(['grupo_id' => (int) $g, 'item_id' => $id, 'orden' => 999]);
+            }
+        }
+        $this->db->transComplete();
+    }
+
+    /** Colocados por la IA después de cargar la red, para echarles un ojo. */
+    public function recienColocados(int $dias = 30): array
+    {
+        $carga = $this->db->table('enlaces_fichas')->selectMin('created_at', 'm')->get()->getRowArray()['m'] ?? null;
+        $ids   = array_column($this->db->table('enlaces_fichas')->select('item_id')
+            ->where('created_at >', $carga)->where('created_at >=', date('Y-m-d H:i:s', strtotime("-$dias days")))
+            ->orderBy('created_at', 'DESC')->limit(60)->get()->getResultArray(), 'item_id');
+        $items = $this->items($ids);
+        if ($items) {
+            $rs = $this->db->table('enlaces_grupo_items gi')->select('gi.item_id, g.id, g.nombre')
+                ->join('enlaces_grupos g', 'g.id = gi.grupo_id')->whereIn('gi.item_id', array_keys($items))->get()->getResultArray();
+            foreach ($rs as $r) {
+                $items[$r['item_id']]['grupos'][(int) $r['id']] = $r['nombre'];
+            }
+        }
+
+        return $items;
+    }
+
     // ----------------------------------------------------------------- cruces
 
     public function cruces(?int $grupoId = null, int $tope = 200): array
