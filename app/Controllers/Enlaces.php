@@ -1322,40 +1322,7 @@ class Enlaces extends BaseController
      */
     private function limpiarUrl(string $url): string
     {
-        $url = html_entity_decode(trim($url), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-
-        $parts = parse_url($url);
-        if (!$parts || empty($parts['scheme']) || empty($parts['host'])) {
-            return $url;
-        }
-
-        $query = [];
-        if (!empty($parts['query'])) {
-            parse_str($parts['query'], $query);
-            $blacklist = [
-                'utm_source',
-                'utm_medium',
-                'utm_campaign',
-                'utm_term',
-                'utm_content',
-                'gclid',
-                'fbclid',
-                'mc_cid',
-                'mc_eid',
-                'igshid',
-                'si',
-                'mibextid'
-            ];
-            foreach ($blacklist as $k) unset($query[$k]);
-        }
-
-        $rebuilt = $parts['scheme'] . '://' . $parts['host']
-            . (isset($parts['port']) ? ':' . $parts['port'] : '')
-            . ($parts['path'] ?? '/')
-            . ($query ? ('?' . http_build_query($query)) : '')
-            . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
-
-        return $rebuilt;
+        return \App\Services\EnlacesEntrada::limpiarUrl($url);
     }
 
     // --- REPASO DIARIO: una tarjeta al azar, una decisión, racha ---
@@ -2010,20 +1977,6 @@ class Enlaces extends BaseController
 
     private function esImagenUrl(string $url): bool
     {
-        $parts = parse_url($url);
-        if (!$parts) return false;
-
-        $path = $parts['path'] ?? '';
-        if ($path === '') return false;
-
-        // por si acaso viene con barra final
-        $path = rtrim($path, '/');
-
-        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        // extensiones típicas de imagen
-        $imgExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'tif', 'tiff', 'heic', 'heif', 'avif', 'ico'];
-
-        return in_array($ext, $imgExts, true);
+        return \App\Services\EnlacesEntrada::esImagenUrl($url);
     }
 }

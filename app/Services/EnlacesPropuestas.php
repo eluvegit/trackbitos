@@ -161,6 +161,75 @@ class EnlacesPropuestas
         return $sal;
     }
 
+    /**
+     * La rueda entera para UN enlace recién llegado (bot de Telegram): leer su
+     * web, proponer título/categorías/etiquetas y colocarlo en Descubre. Si algo
+     * falla no pasa nada: sigue sin título y lo recoge la próxima tanda.
+     *
+     * @return array{titulo: string, categorias: list<string>, etiquetas: list<string>, error: ?string}
+     */
+    public function prepararUno(int $id): array
+    {
+        $sal = ['titulo' => '', 'categorias' => [], 'etiquetas' => [], 'error' => null];
+        $url = (string) ($this->db->table('enlaces_items')->select('url')->where('id', $id)->get()->getRow()?->url ?? '');
+        if (! $this->disponible() || ! self::hayIA() || $url === '') {
+            $sal['error'] = 'sin IA o sin migrar';
+            return $sal;
+        }
+        try {
+            $this->info->obtener($url);
+            if ($this->sinTitulo()->where('e.id', $id)->countAllResults() > 0) {
+                $this->proponer([$id]);
+            }
+            $red = new RedEnlaces();
+            if ($red->sinColocar($id)) {
+                (new RedEnlacesIA($red))->colocar([$id]);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'EnlacesPropuestas::prepararUno #{id}: {m}', ['id' => $id, 'm' => $e->getMessage()]);
+            $sal['error'] = $e->getMessage();
+        }
+
+        $sal['titulo']     = (string) ($this->db->table('enlaces_items')->select('titulo')->where('id', $id)->get()->getRow()?->titulo ?? '');
+        $sal['categorias'] = array_column($this->db->table('enlaces_item_categorias ic')->select('c.nombre')
+            ->join('enlaces_categorias c', 'c.id = ic.categoria_id')->where('ic.item_id', $id)->get()->getResultArray(), 'nombre');
+        $sal['etiquetas']  = array_column($this->db->table('enlaces_item_etiquetas ie')->select('t.nombre')
+            ->join('enlaces_etiquetas t', 't.id = ie.etiqueta_id')->where('ie.item_id', $id)->get()->getResultArray(), 'nombre');
+
+        return $sal;
+    }
+
+    /**
+     * Añade una nota de la persona (respuesta en Telegram a un enlace) a sus
+     * Notas. Si lo de la IA sigue sin confirmar (titulo_ia = 1), se rehace con
+     * esa pista: título, categorías y etiquetas nuevos. Si ya lo confirmó, no
+     * se toca nada más que la nota.
+     *
+     * @return array{titulo: string, categorias: list<string>, etiquetas: list<string>, error: ?string, rehecho: bool}
+     */
+    public function anadirNota(int $id, string $nota): array
+    {
+        $item  = $this->db->table('enlaces_items')->where('id', $id)->get()->getRowArray() ?? [];
+        $extra = trim((string) ($item['extra'] ?? ''));
+        $nota  = trim($nota);
+        if ($nota !== '' && ! str_contains($extra, $nota)) {
+            $this->db->table('enlaces_items')->where('id', $id)
+                ->update(['extra' => $extra === '' ? $nota : $extra . "\n" . $nota, 'updated_at' => date('Y-m-d H:i:s')]);
+        }
+
+        $rehacer = $this->disponible() && self::hayIA() && (int) ($item['titulo_ia'] ?? 0) === 1;
+        if ($rehacer) {
+            $this->db->transStart();
+            $this->db->table('enlaces_item_categorias')->where('item_id', $id)->delete();
+            $this->db->table('enlaces_item_etiquetas')->where('item_id', $id)->delete();
+            $this->db->table('enlaces_propuestas')->where('item_id', $id)->delete();
+            $this->db->table('enlaces_items')->where('id', $id)->update(['titulo' => '', 'titulo_ia' => 0]);
+            $this->db->transComplete();
+        }
+
+        return $this->prepararUno($id) + ['rehecho' => $rehacer];
+    }
+
     // -------------------------------------------------------------- proponer
 
     /**

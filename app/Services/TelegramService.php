@@ -13,8 +13,10 @@ class TelegramService
      * Envía un mensaje de texto al chat indicado. Sin braintogram.botToken
      * configurado no hace nada (permite seguir probando sin bot real).
      * Cualquier fallo de red/API queda solo logueado, nunca lanza excepción.
+     * $markdown = false para texto con URLs o títulos ajenos (un «_» suelto
+     * rompe el Markdown y Telegram rechaza el mensaje entero).
      */
-    public function enviarMensaje(int $chatId, string $texto): bool
+    public function enviarMensaje(int $chatId, string $texto, bool $markdown = true): bool
     {
         $token = env('braintogram.botToken');
         if (!$token) {
@@ -27,8 +29,7 @@ class TelegramService
                 'json' => [
                     'chat_id'    => $chatId,
                     'text'       => $texto,
-                    'parse_mode' => 'Markdown',
-                ],
+                ] + ($markdown ? ['parse_mode' => 'Markdown'] : ['link_preview_options' => ['is_disabled' => true]]),
                 'timeout' => 5,
             ]);
 

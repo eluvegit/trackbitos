@@ -6,6 +6,8 @@ use App\Models\BraintogramMensajeModel;
 use App\Models\CompraCompradoModel;
 use App\Models\CompraFaltanteModel;
 use App\Models\RecordatorioModel;
+use App\Services\EnlacesEntrada;
+use App\Services\EnlacesPropuestas;
 
 class Braintogram extends BaseController
 {
@@ -43,6 +45,15 @@ class Braintogram extends BaseController
 
         $parsed = $this->parseUpdate(is_array($data) ? $data : null);
         $chatId = $parsed['chat_id'];
+
+        // Telegram reintenta si tardamos en contestar (guardar un enlace lee su
+        // web y llama a la IA): un update_id ya visto no se vuelve a procesar.
+        $repetido = $parsed['update_id'] !== null
+            && $this->model->where('update_id', $parsed['update_id'])
+                ->where('(secret_valido IS NULL OR secret_valido = 1)', null, false)
+                ->where('(chat_autorizado IS NULL OR chat_autorizado = 1)', null, false)
+                ->where('(rate_limited IS NULL OR rate_limited = 0)', null, false)
+                ->countAllResults() > 0;
 
         // 2) chat_id autorizado: se calcula siempre (es barato) aunque el
         // secret ya haya fallado, para poder ver en el log si habría pasado.
@@ -90,6 +101,35 @@ class Braintogram extends BaseController
             return $this->response->setStatusCode(200)->setBody('OK');
         }
 
+        if ($repetido) {
+            return $this->response->setStatusCode(200)->setBody('OK');
+        }
+
+        // Enlaces: todo mensaje con URL va a Enlaces y pasa por la rueda
+        // (leer web → título/categorías/etiquetas con IA → Descubre).
+        $mensaje = is_array($data) ? ($data['message'] ?? $data['channel_post'] ?? null) : null;
+        $urls    = is_array($mensaje) ? EnlacesEntrada::urlsDeMensaje($mensaje) : [];
+        if ($urls) {
+            if ($chatId !== null) {
+                $this->enviarMensajeTelegram((int) $chatId, $this->guardarEnlaces($mensaje, $urls, $parsed['fecha_telegram']), false);
+            }
+            return $this->response->setStatusCode(200)->setBody('OK');
+        }
+        // Responder (sin enlace) a un mensaje con enlace —el tuyo o la
+        // confirmación del bot— = nota para ese enlace.
+        $citado     = is_array($mensaje['reply_to_message'] ?? null) ? $mensaje['reply_to_message'] : null;
+        $urlsCitado = $citado ? EnlacesEntrada::urlsDeMensaje($citado) : [];
+        $nota       = trim((string) ($parsed['texto'] ?? ''));
+        if ($urlsCitado && $nota !== '') {
+            if ($chatId !== null) {
+                $this->enviarMensajeTelegram((int) $chatId, $this->guardarEnlaces($citado, $urlsCitado, $parsed['fecha_telegram'], $nota), false);
+            }
+            return $this->response->setStatusCode(200)->setBody('OK');
+        }
+        if (in_array($parsed['tipo'], ['edited_message', 'edited_channel_post'], true) && EnlacesEntrada::urlsDeMensaje($data[$parsed['tipo']] ?? [])) {
+            return $this->response->setStatusCode(200)->setBody('OK'); // editar un mensaje con enlace no lo vuelve a guardar
+        }
+
         // A partir de aquí: secret válido + chat autorizado + dentro del rate
         // limit. Aquí es donde más adelante se llamará a la IA para generar
         // la respuesta real; de momento solo hay una regla fija ("lista de
@@ -100,6 +140,83 @@ class Braintogram extends BaseController
         }
 
         return $this->response->setStatusCode(200)->setBody('OK');
+    }
+
+    /** Máximo de enlaces de un mismo mensaje que se preparan al momento; el resto, la próxima tanda. */
+    private const ENLACES_AL_MOMENTO = 5;
+
+    /**
+     * Guarda en Enlaces las URLs del mensaje (lo demás que se escribió va a
+     * Notas, y la IA lo lee) y les pasa la rueda al momento, para contestar con
+     * el título y la categoría que han quedado. Lo que no dé tiempo o falle se
+     * queda sin título y lo recoge la próxima tanda (página o enlaces:preparar).
+     *
+     * Con $nota es una respuesta a un mensaje con enlace: la nota se añade a
+     * los que ya existían (y, si lo de la IA no estaba confirmado, se rehace
+     * con esa pista); los que no existían se guardan con ella.
+     *
+     * Cada línea de la respuesta lleva la URL: así se puede responder también
+     * a la confirmación del bot para añadir una nota.
+     *
+     * @param list<string> $urls
+     */
+    private function guardarEnlaces(array $mensaje, array $urls, ?string $fechaTelegram, ?string $nota = null): string
+    {
+        set_time_limit(180);
+        ignore_user_abort(true);
+
+        $entrada = new EnlacesEntrada();
+        $prop    = new EnlacesPropuestas();
+        $notas   = $nota ?? EnlacesEntrada::notasDeMensaje($mensaje, $urls);
+        $fecha   = $fechaTelegram ? substr($fechaTelegram, 0, 10) : null;
+        $lineas  = [];
+        $alMomento = 0;
+
+        foreach ($urls as $url) {
+            $r = $entrada->guardar($url, $fecha, $notas);
+            if ($r['estado'] === 'imagen') {
+                $lineas[] = "🖼 Es una imagen, no la guardo: {$r['url']}";
+                continue;
+            }
+            if ($r['estado'] === 'error') {
+                $lineas[] = "⚠️ No pude guardarlo: {$r['url']}";
+                continue;
+            }
+            if ($r['estado'] === 'duplicado' && $nota === null) {
+                $titulo   = trim((string) (db_connect()->table('enlaces_items')->select('titulo')->where('id', $r['id'])->get()->getRow()?->titulo ?? ''));
+                $lineas[] = '↩️ Ya lo tenías: ' . ($titulo !== '' ? "«{$titulo}»\n   {$r['url']}" : $r['url']);
+                continue;
+            }
+
+            if (++$alMomento > self::ENLACES_AL_MOMENTO) {
+                $lineas[] = ($r['estado'] === 'duplicado' ? '📝 Nota añadida' : '🔗 Guardado') . ": {$r['url']} (la IA lo prepara en la próxima tanda)";
+                continue;
+            }
+            $p = $r['estado'] === 'duplicado' ? $prop->anadirNota($r['id'], $nota) : $prop->prepararUno($r['id']);
+            $icono = $r['estado'] === 'duplicado' ? '📝 Nota añadida a ' : '🔗 ';
+            if (trim($p['titulo']) === '') {
+                $lineas[] = "{$icono}{$r['url']}\n   La IA le pondrá título en la próxima tanda.";
+                continue;
+            }
+            $linea = "{$icono}«{$p['titulo']}»\n   {$r['url']}";
+            if ($r['estado'] === 'duplicado' && empty($p['rehecho'])) {
+                $lineas[] = $linea; // ya estaba confirmado: solo la nota
+                continue;
+            }
+            if ($p['categorias']) {
+                $linea .= "\n   📂 " . implode(', ', $p['categorias']);
+            }
+            if ($p['etiquetas']) {
+                $linea .= "\n   🏷 " . implode(', ', $p['etiquetas']);
+            }
+            $lineas[] = $linea;
+        }
+
+        $pie = $alMomento > 0
+            ? "\n\nResponde a este mensaje para añadir una nota.\nRevisar: " . site_url('enlaces/revision/filas')
+            : '';
+
+        return implode("\n\n", $lineas) . $pie;
     }
 
     /**
@@ -437,9 +554,9 @@ class Braintogram extends BaseController
      * sendMessage; cualquier fallo queda solo logueado ahí, nunca debe romper
      * la respuesta 200 que se le da a Telegram.
      */
-    private function enviarMensajeTelegram(int $chatId, string $texto): void
+    private function enviarMensajeTelegram(int $chatId, string $texto, bool $markdown = true): void
     {
-        (new \App\Services\TelegramService())->enviarMensaje($chatId, $texto);
+        (new \App\Services\TelegramService())->enviarMensaje($chatId, $texto, $markdown);
     }
 
     /**
