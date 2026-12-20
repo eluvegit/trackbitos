@@ -28,6 +28,10 @@ $larga = $consulta || $f['descripcion'] !== $f['titulo'] ? '<span>' . red_texto(
         </div>
     </div>
 
+    <?php if (! empty($recopilar)): ?>
+        <?= view('enlaces/red/_todo', ['f' => $f, 'todo' => $todo ?? null, 'doc' => $doc ?? null, 'todoItems' => $todoItems ?? [], 'nuevos' => $nuevos ?? 0], ['saveData' => false]) ?>
+    <?php endif; ?>
+
     <details class="er-aparte"><summary>Cambiar lo que te conté</summary>
         <form method="post" action="<?= site_url('enlaces/descubre/frente/' . $id) ?>" class="fv-panel rc-form">
             <?= csrf_field() ?>

@@ -518,6 +518,7 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     // gestión de categorías
     $routes->GET('categorias', 'Enlaces::categorias');
     $routes->POST('categorias/guardar', 'Enlaces::guardarCategoria');
+    $routes->POST('categorias/descripcion/(:num)', 'Enlaces::descripcionCategoria/$1');
     $routes->GET('categorias/borrar/(:num)', 'Enlaces::borrarCategoria/$1');
 
 
@@ -593,6 +594,9 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('descubre/frente/(:num)',         'EnlacesRed::guardarFrente/$1');
     $routes->POST('descubre/frente/(:num)/estado',  'EnlacesRed::frenteEstado/$1');    // AJAX
     $routes->POST('descubre/frente/(:num)/pensar',  'EnlacesRed::pensar/$1');          // AJAX: con IA
+    $routes->POST('descubre/frente/(:num)/recopilar', 'EnlacesRed::recopilar/$1');     // AJAX por pasos: todo lo que tienes
+    $routes->POST('descubre/frente/(:num)/documento', 'EnlacesRed::documento/$1');     // AJAX por pasos: documento
+    $routes->GET('descubre/frente/(:num)/documento.md', 'EnlacesRed::documentoMd/$1');
 
 
 

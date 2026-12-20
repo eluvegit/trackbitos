@@ -1140,7 +1140,7 @@ def cmd_ver(args) -> int:
     return _bajar(args, "consulta")
 
 
-# Por encima de este tamaño, `subir` pide una segunda confirmación.
+# Por encima de este tamaño, `subir` pide confirmación.
 UMBRAL_AVISO_SUBIDA = 10 * 1024 * 1024
 
 
@@ -1154,26 +1154,16 @@ def cmd_subir(args) -> int:
     if not blend:
         raise RuntimeError(f"no hay ningún .blend (o hay más de uno) en {directorio}. No se adivina cuál subir.")
 
-    # Confirmación (fase 34): antes de tocar la red, sin efectos secundarios
-    # todavía. Red de seguridad para despistes de carpeta/fichero que el
-    # servidor no puede ver. Antes obligaba a teclear el nombre; ahora basta
-    # con avisar en mayúsculas de qué pieza es y pedir una "y" (no Enter,
-    # que se pulsa por costumbre sin leer).
+    # Se muestra a qué pieza se sube, pero ya no se pide confirmación
+    # (quitada 2026-12-20 a petición del usuario). Solo queda la del tamaño.
     identidad = sentinel.get("variante", "?")
 
     print(f"\n  >>> {identidad.upper()} <<<")
     print(f"  rama {sentinel.get('rama', '?')} · {blend.name}\n")
-    try:
-        respuesta_y = input("  ¿Subir a esta pieza? [y/N] ").strip().lower()
-    except EOFError:
-        respuesta_y = ""
-    if respuesta_y not in ("y", "yes"):
-        print("\n  ✗ No se ha subido nada.\n")
-        return 1
 
-    # Segundo aviso por tamaño: un .blend que pasa de ~10 MB suele llevar
-    # dentro un STL importado sin decimate. Misma regla que arriba: hace falta
-    # una "y" explícita, Enter a secas no sube.
+    # Aviso por tamaño: un .blend que pasa de ~10 MB suele llevar dentro un
+    # STL importado sin decimate. Hace falta una "y" explícita, Enter a secas
+    # no sube.
     tamano = blend.stat().st_size
     if tamano > UMBRAL_AVISO_SUBIDA:
         print(f"\n  ⚠ OJO: {blend.name} pesa {_mb(tamano)} (más de {UMBRAL_AVISO_SUBIDA // (1024 * 1024)} MB).")

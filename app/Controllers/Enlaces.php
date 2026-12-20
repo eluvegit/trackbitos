@@ -778,7 +778,31 @@ class Enlaces extends BaseController
         return view(enl_vista('enlaces/categorias'), [
             'categorias' => $categorias,
             'conteoPorCategoria' => $conteoPorCategoria,
+            'conDescripcion'     => $db->fieldExists('descripcion', 'enlaces_categorias'),
         ]);
+    }
+
+    /** Descripción de una categoría (la lee la IA para saber qué va en ella). AJAX. */
+    public function descripcionCategoria($id)
+    {
+        if (! $this->categorias->find((int) $id)) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'error' => 'esa categoría ya no existe']);
+        }
+        $db = \Config\Database::connect();
+        if (! $db->fieldExists('descripcion', 'enlaces_categorias')) {
+            return $this->response->setStatusCode(500)->setJSON(['ok' => false, 'error' => 'falta la migración: ejecuta php spark migrate']);
+        }
+        $texto = trim((string) $this->request->getPost('descripcion'));
+        try {
+            $db->table('enlaces_categorias')->where('id', (int) $id)
+                ->update(['descripcion' => $texto === '' ? null : mb_substr($texto, 0, 1000), 'updated_at' => date('Y-m-d H:i:s')]);
+        } catch (\Throwable $e) {
+            log_message('error', 'Enlaces::descripcionCategoria: {m}', ['m' => $e->getMessage()]);
+
+            return $this->response->setStatusCode(500)->setJSON(['ok' => false, 'error' => $e->getMessage()]);
+        }
+
+        return $this->response->setJSON(['ok' => true]);
     }
 
 

@@ -200,7 +200,7 @@ class EnlacesPropuestas
             }
             $enlaces .= "\n";
         }
-        $listaCats = implode("\n", array_map(static fn ($id, $n) => "[$id] $n", array_keys($cats), $cats));
+        $listaCats = EnlacesCategoriasGuia::texto(true, $ids);
 
         $T = ['type' => 'string'];
         $objeto = static fn (array $p) => ['type' => 'object', 'properties' => $p, 'required' => array_keys($p), 'additionalProperties' => false];
@@ -208,10 +208,10 @@ class EnlacesPropuestas
             RedEnlacesIA::MODELO_MAPA,
             'Una persona guarda enlaces mandándoselos por Telegram, sin título. Para cada enlace propones: '
             . '«titulo»: corto (máx. 80 caracteres), en castellano aunque la web esté en otro idioma, que diga QUÉ hay o qué enseña, en palabras de la persona (p. ej. «Blender: biselar bordes sin romper la malla», «Luz de ventana para retrato con un solo flash»). Nada de «Reel de Instagram» ni «Vídeo interesante»: si solo hay URL y autor, describe lo poco que se sepa. Vacío solo si no hay absolutamente nada. '
-            . '«categorias»: 0-2 números de la lista de categorías, solo si encajan claramente. '
+            . '«categorias»: 0-' . EnlacesCategoriasGuia::MAX . ' números de la guía de categorías, solo las que encajan claramente. ' . EnlacesCategoriasGuia::INSTRUCCION . ' '
             . '«etiquetas»: 2-5, en minúscula; reutiliza las existentes siempre que sirvan y crea una nueva solo si hace falta de verdad. '
             . '«certeza»: alta si el contenido está claro, media si se intuye, baja si solo hay URL o es vago. Básate solo en los datos: no inventes. Una propuesta por cada enlace.',
-            "CATEGORÍAS\n$listaCats\n\nETIQUETAS QUE YA USA\n" . implode(', ', $tags) . "\n\nENLACES\n$enlaces",
+            "GUÍA DE CATEGORÍAS\n$listaCats\n\nETIQUETAS QUE YA USA\n" . implode(', ', $tags) . "\n\nENLACES\n$enlaces",
             $objeto(['propuestas' => ['type' => 'array', 'items' => $objeto([
                 'id' => ['type' => 'integer'], 'titulo' => $T,
                 'categorias' => ['type' => 'array', 'items' => ['type' => 'integer']],
@@ -229,7 +229,7 @@ class EnlacesPropuestas
                 continue; // id inventado o repetido
             }
             $vistos[$id] = true;
-            $catIds = array_slice(array_values(array_unique(array_filter(array_map('intval', $p['categorias']), static fn ($c) => isset($cats[$c])))), 0, 2);
+            $catIds = array_slice(array_values(array_unique(array_filter(array_map('intval', $p['categorias']), static fn ($c) => isset($cats[$c])))), 0, EnlacesCategoriasGuia::MAX);
             $nombres = array_slice(array_values(array_unique(array_filter(array_map(static fn ($t) => mb_substr(mb_strtolower(trim($t)), 0, 60), $p['etiquetas'])))), 0, 5);
             if ($this->aplicar($id, mb_substr(trim($p['titulo']), 0, 255), $catIds, $nombres, $p['certeza'])) {
                 $hechos++;
@@ -241,6 +241,104 @@ class EnlacesPropuestas
         }
 
         return $hechos;
+    }
+
+    // ------------------------------------------------ rehacer categorías
+
+    /** Provisionales (título de la IA sin confirmar) a partir de un id, en orden. */
+    public function idsProvisionales(int $desdeId, int $n): array
+    {
+        return array_map('intval', array_column($this->db->table('enlaces_items')->select('id')
+            ->where('titulo_ia', 1)->where('archivado_at', null)->where('id >', $desdeId)
+            ->orderBy('id')->limit($n)->get()->getResultArray(), 'id'));
+    }
+
+    /**
+     * Vuelve a elegir con la guía de categorías actual las categorías de enlaces
+     * PROVISIONALES (aún sin confirmar: lo que tienen lo puso la IA). Título y
+     * etiquetas no se tocan. Si la IA no da ninguna, se deja como estaba.
+     *
+     * @param list<int> $ids
+     * @return list<array{id: int, titulo: string, antes: list<string>, despues: list<string>}> los que cambian
+     * @throws \RuntimeException si la IA falla
+     */
+    public function recategorizar(array $ids): array
+    {
+        $items = array_column($this->db->table('enlaces_items')->select('id, titulo, url, extra')
+            ->whereIn('id', $ids ?: [0])->where('titulo_ia', 1)->get()->getResultArray(), null, 'id');
+        if (! $items) {
+            return [];
+        }
+        $cats  = array_column($this->db->table('enlaces_categorias')->select('id, nombre')->get()->getResultArray(), 'nombre', 'id');
+        $infos = $this->info->guardadas(array_column($items, 'url'));
+        $tiene = $tags = [];
+        foreach ($this->db->table('enlaces_item_categorias')->whereIn('item_id', array_keys($items))->get()->getResultArray() as $c) {
+            $tiene[(int) $c['item_id']][] = (int) $c['categoria_id'];
+        }
+        foreach ($this->db->table('enlaces_item_etiquetas eie')->select('eie.item_id, t.nombre')
+            ->join('enlaces_etiquetas t', 't.id = eie.etiqueta_id')->whereIn('eie.item_id', array_keys($items))->get()->getResultArray() as $t) {
+            $tags[(int) $t['item_id']][] = $t['nombre'];
+        }
+
+        $corta   = static fn (?string $s, int $n) => mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $s))), 0, $n, '…');
+        $enlaces = '';
+        foreach ($items as $id => $it) {
+            $i = $infos[$it['url']] ?? [];
+            $enlaces .= "\n#$id Título: " . $corta($it['titulo'], 200) . "\nURL: " . $corta($it['url'], 160);
+            if (trim((string) ($i['texto'] ?? '')) !== '') {
+                $enlaces .= "\nDescripción: " . $corta($i['texto'], 400);
+            }
+            if (isset($tags[$id])) {
+                $enlaces .= "\nEtiquetas: " . implode(', ', $tags[$id]);
+            }
+            if (trim((string) $it['extra']) !== '') {
+                $enlaces .= "\nNotas: " . $corta($it['extra'], 200);
+            }
+            $enlaces .= "\n";
+        }
+
+        $r = RedEnlacesIA::llamar(
+            RedEnlacesIA::MODELO_MAPA,
+            'Elige las categorías de cada enlace guardado. ' . EnlacesCategoriasGuia::INSTRUCCION
+            . ' Para cada enlace da en «categorias» de 0 a ' . EnlacesCategoriasGuia::MAX . ' números de la guía. Básate solo en los datos.',
+            "GUÍA DE CATEGORÍAS\n" . EnlacesCategoriasGuia::texto(true) . "\n\nENLACES\n$enlaces",
+            ['type' => 'object', 'properties' => ['enlaces' => ['type' => 'array', 'items' => [
+                'type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'categorias'],
+                'properties' => ['id' => ['type' => 'integer'], 'categorias' => ['type' => 'array', 'items' => ['type' => 'integer']]],
+            ]]], 'required' => ['enlaces'], 'additionalProperties' => false],
+            2000 + 60 * count($items)
+        );
+
+        $cambios = [];
+        foreach ($r['enlaces'] as $e) {
+            $id    = (int) $e['id'];
+            $nuevo = array_slice(array_values(array_unique(array_filter(array_map('intval', $e['categorias']), static fn ($c) => isset($cats[$c])))), 0, EnlacesCategoriasGuia::MAX);
+            $antes = $tiene[$id] ?? [];
+            if (! isset($items[$id]) || ! $nuevo) {
+                continue;
+            }
+            $a = $antes;
+            $b = $nuevo;
+            sort($a);
+            sort($b);
+            if ($a === $b) {
+                continue;
+            }
+            $this->db->transStart();
+            $this->db->table('enlaces_item_categorias')->where('item_id', $id)->delete();
+            foreach ($nuevo as $c) {
+                $this->db->table('enlaces_item_categorias')->insert(['item_id' => $id, 'categoria_id' => $c]);
+            }
+            $this->db->transComplete();
+            $cambios[] = [
+                'id'      => $id,
+                'titulo'  => (string) $items[$id]['titulo'],
+                'antes'   => array_map(static fn ($c) => $cats[$c] ?? '?', $antes),
+                'despues' => array_map(static fn ($c) => $cats[$c], $nuevo),
+            ];
+        }
+
+        return $cambios;
     }
 
     /**

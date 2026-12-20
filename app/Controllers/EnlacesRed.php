@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\RedEnlaces;
+use App\Services\EnlacesRecopilacion;
 use App\Services\RedEnlacesIA;
 
 /**
@@ -129,7 +130,31 @@ class EnlacesRed extends BaseController
             return redirect()->to(site_url('enlaces/descubre/frentes'))->with('error', 'Eso ya no existe.');
         }
 
-        return view('enlaces/red/frente', ['f' => $f, 'items' => $this->itemsDeFrentes([$f]), 'gruposF' => $this->gruposDeFrentes([$f])]);
+        $rec  = new EnlacesRecopilacion($this->red);
+        $todo = $rec->disponible() ? $rec->todo($id) : null;
+        $doc  = $rec->disponible() ? $rec->documento($id) : null;
+
+        return view('enlaces/red/frente', [
+            'f' => $f, 'items' => $this->itemsDeFrentes([$f]), 'gruposF' => $this->gruposDeFrentes([$f]),
+            'recopilar' => $rec->disponible(), 'todo' => $todo, 'doc' => $doc, 'nuevos' => $todo ? count($rec->nuevos($todo)) : 0,
+            'todoItems' => $todo ? $this->red->items(array_keys($todo['elegidos'] ?? [])) : [],
+        ]);
+    }
+
+    /** El documento del frente en Markdown (descarga). */
+    public function documentoMd(int $id)
+    {
+        $f   = $this->red->frente($id);
+        $rec = new EnlacesRecopilacion($this->red);
+        $doc = $f && $rec->disponible() ? $rec->documento($id) : null;
+        if (! $doc || ($doc['estado'] ?? '') !== 'hecho') {
+            return redirect()->to(site_url('enlaces/descubre/frente/' . $id))->with('error', 'Todavía no hay documento.');
+        }
+        $nombre = trim(preg_replace('/[^\p{L}\p{N}]+/u', '-', mb_strtolower($f['titulo'])), '-') ?: 'documento';
+
+        return $this->response->setHeader('Content-Type', 'text/markdown; charset=utf-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . mb_substr($nombre, 0, 60) . '.md"')
+            ->setBody($rec->markdown($f, $doc));
     }
 
     // ------------------------------------------------------------------- AJAX
@@ -326,6 +351,60 @@ class EnlacesRed extends BaseController
     private function db()
     {
         return \Config\Database::connect();
+    }
+
+    /**
+     * «Todo lo que tienes sobre esto», por pasos: la página lo llama hasta que
+     * `estado` sea «hecho». Con `rehacer=1` empieza de cero.
+     */
+    public function recopilar(int $id)
+    {
+        $f   = $this->red->frente($id);
+        $rec = new EnlacesRecopilacion($this->red);
+        if (! $f) {
+            return $this->fallo('Eso ya no existe.', 404);
+        }
+        if (! $rec->disponible()) {
+            return $this->fallo('Falta la migración: ejecuta php spark migrate.', 500);
+        }
+        session_write_close();
+        set_time_limit(180);
+        try {
+            $todo = $rec->todo($id);
+            if (! $todo || $this->request->getPost('rehacer')) {
+                $todo = $rec->empezar($f);
+            } elseif ($todo['estado'] === 'revisando') {
+                $todo = $rec->paso($f, $todo);
+            } elseif ($this->request->getPost('nuevos')) {
+                $todo = $rec->actualizar($f, $todo);
+            }
+        } catch (\RuntimeException $e) {
+            return $this->fallo($e->getMessage(), 502);
+        }
+
+        return $this->response->setJSON([
+            'estado' => $todo['estado'], 'total' => $todo['total'], 'vistos' => $todo['total'] - count($todo['pendientes']),
+            'elegidos' => count($todo['elegidos']), 'anadidos' => isset($todo['antes']) ? count($todo['elegidos']) - $todo['antes'] : null,
+        ]);
+    }
+
+    /** Documento, por pasos (una sección por llamada). */
+    public function documento(int $id)
+    {
+        $f   = $this->red->frente($id);
+        $rec = new EnlacesRecopilacion($this->red);
+        if (! $f || ! $rec->disponible()) {
+            return $this->fallo($f ? 'Falta la migración: ejecuta php spark migrate.' : 'Eso ya no existe.', $f ? 500 : 404);
+        }
+        session_write_close();
+        set_time_limit(180);
+        try {
+            $d = $rec->documentoPaso($f);
+        } catch (\RuntimeException $e) {
+            return $this->fallo($e->getMessage(), 502);
+        }
+
+        return $this->response->setJSON(['estado' => $d['estado'], 'hechas' => $d['hechas'], 'total' => $d['total']]);
     }
 
     private function fallo(string $msg, int $codigo = 422)

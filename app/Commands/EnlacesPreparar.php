@@ -16,10 +16,11 @@ class EnlacesPreparar extends BaseCommand
     protected $group       = 'custom';
     protected $name        = 'enlaces:preparar';
     protected $description = 'La IA pone título, categoría y etiquetas a los enlaces sin título y los coloca en Descubre. Se puede cortar y seguir.';
-    protected $usage       = 'enlaces:preparar [--sin-leer] [--tandas N]';
+    protected $usage       = 'enlaces:preparar [--sin-leer] [--tandas N] | --recategorizar';
     protected $options     = [
         '--sin-leer' => 'No leer las webs (si enlaces_info ya viene importado o el servidor está bloqueado): propone con lo que haya.',
         '--tandas'   => 'Cuántas tandas como mucho (por defecto, hasta acabar).',
+        '--recategorizar' => 'Solo vuelve a elegir las categorías de los provisionales (sin confirmar) con la guía de categorías actual. No toca títulos ni etiquetas.',
     ];
 
     public function run(array $params)
@@ -34,6 +35,9 @@ class EnlacesPreparar extends BaseCommand
             CLI::error('Falta la clave de la IA en el .env (braintogram.anthropicApiKey).');
 
             return EXIT_ERROR;
+        }
+        if (CLI::getOption('recategorizar') !== null) {
+            return $this->recategorizar($p);
         }
         $leer   = CLI::getOption('sin-leer') === null;
         $tope   = (int) (CLI::getOption('tandas') ?: PHP_INT_MAX);
@@ -68,6 +72,36 @@ class EnlacesPreparar extends BaseCommand
         }
         CLI::write("Hecho: {$total['leidos']} webs leídas, {$total['propuestos']} con título propuesto, {$total['colocados']} colocados en Descubre.", 'green');
         CLI::write('Revísalos cuando quieras en Enlaces › Sin título › Por filas.');
+
+        return EXIT_SUCCESS;
+    }
+
+    private function recategorizar(EnlacesPropuestas $p): int
+    {
+        $total = $p->provisionales();
+        CLI::write("Provisionales sin confirmar: $total. Repasando sus categorías con tu guía…");
+        $desde   = 0;
+        $vistos  = 0;
+        $cambian = 0;
+        while ($ids = $p->idsProvisionales($desde, 25)) {
+            try {
+                $cambios = $p->recategorizar($ids);
+            } catch (\RuntimeException $e) {
+                CLI::error('La IA ha fallado: ' . $e->getMessage() . ' Vuelve a ejecutarlo: los ya hechos no cambian.');
+
+                return EXIT_ERROR;
+            }
+            foreach ($cambios as $c) {
+                CLI::write("  #{$c['id']}  " . mb_strimwidth($c['titulo'], 0, 70, '…'));
+                CLI::write('        ' . ($c['antes'] ? implode(', ', $c['antes']) : '(ninguna)') . ' → ' . implode(', ', $c['despues']), 'cyan');
+            }
+            $desde    = max($ids);
+            $vistos  += count($ids);
+            $cambian += count($cambios);
+            CLI::write("  … $vistos de $total", 'dark_gray');
+        }
+        CLI::newLine();
+        CLI::write("Hecho: $cambian de $vistos han cambiado de categoría. Confírmalos en Enlaces › Sin título › Por filas.", 'green');
 
         return EXIT_SUCCESS;
     }
