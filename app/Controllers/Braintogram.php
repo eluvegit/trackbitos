@@ -8,6 +8,7 @@ use App\Models\CompraFaltanteModel;
 use App\Models\RecordatorioModel;
 use App\Services\EnlacesEntrada;
 use App\Services\EnlacesPropuestas;
+use App\Services\InspiracionServicio;
 
 class Braintogram extends BaseController
 {
@@ -15,6 +16,8 @@ class Braintogram extends BaseController
 
     /** Rate limit simple por chat_id: máximo de mensajes... */
     private const RATE_LIMIT_MAX = 20;
+    /** Las imágenes llegan de una en una aunque sean un álbum: cupo propio, más amplio. */
+    private const RATE_LIMIT_MAX_IMAGENES = 120;
     /** ...dentro de esta ventana en segundos. */
     private const RATE_LIMIT_WINDOW = 60;
 
@@ -66,7 +69,7 @@ class Braintogram extends BaseController
         // las dos verificaciones anteriores, respetando el orden pedido.
         $rateLimited = null;
         if (!$bloqueadoPorSecret && $chatAutorizado !== false && $chatId !== null) {
-            $rateLimited = $this->dentroDeLimite((int) $chatId) ? 0 : 1;
+            $rateLimited = $this->dentroDeLimite((int) $chatId, $this->imagenDelUpdate($data) !== null) ? 0 : 1;
         }
 
         $this->model->insert([
@@ -105,10 +108,26 @@ class Braintogram extends BaseController
             return $this->response->setStatusCode(200)->setBody('OK');
         }
 
-        // Enlaces: todo mensaje con URL va a Enlaces y pasa por la rueda
-        // (leer web → título/categorías/etiquetas con IA → Descubre).
         $mensaje = is_array($data) ? ($data['message'] ?? $data['channel_post'] ?? null) : null;
         $urls    = is_array($mensaje) ? EnlacesEntrada::urlsDeMensaje($mensaje) : [];
+
+        // Imágenes: a Inspiración, y la IA las clasifica. Si el pie lleva
+        // enlaces, son la fuente de la imagen y además entran en Enlaces.
+        if ($this->imagenDelUpdate($data) !== null && (new InspiracionServicio())->disponible()) {
+            // (editar el pie de una foto no vuelve a guardar nada)
+            if (is_array($mensaje) && $chatId !== null) {
+                $respuesta = $this->guardarImagen($mensaje, $urls);
+                if ($respuesta !== null) {
+                    $this->enviarMensajeTelegram((int) $chatId, $respuesta, false);
+                }
+            }
+            if (!$urls) {
+                return $this->response->setStatusCode(200)->setBody('OK');
+            }
+        }
+
+        // Enlaces: todo mensaje con URL va a Enlaces y pasa por la rueda
+        // (leer web → título/categorías/etiquetas con IA → Descubre).
         if ($urls) {
             if ($chatId !== null) {
                 $this->enviarMensajeTelegram((int) $chatId, $this->guardarEnlaces($mensaje, $urls, $parsed['fecha_telegram']), false);
@@ -120,6 +139,14 @@ class Braintogram extends BaseController
         $citado     = is_array($mensaje['reply_to_message'] ?? null) ? $mensaje['reply_to_message'] : null;
         $urlsCitado = $citado ? EnlacesEntrada::urlsDeMensaje($citado) : [];
         $nota       = trim((string) ($parsed['texto'] ?? ''));
+        // Lo mismo respondiendo a una imagen o a su confirmación.
+        $imagenes = $citado && $nota !== '' ? $this->imagenesCitadas($citado) : [];
+        if ($imagenes) {
+            if ($chatId !== null) {
+                $this->enviarMensajeTelegram((int) $chatId, $this->anotarImagenes($imagenes, $nota), false);
+            }
+            return $this->response->setStatusCode(200)->setBody('OK');
+        }
         if ($urlsCitado && $nota !== '') {
             if ($chatId !== null) {
                 $this->enviarMensajeTelegram((int) $chatId, $this->guardarEnlaces($citado, $urlsCitado, $parsed['fecha_telegram'], $nota), false);
@@ -175,7 +202,7 @@ class Braintogram extends BaseController
         foreach ($urls as $url) {
             $r = $entrada->guardar($url, $fecha, $notas);
             if ($r['estado'] === 'imagen') {
-                $lineas[] = "🖼 Es una imagen, no la guardo: {$r['url']}";
+                $lineas[] = $this->guardarImagenDeEnlace($r['url'], $notas);
                 continue;
             }
             if ($r['estado'] === 'error') {
@@ -217,6 +244,199 @@ class Braintogram extends BaseController
             : '';
 
         return implode("\n\n", $lineas) . $pie;
+    }
+
+    /** Imagen del update (mensaje nuevo o editado), o null. */
+    private function imagenDelUpdate($data): ?array
+    {
+        if (!is_array($data)) {
+            return null;
+        }
+        $m = $data['message'] ?? $data['channel_post'] ?? $data['edited_message'] ?? $data['edited_channel_post'] ?? null;
+
+        return is_array($m) ? InspiracionServicio::imagenDeMensaje($m) : null;
+    }
+
+    /**
+     * Guarda en Inspiración la imagen del mensaje, la clasifica y devuelve la
+     * confirmación. Un álbum llega como un mensaje por foto, casi a la vez:
+     * cada petición guarda la suya y solo contesta la última que llegó (null
+     * en las demás), cuando las otras han terminado.
+     */
+    private function guardarImagen(array $mensaje, array $urls): ?string
+    {
+        set_time_limit(180);
+        ignore_user_abort(true);
+
+        $ins   = new InspiracionServicio();
+        $nota  = EnlacesEntrada::notasDeMensaje($mensaje, $urls);
+        $album = isset($mensaje['media_group_id']) ? (string) $mensaje['media_group_id'] : null;
+
+        if ($album !== null) {
+            sleep(2); // que dé tiempo a que lleguen todas
+            // El pie del álbum viene solo en una de las fotos: vale para todas
+            foreach ($nota === '' && !$urls ? $this->mensajesDelAlbum($album) : [] as $m) {
+                $u = EnlacesEntrada::urlsDeMensaje($m);
+                $n = EnlacesEntrada::notasDeMensaje($m, $u);
+                if ($n !== '' || $u) {
+                    [$nota, $urls] = [$n, $u];
+                    break;
+                }
+            }
+        }
+
+        $error = null;
+        try {
+            $r = $ins->guardarDeMensaje($mensaje, $nota, $urls[0] ?? null);
+            if ($r['estado'] === 'nueva') {
+                $this->clasificarImagen($ins, $r['id']);
+            }
+        } catch (\RuntimeException $e) {
+            $error = $e->getMessage();
+        }
+
+        if ($album === null) {
+            if ($error !== null) {
+                return "⚠️ No he podido guardar la imagen. {$error}";
+            }
+
+            return ($r['estado'] === 'duplicada' ? "↩️ Ya la tenías:\n" : '') . $this->textoImagenes([$r['id']]);
+        }
+
+        // Álbum: ¿soy la última que llegó?
+        $mensajes = $this->mensajesDelAlbum($album);
+        $ultimo   = $mensajes ? end($mensajes) : $mensaje;
+        if (($ultimo['message_id'] ?? null) !== ($mensaje['message_id'] ?? null)) {
+            return null;
+        }
+        $db = db_connect();
+        for ($i = 0; $i < 20 && $db->table('inspiracion_imagenes')->where('telegram_album', $album)->where('borrada_at', null)->where('estado', 'pendiente')->countAllResults() > 0; $i++) {
+            sleep(2);
+        }
+        $ids = [];
+        foreach ($mensajes as $m) {
+            $id = $ins->porTelegram(InspiracionServicio::imagenDeMensaje($m)['unico']);
+            if ($id !== null) {
+                $ids[$id] = $id;
+            }
+        }
+        $faltan = count($mensajes) - count($ids);
+        $partes = $ids ? [$this->textoImagenes(array_values($ids))] : [];
+        if ($faltan > 0) {
+            $partes[] = "⚠️ No he podido guardar {$faltan} de " . count($mensajes) . '. ' . ($error ?? '');
+        }
+
+        return implode("\n\n", $partes);
+    }
+
+    /** Mensajes con imagen de un álbum que ya han llegado, por orden de llegada. */
+    private function mensajesDelAlbum(string $album): array
+    {
+        $filas = (new BraintogramMensajeModel())->select('raw_json')->like('raw_json', '"' . $album . '"')
+            ->where('created_at >', date('Y-m-d H:i:s', time() - 900))->orderBy('id')->findAll();
+        $sal = [];
+        foreach ($filas as $f) {
+            $d = json_decode((string) $f['raw_json'], true);
+            $m = $d['message'] ?? $d['channel_post'] ?? null;
+            if (is_array($m) && (string) ($m['media_group_id'] ?? '') === $album && InspiracionServicio::imagenDeMensaje($m)) {
+                $sal[(int) ($m['message_id'] ?? 0)] = $m; // sin repetir si Telegram lo reintentó
+            }
+        }
+
+        return array_values($sal);
+    }
+
+    /** Si la IA falla, la imagen se queda guardada y la recoge la galería. */
+    private function clasificarImagen(InspiracionServicio $ins, int $id): void
+    {
+        try {
+            $ins->clasificar($id);
+        } catch (\RuntimeException $e) {
+            log_message('error', 'Braintogram: imagen #{id} sin clasificar: {m}', ['id' => $id, 'm' => $e->getMessage()]);
+        }
+    }
+
+    /** Un enlace directo a una imagen (…/foto.jpg) se guarda como imagen. */
+    private function guardarImagenDeEnlace(string $url, string $nota): string
+    {
+        $ins = new InspiracionServicio();
+        if (!$ins->disponible()) {
+            return "🖼 Es una imagen, no la guardo: {$url}";
+        }
+        try {
+            $bytes = (new \App\Services\EnlacesInfoService())->descargarImagen($url, InspiracionServicio::MAX_BYTES);
+            $r     = $ins->guardar($bytes, ['nota' => $nota, 'fuente_url' => $url, 'origen' => 'enlace']);
+        } catch (\RuntimeException $e) {
+            return "⚠️ No he podido guardar la imagen {$url}\n   {$e->getMessage()}";
+        }
+        if ($r['estado'] === 'nueva') {
+            $this->clasificarImagen($ins, $r['id']);
+        }
+
+        return ($r['estado'] === 'duplicada' ? "↩️ Ya la tenías:\n" : '') . $this->textoImagenes([$r['id']], false);
+    }
+
+    /**
+     * Confirmación de una o varias imágenes. Cada una lleva su dirección en la
+     * galería: así se puede responder a este mensaje para añadir una nota.
+     *
+     * @param list<int> $ids
+     */
+    private function textoImagenes(array $ids, bool $pie = true): string
+    {
+        $lineas = [];
+        foreach ((new InspiracionServicio())->porIds($ids) as $f) {
+            $l = '🖼 ' . ($f['titulo'] !== '' ? "«{$f['titulo']}»" : 'Guardada. La IA la clasificará más tarde.');
+            if ($f['categorias']) {
+                $l .= "\n   📂 " . implode(', ', $f['categorias']);
+            }
+            if ($f['etiquetas'] && count($ids) <= 4) {
+                $l .= "\n   🏷 " . implode(', ', $f['etiquetas']);
+            }
+            $lineas[] = $l . "\n   " . site_url('inspiracion/' . $f['id']);
+        }
+
+        return implode("\n\n", $lineas) . ($pie ? "\n\nResponde a este mensaje para decirme para qué " . (count($ids) === 1 ? 'la' : 'las') . ' quieres.' : '');
+    }
+
+    /**
+     * Imágenes a las que se refiere un mensaje: su foto, o las direcciones de
+     * una confirmación del bot.
+     *
+     * @return list<int>
+     */
+    private function imagenesCitadas(array $citado): array
+    {
+        $ins = new InspiracionServicio();
+        if (!$ins->disponible()) {
+            return [];
+        }
+        if ($f = InspiracionServicio::imagenDeMensaje($citado)) {
+            $id = $ins->porTelegram($f['unico']);
+
+            return $id !== null ? [$id] : [];
+        }
+        preg_match_all('~' . preg_quote(site_url('inspiracion'), '~') . '/(\d+)~', (string) ($citado['text'] ?? ''), $m);
+
+        return array_values(array_unique(array_map('intval', $m[1])));
+    }
+
+    /** @param list<int> $ids */
+    private function anotarImagenes(array $ids, string $nota): string
+    {
+        set_time_limit(180);
+        ignore_user_abort(true);
+        $ins = new InspiracionServicio();
+        foreach ($ids as $id) {
+            try {
+                $ins->anadirNota($id, $nota);
+            } catch (\RuntimeException $e) {
+                log_message('error', 'Braintogram: nota en imagen #{id}: {m}', ['id' => $id, 'm' => $e->getMessage()]);
+            }
+        }
+        $texto = $this->textoImagenes($ids, false);
+
+        return $texto === '' ? '⚠️ Esa imagen ya no está en la galería.' : "📝 Nota añadida\n\n{$texto}";
     }
 
     /**
@@ -584,15 +804,15 @@ class Braintogram extends BaseController
      * Rate limit simple por chat_id vía cache de archivos: contador con TTL
      * de RATE_LIMIT_WINDOW segundos, se corta al superar RATE_LIMIT_MAX.
      */
-    private function dentroDeLimite(int $chatId): bool
+    private function dentroDeLimite(int $chatId, bool $imagen = false): bool
     {
         $cache = \Config\Services::cache();
-        $key   = 'braintogram_rate_' . $chatId;
+        $key   = 'braintogram_rate_' . ($imagen ? 'img_' : '') . $chatId;
 
         $actual = (int) ($cache->get($key) ?? 0);
         $cache->save($key, $actual + 1, self::RATE_LIMIT_WINDOW);
 
-        return $actual < self::RATE_LIMIT_MAX;
+        return $actual < ($imagen ? self::RATE_LIMIT_MAX_IMAGENES : self::RATE_LIMIT_MAX);
     }
 
     /**

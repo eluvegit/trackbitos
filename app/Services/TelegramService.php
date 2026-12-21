@@ -42,6 +42,35 @@ class TelegramService
     }
 
     /**
+     * Bytes de un fichero que alguien ha mandado al bot (getFile + descarga).
+     * Telegram no deja a los bots bajar más de 20 MB.
+     *
+     * @throws \RuntimeException con un mensaje para la persona (sin el token)
+     */
+    public function descargarFichero(string $fileId, int $max): string
+    {
+        $token = env('braintogram.botToken');
+        if (!$token) {
+            throw new \RuntimeException('Falta el token del bot en el .env.');
+        }
+
+        try {
+            $client = \Config\Services::curlrequest();
+            $r      = $client->post("https://api.telegram.org/bot{$token}/getFile", ['json' => ['file_id' => $fileId], 'timeout' => 10]);
+            $f      = json_decode((string) $r->getBody(), true)['result'] ?? [];
+            if (empty($f['file_path']) || (int) ($f['file_size'] ?? 0) > $max) {
+                throw new \RuntimeException('getFile sin ruta o demasiado grande');
+            }
+
+            return (string) $client->get("https://api.telegram.org/file/bot{$token}/{$f['file_path']}", ['timeout' => 60])->getBody();
+        } catch (\Throwable $e) {
+            log_message('error', 'TelegramService: fallo al descargar: {msg}', ['msg' => str_replace($token, '***', $e->getMessage())]);
+
+            throw new \RuntimeException('Telegram no me la ha dejado descargar.');
+        }
+    }
+
+    /**
      * chat_id de la whitelist braintogram.chatIdsAutorizados (lista separada
      * por comas), como destinatarios por defecto de avisos automáticos como
      * el resumen diario de recordatorios.

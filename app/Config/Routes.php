@@ -551,6 +551,7 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('revision/aceptar/(:num)',        'EnlacesPropuestas::aceptar/$1');     // AJAX: tal cual, con título nuevo o editado
     $routes->POST('revision/aceptar-varias',        'EnlacesPropuestas::aceptarVarias');  // AJAX: ids[]
     $routes->POST('revision/fuera/(:num)',          'EnlacesPropuestas::fuera/$1');       // AJAX: archivar
+    $routes->POST('revision/estrellas/(:num)',      'EnlacesPropuestas::estrellas/$1');   // AJAX: estrellas (0–5) sin aceptar la fila
     $routes->POST('revision/desarchivar/(:num)',    'EnlacesPropuestas::desarchivar/$1'); // AJAX: deshacer «Fuera»
     $routes->POST('preparar',                       'EnlacesPropuestas::preparar');       // AJAX: leer webs + proponer + colocar (una tanda)
 
@@ -747,6 +748,31 @@ $routes->POST('braintogram/webhook', 'Braintogram::webhook');
 $routes->group('braintogram', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('/', 'Braintogram::index');
     $routes->GET('(:num)', 'Braintogram::ver/$1');
+});
+
+// ---- Inspiración: galería de imágenes clasificadas por la IA + tableros ----
+$routes->group('inspiracion', ['filter' => 'admin'], static function ($routes) {
+    $routes->GET('/', 'Inspiracion::index');
+    $routes->GET('(:num)', 'Inspiracion::index/$1'); // galería con esa imagen abierta (enlace del bot)
+    $routes->GET('(:num)/datos', 'Inspiracion::datos/$1');
+    $routes->POST('(:num)/guardar', 'Inspiracion::guardar/$1');
+    $routes->POST('(:num)/reclasificar', 'Inspiracion::reclasificar/$1');
+    $routes->POST('(:num)/favorita', 'Inspiracion::favorita/$1');
+    $routes->POST('subir', 'Inspiracion::subir');
+    $routes->POST('preparar', 'Inspiracion::preparar');
+    $routes->POST('recuperar', 'Inspiracion::recuperar');
+    $routes->POST('borrar', 'Inspiracion::borrar');
+    $routes->GET('destinos', 'Inspiracion::destinos');
+    $routes->POST('llevar', 'Inspiracion::llevar');
+    $routes->GET('categorias', 'Inspiracion::categorias');
+    $routes->POST('categorias/guardar', 'Inspiracion::categoriaGuardar');
+    $routes->POST('categorias/(:num)/borrar', 'Inspiracion::categoriaBorrar/$1');
+    $routes->GET('tableros', 'Inspiracion::tableros');
+    $routes->POST('tableros/crear', 'Inspiracion::tableroCrear');
+    $routes->GET('tableros/(:num)', 'Inspiracion::tablero/$1');
+    $routes->POST('tableros/(:num)/guardar', 'Inspiracion::tableroGuardar/$1');
+    $routes->POST('tableros/(:num)/quitar', 'Inspiracion::tableroQuitar/$1');
+    $routes->POST('tableros/(:num)/borrar', 'Inspiracion::tableroBorrar/$1');
 });
 
 // ---- Buscapp: API para la app Android + panel de gestión propio ----

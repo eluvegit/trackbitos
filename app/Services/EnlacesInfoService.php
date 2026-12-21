@@ -475,6 +475,22 @@ class EnlacesInfoService
     }
 
     /**
+     * Bytes de una imagen por su URL directa (para Inspiración), con las mismas
+     * protecciones que el resto de lecturas.
+     *
+     * @throws \RuntimeException
+     */
+    public function descargarImagen(string $url, int $max): string
+    {
+        $r = $this->bajar($url, $max);
+        if ($r['codigo'] >= 400 || $r['cuerpo'] === '') {
+            throw new \RuntimeException('La web no la entrega (código ' . $r['codigo'] . ').');
+        }
+
+        return $r['cuerpo'];
+    }
+
+    /**
      * GET siguiendo redirecciones a mano: en cada salto se comprueba que el
      * destino sea una web pública, para que una URL guardada no pueda hacer que
      * el servidor consulte su propia red.

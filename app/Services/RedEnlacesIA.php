@@ -229,8 +229,12 @@ class RedEnlacesIA
         return $sal;
     }
 
-    /** Llamada con salida JSON por esquema. Pública para EnlacesPropuestas (mismo modelo y misma reconexión). */
-    public static function llamar(string $modelo, string $system, string $user, array $esquema, int $max): array
+    /**
+     * Llamada con salida JSON por esquema. Pública para EnlacesPropuestas e
+     * InspiracionServicio (mismo modelo y misma reconexión). $user puede ser
+     * una lista de bloques de contenido (imagen + texto).
+     */
+    public static function llamar(string $modelo, string $system, string|array $user, array $esquema, int $max): array
     {
         $clave = env('braintogram.anthropicApiKey');
         if (! $clave) {

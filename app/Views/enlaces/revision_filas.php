@@ -3,7 +3,8 @@
 <?php
 /**
  * Enlaces — «Sin título › Por filas»: confirmar lo que la IA ya ha puesto.
- * Lo propuesto ya está en uso; aquí: ✓ aceptar tal cual (un toque), ✎ cambiar
+ * Lo propuesto ya está en uso; aquí: ★ estrellas (se guardan al tocar, sin
+ * aceptar la fila), ✓ aceptar tal cual (un toque), ✎ cambiar
  * solo el título (modal), ⚙ editar esa fila (modal: título, categorías,
  * etiquetas) o «Fuera» (archivar, con deshacer).
  *
@@ -72,6 +73,12 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
                             </div>
                         </div>
                         <div class="en-fila-acc">
+                            <?php $rel = (int) ($f['relevancia'] ?? 0); ?>
+                            <div class="en-estrellas en-fila-est" data-rel="<?= $rel ?>" title="Estrellas: se guardan al tocar (otra vez la misma = quitar)">
+                                <?php for ($i = 1; $i <= 5; $i++): ?>
+                                    <button type="button" class="en-estrella<?= $i <= $rel ? ' on' : '' ?>" data-v="<?= $i ?>" aria-label="<?= $i ?> estrellas">★</button>
+                                <?php endfor; ?>
+                            </div>
                             <button type="button" class="fv-btn fv-btn-pri" data-enf="aceptar" title="Aceptar tal cual"><i class="bi bi-check-lg"></i><span>Aceptar</span></button>
                             <button type="button" class="fv-ibtn" data-enf="titulo" title="Cambiar el título"><i class="bi bi-pencil"></i></button>
                             <button type="button" class="fv-ibtn" data-enf="editar" title="Editar título, categorías y etiquetas"><i class="bi bi-sliders"></i></button>
@@ -208,6 +215,24 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
             etiquetas: dlgE.querySelector('[name=etiquetas]').value,
             'categorias[]': [...dlgE.querySelectorAll('[name="categorias[]"]:checked')].map(c => c.value),
         });
+    });
+
+    // --- estrellas: se guardan al momento; tocar la que ya está marcada las quita
+    const pintar = (est, v) => {
+        est.dataset.rel = v;
+        est.querySelectorAll('.en-estrella').forEach(s => s.classList.toggle('on', Number(s.dataset.v) <= v));
+    };
+    lista?.addEventListener('click', async e => {
+        const s = e.target.closest('.en-fila-est .en-estrella');
+        if (!s) return;
+        const est = s.parentElement, fila = s.closest('.en-fila');
+        const antes = Number(est.dataset.rel || 0);
+        const v = Number(s.dataset.v) === antes ? 0 : Number(s.dataset.v);
+        pintar(est, v);
+        try {
+            await post('/estrellas/' + fila.dataset.id, fd({ v }));
+            avisar(v ? '★'.repeat(v) + ' guardadas.' : 'Estrellas quitadas.');
+        } catch (err) { pintar(est, antes); avisar(err.message); }
     });
 
     // --- botones de cada fila

@@ -44,7 +44,7 @@ class EnlacesPropuestas extends BaseController
         }
         $total = array_sum($cuentas);
 
-        $q = $base()->select('e.id, e.titulo, e.url, e.fecha, e.extra, p.certeza');
+        $q = $base()->select('e.id, e.titulo, e.url, e.fecha, e.extra, e.relevancia, p.certeza');
         if ($certeza !== '') {
             $q->where('p.certeza', $certeza);
         }
@@ -117,6 +117,15 @@ class EnlacesPropuestas extends BaseController
         \Config\Database::connect()->table('enlaces_items')->where('id', $id)->update(['archivado_at' => date('Y-m-d H:i:s')]);
 
         return $this->response->setJSON(['ok' => true, 'provisionales' => $this->prop->provisionales()]);
+    }
+
+    /** AJAX: estrellas (relevancia 0–5). No acepta la fila: puntuar y confirmar van por separado. */
+    public function estrellas(int $id)
+    {
+        $v = max(0, min(5, (int) $this->request->getPost('v')));
+        \Config\Database::connect()->table('enlaces_items')->where('id', $id)->update(['relevancia' => $v]);
+
+        return $this->response->setJSON(['ok' => true, 'relevancia' => $v]);
     }
 
     /** AJAX: deshace el «Fuera». */

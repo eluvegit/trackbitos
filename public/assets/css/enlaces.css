@@ -250,20 +250,22 @@
 .en-preparar.hecho .en-preparar-ico { color: var(--fv-ok); }
 .en-ia-marca { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--fv-border-2); color: var(--fv-info); font-family: var(--fv-mono); font-size: 10px; font-weight: 600; line-height: 15px; vertical-align: 2px; letter-spacing: .03em; text-decoration: none; }
 .en-filas-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.en-filas { display: grid; gap: 8px; }
+.en-filas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* sin esto, una URL larga ensancha la lista */
 .en-fila { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--fv-border); border-radius: var(--fv-r-md); background: var(--fv-panel); transition: opacity .25s, transform .25s; }
 .en-fila.saliendo { opacity: 0; transform: translateX(24px); }
 .en-fila.ocupada { opacity: .5; pointer-events: none; }
 .en-fila[hidden] { display: none; }
 .en-mini-vacia { display: grid; place-items: center; }
 .en-mini-vacia img { width: 28px !important; height: 28px !important; object-fit: contain !important; opacity: .7; }
-.en-fila-cuerpo { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+.en-fila-cuerpo { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .en-fila-t { color: var(--fv-text) !important; font-size: 15px; font-weight: 500; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
 .en-fila-t:hover { text-decoration: underline; }
-.en-fila-chips { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; }
+.en-fila-chips { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
 .en-fila-cat { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 99px; background: var(--fv-accent-weak); color: var(--fv-text); line-height: 20px; }
-.en-fila-tag { color: var(--fv-text-2); line-height: 20px; }
+.en-fila-tag { color: var(--fv-text-2); line-height: 20px; min-width: 0; }
 .en-fila-acc { display: flex; align-items: center; gap: 4px; flex: none; }
+.en-fila-est { height: 32px; margin-right: 6px; }
+.en-fila-est .en-estrella { font-size: 20px; }
 .en-cert { padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 16px; }
 .en-cert.baja { background: color-mix(in srgb, var(--fv-warn) 18%, transparent); color: var(--fv-warn); }
 .en-cert.media { background: var(--fv-inset); color: var(--fv-text-2); }
@@ -274,6 +276,15 @@
 @media (max-width: 640px) {
   .en-fila { flex-wrap: wrap; }
   .en-fila-cuerpo { flex-basis: calc(100% - 80px); }
-  .en-fila-acc { width: 100%; justify-content: flex-end; }
-  .en-fila-acc .fv-btn-pri { flex: 1 1 auto; justify-content: center; }
+  /* Ancho útil de la fila = pantalla − 50 px (contenedor 2×12 + fila 2×13): 270 px a 320 de ancho.
+     Línea 1: 5 estrellas × 40 + 4 × 2 = 208 px. Línea 2: Aceptar (lo que sobre, ≥ 132 px) + 3 × 40 + 3 × 6. */
+  .en-fila-acc { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 40px); gap: 6px; }
+  .en-fila-est { grid-column: 1 / -1; height: 36px; margin: 0; gap: 2px; }
+  .en-fila-est .en-estrella { width: 40px; height: 36px; padding: 0; font-size: 26px; }
+  .en-fila-acc .fv-btn-pri { height: 40px; min-width: 0; padding: 0 10px; }
+  .en-fila-acc .fv-ibtn { width: 40px; height: 40px; font-size: 16px; border: 1px solid var(--fv-border-2); border-radius: var(--fv-r-md); }
+  /* Pies de los modales: que bajen de línea en vez de salirse */
+  .rc-dialogo-pie { flex-wrap: wrap; }
+  .rc-dialogo-pie .fv-btn-pri { flex: 1 1 auto; }
+  .rc-dialogo-pie [data-enf-ficha] { flex: 1 1 100%; margin-right: 0 !important; }
 }
