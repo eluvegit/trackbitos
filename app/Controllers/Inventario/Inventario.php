@@ -6,6 +6,7 @@ use App\Controllers\BaseController;
 use App\Models\PiezaEstucheModel;
 use App\Models\PiezaRenderModel;
 use App\Services\InventarioCatalogo;
+use App\Services\InventarioPreguntas;
 use App\Services\PiezaAlmacen;
 use App\Services\PiezaGuias;
 use App\Services\SterclicksClient;
@@ -47,6 +48,31 @@ class Inventario extends BaseController
             'q'          => trim((string) $this->request->getGet('q')),
             'soloStock'  => $this->request->getGet('stock') === '1',
         ]);
+    }
+
+    /** Pregunta a la IA desde el buscador. Es pública y cuesta dinero: límite por IP y tope diario. */
+    public function preguntar()
+    {
+        if (! $this->request->isAJAX()) {
+            return $this->response->setStatusCode(400)->setJSON(['error' => 'Petición no válida.']);
+        }
+
+        $pregunta = trim(preg_replace('/\s+/u', ' ', (string) $this->request->getPost('q')) ?? '');
+        if (mb_strlen($pregunta) < 3 || mb_strlen($pregunta) > 200) {
+            return $this->response->setStatusCode(422)->setJSON(['error' => 'Escribe una pregunta de entre 3 y 200 letras.']);
+        }
+        if (! service('throttler')->check('inv_ia_' . md5($this->request->getIPAddress()), 10, MINUTE)) {
+            return $this->response->setStatusCode(429)->setJSON(['error' => 'Demasiadas preguntas seguidas. Espera un momento.']);
+        }
+
+        session_write_close();
+
+        try {
+            return $this->response->setJSON((new InventarioPreguntas($this->catalogo))
+                ->preguntar($pregunta, $this->request->getPost('stock') === '1'));
+        } catch (\RuntimeException $e) {
+            return $this->response->setStatusCode(503)->setJSON(['error' => $e->getMessage()]);
+        }
     }
 
     public function categorias()

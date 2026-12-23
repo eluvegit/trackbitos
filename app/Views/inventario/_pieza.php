@@ -3,7 +3,7 @@
     $codigo = $p['codigo'] ?? null;
     $enlace = inventario_hueco_url($p);
 ?>
-<article class="inv-pieza" data-pieza
+<article class="inv-pieza" data-pieza data-id="<?= (int) $p['id'] ?>"
     data-nombre="<?= esc($p['nombre'], 'attr') ?>"
     data-codigo="<?= esc($codigo ?? '', 'attr') ?>"
     data-sku="<?= esc($p['sku'] ?? '', 'attr') ?>"

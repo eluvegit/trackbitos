@@ -510,7 +510,7 @@ button { font: inherit; color: inherit; }
 /* ---- Vacío ---- */
 
 .inv-vacio { text-align: center; color: var(--gris); padding: 64px 0; }
-.inv-vacio i { font-size: 3rem; }
+.inv-vacio > i { font-size: 3rem; }
 
 /* ---- Visor de foto a pantalla completa ---- */
 
@@ -1166,4 +1166,76 @@ a.inv-codigo:not([href]) .bi { display: none; }
     .inv-color strong { font-size: .95rem; }
     .inv-visor-color-muestra { height: 150px; }
     .inv-visor-color img { max-height: calc(100dvh - 380px); }
+}
+
+/* ---- Preguntar a la IA desde el buscador ---- */
+
+.inv-preguntar {
+    flex: none;
+    height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--acento);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.inv-modos {
+    display: inline-flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--tarjeta);
+    box-shadow: var(--sombra);
+}
+.inv-modos button {
+    padding: 9px 20px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--gris);
+    font-size: .85rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+.inv-modos button.activo { background: var(--acento-suave); color: var(--acento); }
+
+.inv-buscador.con-ia > i { color: var(--acento); }
+.inv-preguntar[hidden], .inv-chips[hidden], .inv-ejemplos[hidden] { display: none; }
+.inv-ejemplos p { margin: 0 0 14px; color: var(--gris); }
+
+.inv-respuesta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: 900px;
+    margin: 0 0 20px;
+    padding: 16px 12px 16px 20px;
+    border-radius: var(--radio);
+    background: var(--tarjeta);
+    box-shadow: var(--sombra);
+}
+.inv-respuesta[hidden] { display: none; }
+.inv-respuesta > .bi { color: var(--acento); font-size: 1.3rem; }
+.inv-respuesta p { flex: 1; margin: 0; line-height: 1.5; }
+.inv-respuesta.pensando p { color: var(--gris); }
+.inv-respuesta.pensando > .bi { animation: inv-pensar 1s ease-in-out infinite alternate; }
+@keyframes inv-pensar { to { opacity: .25; } }
+
+@media (hover: hover) {
+    .inv-preguntar:hover { background: var(--acento-hover); }
+}
+
+@media (max-width: 760px) {
+    .inv-preguntar { width: 36px; padding: 0; }
+    .inv-preguntar span { display: none; }
+    .inv-respuesta { font-size: .9rem; border-radius: 18px; }
+    .inv-modos { display: flex; }
+    .inv-modos button { flex: 1; }
+    .inv-ejemplos .inv-chips { flex-wrap: wrap; }
 }

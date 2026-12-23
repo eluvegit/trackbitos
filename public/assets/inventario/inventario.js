@@ -121,42 +121,149 @@
 
     var catActiva = (chips && chips.querySelector('.activo')) ? chips.querySelector('.activo').dataset.cat : '0';
 
+    // Dos modos, siempre a la vista en el selector: 'nombre' filtra al escribir;
+    // 'ia' no hace nada hasta que se pregunta.
+    var modo = 'nombre';
+    var ia   = null; // ids que ha elegido la IA, en su orden; null = sin respuesta
+
+    var icono          = buscador.querySelector('[data-buscador-icono]');
+    var botonPreguntar = buscador.querySelector('[data-preguntar]');
+    var botonesModo    = document.querySelectorAll('[data-modo]');
+    var ejemplos       = document.querySelector('[data-ejemplos]');
+    var respuesta      = document.querySelector('[data-respuesta]');
+    var respuestaTexto = document.querySelector('[data-respuesta-texto]');
+    var vacioTexto     = document.querySelector('[data-vacio-texto]');
+    var preguntarVacio = document.querySelector('[data-preguntar-vacio]');
+    var turnoIa        = 0;
+
     var aplicar = function () {
+        var conIa = modo === 'ia';
         var q = normalizar(input.value);
         var palabras = q ? q.split(/\s+/) : [];
         var compacto = q.replace(/\s+/g, '');
         var visibles = [];
 
         piezas.forEach(function (p) {
-            var okCat = catActiva === '0' || p.dataset.cat === catActiva;
-            var okTexto = palabras.every(function (w) { return p._nombre.indexOf(w) !== -1 || p._sku.indexOf(w) !== -1 || p._partes.indexOf(w) !== -1; })
-                || (compacto !== '' && esDeHueco(p._codigo, compacto));
+            var okCat = conIa || catActiva === '0' || p.dataset.cat === catActiva;
+            var okTexto = conIa
+                ? ia !== null && ia.indexOf(p.dataset.id) !== -1
+                : palabras.every(function (w) { return p._nombre.indexOf(w) !== -1 || p._sku.indexOf(w) !== -1 || p._partes.indexOf(w) !== -1; })
+                    || (compacto !== '' && esDeHueco(p._codigo, compacto));
             var okStock = !soloStock || p.dataset.stock !== '0';
             var ver = okCat && okTexto && okStock;
             p.hidden = !ver;
+            p.style.order = conIa && ver ? ia.indexOf(p.dataset.id) : '';
             if (ver) visibles.push(p);
         });
 
         limpiar.hidden = input.value === '';
-        vacio.hidden = visibles.length > 0;
-        contador.textContent = visibles.length === 1 ? '1 pieza' : visibles.length + ' piezas';
+        if (chips) chips.hidden = conIa;
+        ejemplos.hidden = !conIa || !respuesta.hidden;
+        // Con IA, si no hay piezas ya lo cuenta la respuesta; solo avisa si las esconde el filtro de stock
+        vacio.hidden = visibles.length > 0 || (conIa && (!ia || !ia.length));
+        vacioTexto.textContent = conIa ? 'Ninguna de las que ha elegido la IA tiene stock.' : 'No hay ninguna pieza que coincida.';
+        preguntarVacio.hidden = conIa || input.value.trim().length < 3;
+        contador.textContent = conIa && !ia ? '' : (visibles.length === 1 ? '1 pieza' : visibles.length + ' piezas');
 
         var url = new URL(window.location.href);
         input.value ? url.searchParams.set('q', input.value) : url.searchParams.delete('q');
         catActiva !== '0' ? url.searchParams.set('cat', catActiva) : url.searchParams.delete('cat');
         soloStock ? url.searchParams.set('stock', '1') : url.searchParams.delete('stock');
+        conIa ? url.searchParams.set('modo', 'ia') : url.searchParams.delete('modo');
         history.replaceState(null, '', url);
     };
 
-    input.addEventListener('input', aplicar);
-    input.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') input.blur();
+    var decir = function (texto, estado) {
+        respuesta.hidden = false;
+        respuesta.classList.toggle('pensando', estado === 'pensando');
+        respuestaTexto.textContent = texto;
+    };
+
+    var quitarRespuesta = function () {
+        turnoIa++;
+        ia = null;
+        respuesta.hidden = true;
+    };
+
+    var cambiarModo = function (nuevo) {
+        modo = nuevo;
+        quitarRespuesta();
+        var conIa = modo === 'ia';
+        botonesModo.forEach(function (b) {
+            b.classList.toggle('activo', b.dataset.modo === modo);
+            b.setAttribute('aria-pressed', b.dataset.modo === modo ? 'true' : 'false');
+        });
+        buscador.classList.toggle('con-ia', conIa);
+        icono.className = 'bi ' + (conIa ? 'bi-stars' : 'bi-search');
+        input.placeholder = conIa ? '¿Qué necesitas?' : 'Nombre, SK o hueco (E1H2)…';
+        botonPreguntar.hidden = !conIa;
+        aplicar();
+    };
+
+    var preguntar = function () {
+        var q = input.value.trim();
+        if (q.length < 3) {
+            input.focus();
+            return;
+        }
+        quitarRespuesta();
+        var mio = turnoIa;
+        input.blur();
+        decir('Buscando entre las piezas…', 'pensando');
+        aplicar();
+
+        var datos = new FormData();
+        datos.append('q', q);
+        datos.append('stock', soloStock ? '1' : '0');
+
+        fetch(buscador.dataset.preguntarUrl, { method: 'POST', body: datos, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) {
+                return r.json().then(function (d) {
+                    if (!r.ok) throw { aviso: d.error };
+                    return d;
+                });
+            })
+            .then(function (d) {
+                if (mio !== turnoIa) return;
+                ia = d.piezas.map(String);
+                decir(d.respuesta);
+                aplicar();
+            })
+            .catch(function (e) {
+                if (mio === turnoIa) decir((e && e.aviso) || 'No se ha podido preguntar. Prueba otra vez.');
+            });
+    };
+
+    botonesModo.forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (b.dataset.modo !== modo) cambiarModo(b.dataset.modo);
+            input.focus();
+        });
+    });
+    botonPreguntar.addEventListener('click', preguntar);
+    preguntarVacio.addEventListener('click', function () {
+        cambiarModo('ia');
+        preguntar();
+    });
+    document.querySelectorAll('[data-ejemplo]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            input.value = b.textContent.trim();
+            preguntar();
+        });
     });
 
-    limpiar.addEventListener('click', function () {
+    var vaciar = function () {
+        quitarRespuesta();
         input.value = '';
         aplicar();
         input.focus();
+    };
+    document.querySelector('[data-respuesta-cerrar]').addEventListener('click', vaciar);
+    limpiar.addEventListener('click', vaciar);
+
+    input.addEventListener('input', aplicar);
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') modo === 'ia' ? preguntar() : input.blur();
     });
 
     if (chips) {
@@ -179,7 +286,7 @@
         });
     }
 
-    aplicar();
+    cambiarModo(new URLSearchParams(window.location.search).get('modo') === 'ia' ? 'ia' : 'nombre');
 
     if (window.matchMedia('(pointer: fine)').matches && !input.value) input.focus();
 })();
