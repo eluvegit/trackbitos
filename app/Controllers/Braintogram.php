@@ -9,6 +9,8 @@ use App\Models\RecordatorioModel;
 use App\Services\EnlacesEntrada;
 use App\Services\EnlacesPropuestas;
 use App\Services\InspiracionServicio;
+use App\Services\TelegramService;
+use App\Services\TranscripcionService;
 
 class Braintogram extends BaseController
 {
@@ -20,6 +22,8 @@ class Braintogram extends BaseController
     private const RATE_LIMIT_MAX_IMAGENES = 120;
     /** ...dentro de esta ventana en segundos. */
     private const RATE_LIMIT_WINDOW = 60;
+    private const AUDIO_MAX_SEGUNDOS = 300;
+    private const PIDE_CONFIRMAR = 'Responde «sí» a este mensaje para confirmarlo.';
 
     public function __construct()
     {
@@ -72,7 +76,7 @@ class Braintogram extends BaseController
             $rateLimited = $this->dentroDeLimite((int) $chatId, $this->imagenDelUpdate($data) !== null) ? 0 : 1;
         }
 
-        $this->model->insert([
+        $logId = $this->model->insert([
             'update_id'       => $parsed['update_id'],
             'tipo'            => $parsed['tipo'],
             'chat_id'         => $chatId,
@@ -111,6 +115,20 @@ class Braintogram extends BaseController
         $mensaje = is_array($data) ? ($data['message'] ?? $data['channel_post'] ?? null) : null;
         $urls    = is_array($mensaje) ? EnlacesEntrada::urlsDeMensaje($mensaje) : [];
 
+        $audio = $chatId !== null && trim((string) $parsed['texto']) === '' ? ($mensaje['voice'] ?? $mensaje['audio'] ?? null) : null;
+        $eco   = '';
+        if (is_array($audio)) {
+            try {
+                $parsed['texto'] = $this->transcribirAudio($audio);
+            } catch (\RuntimeException $e) {
+                $this->enviarMensajeTelegram((int) $chatId, '⚠️ No he podido con el audio. ' . $e->getMessage(), false);
+
+                return $this->response->setStatusCode(200)->setBody('OK');
+            }
+            $this->model->update($logId, ['texto' => $parsed['texto']]);
+            $eco = "🎤 «{$parsed['texto']}»\n\n";
+        }
+
         // Imágenes: a Inspiración, y la IA las clasifica. Si el pie lleva
         // enlaces, son la fuente de la imagen y además entran en Enlaces.
         if ($this->imagenDelUpdate($data) !== null && (new InspiracionServicio())->disponible()) {
@@ -143,13 +161,13 @@ class Braintogram extends BaseController
         $imagenes = $citado && $nota !== '' ? $this->imagenesCitadas($citado) : [];
         if ($imagenes) {
             if ($chatId !== null) {
-                $this->enviarMensajeTelegram((int) $chatId, $this->anotarImagenes($imagenes, $nota), false);
+                $this->enviarMensajeTelegram((int) $chatId, $eco . $this->anotarImagenes($imagenes, $nota), false);
             }
             return $this->response->setStatusCode(200)->setBody('OK');
         }
         if ($urlsCitado && $nota !== '') {
             if ($chatId !== null) {
-                $this->enviarMensajeTelegram((int) $chatId, $this->guardarEnlaces($citado, $urlsCitado, $parsed['fecha_telegram'], $nota), false);
+                $this->enviarMensajeTelegram((int) $chatId, $eco . $this->guardarEnlaces($citado, $urlsCitado, $parsed['fecha_telegram'], $nota), false);
             }
             return $this->response->setStatusCode(200)->setBody('OK');
         }
@@ -163,7 +181,11 @@ class Braintogram extends BaseController
         // la compra" -> faltantes de Mercadona) y un "Recibido" por defecto,
         // para validar que el ida-y-vuelta con Telegram funciona.
         if ($chatId !== null) {
-            $this->enviarMensajeTelegram((int) $chatId, $this->generarRespuesta($parsed['texto']));
+            $confirmado = $this->ordenConfirmada($citado, $nota);
+            $respuesta  = $confirmado !== null
+                ? $this->generarRespuesta($confirmado)
+                : $eco . $this->generarRespuesta($parsed['texto'], $eco !== '');
+            $this->enviarMensajeTelegram((int) $chatId, $respuesta);
         }
 
         return $this->response->setStatusCode(200)->setBody('OK');
@@ -439,6 +461,60 @@ class Braintogram extends BaseController
         return $texto === '' ? '⚠️ Esa imagen ya no está en la galería.' : "📝 Nota añadida\n\n{$texto}";
     }
 
+    /** @throws \RuntimeException con un mensaje para la persona */
+    private function transcribirAudio(array $audio): string
+    {
+        if (!TranscripcionService::disponible()) {
+            throw new \RuntimeException('La transcripción no está configurada en el .env.');
+        }
+        if ((int) ($audio['duration'] ?? 0) > self::AUDIO_MAX_SEGUNDOS) {
+            throw new \RuntimeException('Dura más de 5 minutos.');
+        }
+        set_time_limit(180);
+        ignore_user_abort(true);
+
+        $bytes = (new TelegramService())->descargarFichero((string) ($audio['file_id'] ?? ''), TranscripcionService::MAX_BYTES);
+        $texto = (new TranscripcionService())->transcribir($bytes);
+        // Estos caracteres romperían el Markdown de la respuesta; « » delimitan la orden a confirmar
+        $texto = trim(preg_replace('/\s+/u', ' ', str_replace(['_', '*', '`', '[', '«', '»'], ' ', $texto)));
+        if ($texto === '') {
+            throw new \RuntimeException('No he entendido nada.');
+        }
+
+        return $texto;
+    }
+
+    private function ordenConfirmada(?array $citado, string $nota): ?string
+    {
+        $texto = (string) ($citado['text'] ?? '');
+        if (empty($citado['from']['is_bot'])
+            || !str_contains($texto, self::PIDE_CONFIRMAR)
+            || date('Y-m-d', (int) ($citado['date'] ?? 0)) !== date('Y-m-d') // «mañana» ya no sería el mismo día
+            || preg_match('/^s[ií][\s.,!]*$/iu', $nota) !== 1
+            || preg_match('/^🎤 «([^»]+)»/u', $texto, $m) !== 1) {
+            return null;
+        }
+
+        return $m[1];
+    }
+
+    private function pedirConfirmacion(array $accion): string
+    {
+        $input = $accion['input'];
+        ['evento' => $evento, 'error' => $error] = $this->buscarEventoUnico($input['busqueda']);
+        if ($error !== null) {
+            return $error;
+        }
+        $cuando = $evento['todo_el_dia'] ? 'todo el día' : (new \DateTimeImmutable($evento['inicio']))->format('d/m H:i');
+        $que    = "{$evento['titulo']} ({$cuando})";
+        if ($accion['tool'] === 'borrar_evento') {
+            return "🗑️ ¿Borro {$que}?\n" . self::PIDE_CONFIRMAR;
+        }
+        $nueva = $input['nueva_fecha'] . (isset($input['nueva_hora_inicio']) ? " a las {$input['nueva_hora_inicio']}" : '');
+
+        return "📅 ¿Muevo {$que} al {$nueva}?\n" . self::PIDE_CONFIRMAR;
+    }
+
     /**
      * Genera la respuesta a devolver por Telegram según el texto recibido.
      * Orden: primero el atajo fijo "lista de la compra" (no necesita IA);
@@ -447,7 +523,7 @@ class Braintogram extends BaseController
      * defecto. Añadir una capacidad nueva es: definirla en
      * ClaudeService::herramientas() y añadir su caso aquí.
      */
-    private function generarRespuesta(?string $texto): string
+    private function generarRespuesta(?string $texto, bool $porVoz = false): string
     {
         if ($texto === null || trim($texto) === '') {
             return 'Recibido ✅';
@@ -460,6 +536,10 @@ class Braintogram extends BaseController
         $accion = (new \App\Services\ClaudeService())->interpretar($texto);
         if ($accion === null) {
             return 'Recibido ✅';
+        }
+
+        if ($porVoz && in_array($accion['tool'], ['modificar_evento', 'borrar_evento'], true)) {
+            return $this->pedirConfirmacion($accion);
         }
 
         return match ($accion['tool']) {
