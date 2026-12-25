@@ -23,6 +23,7 @@
             <a href="<?= site_url('piezas/salidas') ?>" class="fv-gbtn" title="Albaranes de salida"><i class="bi bi-receipt"></i> Albaranes</a>
             <a href="<?= site_url('piezas/ayuda/stock') ?>" class="fv-gbtn" title="Paso a paso: de la impresora al hueco"><i class="bi bi-signpost-2"></i> Guía</a>
             <span class="fv-vsep"></span>
+            <a href="<?= site_url('piezas/ubicaciones/cajas?reparto=1') ?>" class="fv-gbtn" title="Repartir con botones, sin recargar"><i class="bi bi-hand-index-thumb"></i> Vista de botones</a>
             <a href="<?= site_url('piezas/ubicaciones/cajas?nueva=0') ?>" class="fv-gbtn" title="Volver a la vista de siempre"><i class="bi bi-arrow-left-right"></i> Vista clásica</a>
         </div>
     </div>

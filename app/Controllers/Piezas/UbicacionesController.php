@@ -9,6 +9,7 @@ use App\Models\PiezaHuecoModel;
 use App\Models\PiezaRenderModel;
 use App\Models\PiezaSalidaDestinoModel;
 use App\Models\PiezaVarianteModel;
+use App\Services\PiezaCajas;
 use App\Services\PiezaInventario;
 
 /**
@@ -786,6 +787,19 @@ class UbicacionesController extends BaseController
         if ($nueva !== null) {
             session()->set('piezas_ubicaciones_nueva', $nueva === '1');
         }
+        // La de repartir con botones; ?reparto=0 vuelve a la lista de antes.
+        $reparto = $this->request->getGet('reparto');
+        if ($reparto !== null) {
+            session()->set('piezas_cajas_reparto', $reparto === '1');
+        }
+        if (session('piezas_ubicaciones_nueva') !== false && session('piezas_cajas_reparto') !== false) {
+            return view('piezas/ubicaciones/cajas_reparto', [
+                'estado'       => $this->estadoDeCajas($huecos),
+                'huecos'       => $huecos,
+                'huecosLibres' => array_diff_key($huecos, $this->inventario->huecosOcupados()),
+            ]);
+        }
+
         return view(session('piezas_ubicaciones_nueva') !== false ? 'piezas/ubicaciones/cajas_nueva' : 'piezas/ubicaciones/cajas', [
             'cajas'        => $this->contenidoDeCajas($huecos),
             'huecos'       => $huecos,
@@ -794,6 +808,57 @@ class UbicacionesController extends BaseController
             'negativas' => $this->inventario->cuadrarCajas([], true),
             'traslados' => $this->trasladosLegibles($huecos),
         ]);
+    }
+
+    /** Acciones de la vista de repartir, por fetch(): devuelven el estado entero para repintar en el sitio. */
+    public function repartirCaja(string $accion)
+    {
+        $cajas = new PiezaCajas();
+        $caja  = (string) $this->request->getPost('caja');
+        $vid   = (int) $this->request->getPost('variante_id');
+        try {
+            $r = match ($accion) {
+                'mover'    => $cajas->mover($caja, $vid, (string) $this->request->getPost('a'), (int) $this->request->getPost('cantidad'), (int) $this->request->getPost('hueco_id') ?: null),
+                'rota'     => $cajas->rota($caja, $vid),
+                'todo'     => $cajas->guardarTodo($caja),
+                'deshacer' => $cajas->deshacer((array) json_decode((string) $this->request->getPost('que'), true)),
+            } + ['ok' => true];
+        } catch (\DomainException $e) {
+            $r = ['ok' => false, 'mensaje' => $e->getMessage(), 'deshacer' => []];
+        }
+
+        return $this->response->setStatusCode($r['ok'] ? 200 : 422)->setJSON($r + ['estado' => $this->estadoDeCajas($this->codigosDeHuecos())]);
+    }
+
+    private function estadoDeCajas(array $huecos): array
+    {
+        $filas = [];
+        foreach ($this->contenidoDeCajas($huecos) as $caja => $piezas) {
+            foreach ($piezas as $p) {
+                $filas[] = ['k' => $caja . $p['id'], 'caja' => $caja, 'vid' => $p['id'], 'nombre' => $p['nombre'], 'sku' => $p['sku'],
+                    'n' => $p['cantidad'], 'hueco' => $p['hueco'], 'img' => $p['imagen'], 'imgG' => $p['imagen_grande'],
+                    'en' => $p['desglose']];
+            }
+        }
+
+        // Las que la página enseña y ya han salido de las cajas: dónde han quedado.
+        $fuera = array_diff(array_filter(array_map('intval', explode(',', (string) $this->request->getPost('vistas')))), array_column($filas, 'vid'));
+        $stock = [];
+        if ($fuera !== []) {
+            $fuera    = array_values(array_unique($fuera));
+            $desglose = $this->inventario->desglose($fuera);
+            foreach ($this->variantes->whereIn('id', $fuera)->findAll() as $v) {
+                $stock[(int) $v['id']] = ['en' => $desglose[(int) $v['id']], 'hueco' => $huecos[(int) ($v['hueco_predeterminado_id'] ?? 0)] ?? null];
+            }
+        }
+
+        return [
+            'filas'     => $filas,
+            'stock'     => (object) $stock,
+            'negativas' => $this->inventario->cuadrarCajas([], true),
+            'traslados' => array_map(static fn (array $t) => ['id' => $t['id'], 'hora' => date('d/m H:i', strtotime($t['creado_en'])), 'n' => $t['cantidad'],
+                'nombre' => $t['nombre'], 'de' => $t['de_txt'], 'a' => $t['a_txt'], 'cuadre' => $t['cuadre']], $this->trasladosLegibles($huecos)),
+        ];
     }
 
     /** Deshace un traslado de la lista «Lo último que has movido». */

@@ -76,14 +76,15 @@
             (f.img ? '<a class="ul-foto" href="' + esc(f.imgG) + '" data-foto-grande title="Ver en grande"><img src="' + esc(f.img) + '" alt="' + esc(f.nombre) + '" loading="lazy"></a>'
                    : '<span class="ul-foto"><i class="bi bi-image"></i></span>')
             + '<div class="ul-info"><a class="ul-nom" href="' + esc(cfg.pieza + '/' + f.vid) + '">' + esc(f.nombre) + '</a>'
-            + '<div class="ul-quedan"></div><div class="ul-en"></div>'
+            + '<div class="ul-quedan"></div>'
             + '<button type="button" class="ul-malas" data-h="desmala" title="Quitar una de las malas"></button></div>'
             + '<div class="ul-cant ul-ctrl"><div class="ul-paso-n">'
             + '<button type="button" data-h="menos" aria-label="Una menos"><i class="bi bi-dash-lg"></i></button><output aria-live="polite"></output>'
             + '<button type="button" data-h="mas" aria-label="Una más"><i class="bi bi-plus-lg"></i></button></div><div class="ul-rap"></div></div>'
             + '<div class="ul-dest ul-ctrl"><button type="button" data-h="mover" data-a="hueco"></button>'
             + '<button type="button" data-h="mover" data-a="pedido"></button><button type="button" data-h="mover" data-a="impresas"></button></div>'
-            + '<button type="button" class="ul-mal ul-ctrl" data-h="mal" title="Se rompió o salió mal: descuenta 1 y lo apunta en su placa"><i class="bi bi-heartbreak"></i> Salió mal (1)</button>';
+            + '<button type="button" class="ul-mal ul-ctrl" data-h="mal" title="Se rompió o salió mal: descuenta 1 y lo apunta en su placa"><i class="bi bi-heartbreak"></i> Salió mal (1)</button>'
+            + '<div class="ul-en"></div>';
         return { el: el, fila: f, n: f.quedan };
     }
 
@@ -95,12 +96,13 @@
         el.classList.toggle('hecha', hecha);
         poner($('.ul-quedan', el), hecha ? '<i class="bi bi-check2-circle"></i> Repartida' : '<b>' + f.quedan + '</b> por repartir' + (f.copias !== f.quedan ? ' de ' + f.copias : ''));
 
-        var hay = [];
-        if (f.hueco) hay.push(esc(f.hueco) + ': ' + f.en.hueco);
-        else if (f.en.hueco > 0) hay.push('sin hueco: ' + f.en.hueco);
-        if (f.en.pedido) hay.push('pedido: ' + f.en.pedido);
-        if (f.en.impresas) hay.push('pendientes: ' + f.en.impresas);
-        poner($('.ul-en', el), hay.length ? 'Ya hay · ' + hay.join(' · ') : 'Aún no hay en otro sitio');
+        // «Por repartir» cuenta todas las placas: las etiquetas suman el total.
+        var e = function (clase, txt, n) { return '<span class="' + clase + '">' + txt + (n === null ? '' : ' <b>' + n + '</b>') + '</span>'; };
+        poner($('.ul-en', el), !f.en ? '' : e('tot', 'Total', f.en.total)
+            + (f.hueco ? e('hue', esc(f.hueco), f.en.hueco) : e('sin', 'Sin hueco', f.en.hueco || null))
+            + (f.en.impresas ? e('pen', 'Pendientes', f.en.impresas) : '')
+            + (f.en.pedido ? e('ped', 'Pedido', f.en.pedido) : '')
+            + (f.en.ultimas ? e('ult', 'Por repartir', f.en.ultimas) : ''));
 
         var malas = $('.ul-malas', el);
         malas.hidden = f.malas < 1 || !f.linea;
@@ -168,6 +170,7 @@
             var f = tarjetas[k].fila, copia = {};
             Object.keys(f).forEach(function (c) { copia[c] = f[c]; });
             copia.quedan = 0;
+            copia.en = null; // Sin datos nuevos: mejor nada que una cuenta vieja.
             pintarTarjeta(tarjetas[k], copia);
         });
         Object.keys(secciones).forEach(function (id) { secciones[id].classList.toggle('vacia', !porPlaca[id]); });

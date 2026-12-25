@@ -44,7 +44,17 @@
 .ul-nom:hover { color: var(--fv-accent); }
 .ul-quedan { font-size: 13px; color: var(--fv-text-2); }
 .ul-quedan b { font-size: 20px; font-weight: 600; color: var(--fv-text); font-variant-numeric: tabular-nums; }
-.ul-en { font-size: 12.5px; color: var(--fv-text-3); }
+/* El stock, en una línea propia al pie (igual que en piezas-cajas.css). */
+.ul-en { grid-column: 1 / -1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; line-height: 1; color: var(--fv-text-2); }
+.ul-en span { --c: var(--fv-text-3); padding: 5px 7px; border-radius: 7px; white-space: nowrap; background: color-mix(in srgb, var(--c) 13%, transparent); }
+.ul-en b { margin-left: 2px; color: var(--fv-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ul-en .tot { background: rgb(255 255 255 / .14); color: var(--fv-text); font-weight: 600; }
+.ul-en .hue { --c: var(--ul-hueco); }
+.ul-en .pen { --c: var(--ul-pend); }
+.ul-en .ped { --c: var(--ul-pedido); }
+.ul-en .ult { --c: #ff6a3d; }
+.ul-en .sin { color: var(--fv-warn); background: none; padding: 5px 4px; }
+ (max-width: 640px) { .ul-en { gap: 3px; font-size: 11px; } .ul-en span { padding: 5px; } }
 .ul-malas { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 500; background: rgb(240 85 63 / .13); color: #ff8a78; }
 
 .ul-cant { display: grid; gap: 8px; align-content: center; min-width: 0; }
@@ -115,7 +125,7 @@
 .ul-paso button:hover { background: var(--fv-hover); }
 @media (min-width: 900px) {
   .ul[data-vista=uno] .ul-c.actual { max-width: 980px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; }
-  .ul[data-vista=uno] .ul-c.actual .ul-foto { grid-row: 1 / 5; height: 100%; min-height: 380px; }
+  .ul[data-vista=uno] .ul-c.actual .ul-foto { grid-row: 1 / 6; height: 100%; min-height: 380px; }
   .ul[data-vista=uno] .ul-c.actual > :not(.ul-foto) { grid-column: 2; }
 }
 

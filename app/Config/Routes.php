@@ -1157,6 +1157,7 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     $routes->POST('ubicaciones/ultimas/deshacer', 'UltimasController::deshacer');
     $routes->POST('ubicaciones/ultimas/recoger/(:num)', 'UltimasController::recoger/$1');
     $routes->GET('ubicaciones/cajas', 'UbicacionesController::cajas');
+    $routes->POST('ubicaciones/cajas/repartir/(mover|rota|todo|deshacer)', 'UbicacionesController::repartirCaja/$1');
     $routes->POST('ubicaciones/cajas/guardar', 'UbicacionesController::guardarCaja');
     $routes->POST('ubicaciones/cajas/guardar-todo', 'UbicacionesController::guardarCajaEntera');
     $routes->POST('ubicaciones/cajas/cuadrar', 'UbicacionesController::cuadrarCajas');

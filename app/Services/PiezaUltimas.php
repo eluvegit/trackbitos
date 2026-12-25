@@ -32,6 +32,9 @@ class PiezaUltimas
 
     private const NOTA_ROTA = 'Salió mal (últimas impresas)';
 
+    /** La de las otras cajas (PiezaCajas); se deshace igual. */
+    public const NOTA_ROTA_CAJA = 'Rota (en su caja)';
+
     private PiezaInventario $inventario;
     private PiezaStockMovimientoModel $movimientos;
     private PiezaPlacaModel $placas;
@@ -206,7 +209,7 @@ class PiezaUltimas
 
             if (!empty($que['baja'])) {
                 $m = $this->movimientos->find((int) $que['baja']);
-                if ($m && $m['nota'] === self::NOTA_ROTA) {
+                if ($m && in_array($m['nota'], [self::NOTA_ROTA, self::NOTA_ROTA_CAJA], true)) {
                     $hecho = $this->inventario->borrarMovimientoManual((int) $m['id']);
                 }
             }
@@ -365,7 +368,7 @@ class PiezaUltimas
                 'img'    => $fotos[$f['vid']][0] ?? null,
                 'imgG'   => $fotos[$f['vid']][1] ?? null,
                 'hueco'  => $codigos[(int) ($v['hueco_predeterminado_id'] ?? 0)] ?? null,
-                'en'     => ['hueco' => $d['hueco'], 'pedido' => $d['pedido'], 'impresas' => $d['impresas']],
+                'en'     => ['hueco' => $d['hueco'], 'pedido' => $d['pedido'], 'impresas' => $d['impresas'], 'ultimas' => $d['ultimas'], 'total' => $d['total']],
             ];
         }
         usort($res, static fn (array $a, array $b) => [$a['quedan'] < 1, $a['nombre'], $a['k']] <=> [$b['quedan'] < 1, $b['nombre'], $b['k']]);
@@ -461,7 +464,7 @@ class PiezaUltimas
      * Todo o nada, y de uno en uno: con dos toques seguidos, el segundo ve
      * ya lo que dejó el primero.
      */
-    private function enTransaccion(?int $varianteId, callable $pasos): array
+    public function enTransaccion(?int $varianteId, callable $pasos): array
     {
         $db = db_connect();
         if ((int) ($db->query("SELECT GET_LOCK('piezas_ultimas', 5) AS ok")->getRow()->ok ?? 0) !== 1) {

@@ -57,10 +57,10 @@
 
         ['guardar', 'guardar-hueco', 'Guardar lo impreso en su hueco', 'La caja de pendientes está llena y toca recoger.', [
             'Abre ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . '.',
-            'Pieza que ya tiene hueco: pon cuántas y pulsa ' . $b('', 'bi-arrow-down-square') . ' (o ' . $b('Guardar todo', 'bi-arrow-down-square') . ' para toda la caja). ' . $sitio,
-            'Pieza «Sin hueco»: elige el hueco en su fila. <b>Se fija en ese momento</b> (verás «fijado»); luego pulsa ' . $b('', 'bi-arrow-down-square') . ' para pasar las unidades.',
+            'Pieza que ya tiene hueco: pon cuántas y pulsa el botón verde con su hueco (o ' . $b('Todo a sus huecos', 'bi-geo-alt') . ' para toda la caja). ' . $sitio,
+            'Pieza «Sin hueco»: pon cuántas, pulsa ' . $b('Hueco…', 'bi-geo-alt') . ' y elígelo. Se fija y se guardan de una vez.',
             'Físicamente: lleva las piezas a ese hueco.',
-        ], '«Guardar todo» se salta las piezas sin hueco: quedan en la caja hasta que les elijas uno.'],
+        ], '«Todo a sus huecos» se salta las piezas sin hueco: quedan en la caja hasta que les elijas uno.'],
 
         ['guardar', 'impresas-pedido', 'De pendientes a pedido (o al revés)', 'Algo que salió como stock se lo lleva Esther, o al revés.', [
             'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ', en la fila de la pieza, pon cuántas y pulsa ' . $b('', 'bi-bag') . ' (a pedido) o ' . $b('', 'bi-box-seam') . ' (a pendientes). ' . $sitio,
@@ -74,7 +74,7 @@
         ], null],
 
         ['guardar', 'sobran-pedido', 'Sobran piezas en la caja de pedido', 'Esther no se lleva todo lo apartado.', [
-            'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ', en la caja de pedido, pulsa ' . $b('', 'bi-arrow-down-square') . ' en lo que vuelve a su hueco. ' . $sitio,
+            'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ', en la caja de pedido, pon cuántas y pulsa el botón verde ' . $b('', 'bi-geo-alt') . ' en lo que vuelve a su hueco (en móvil, toca antes la pieza). ' . $sitio,
             'O, si estás en ' . $a('piezas/existencias', 'Stock') . ' o en la ficha de stock de la pieza, pulsa ' . $b('Mover', 'bi-arrow-left-right') . ': eliges de dónde (hueco, últimas impresas, pendientes, pedido), a dónde y cuántas. Sirve para cualquier traslado entre hueco y cajas, y se deshace igual desde Cajas.',
         ], null],
 
