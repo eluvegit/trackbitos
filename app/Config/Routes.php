@@ -1140,6 +1140,7 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     $routes->GET('salidas/hueco', 'SalidasController::porHueco');
     $routes->GET('salidas/(:num)/imagen', 'SalidasController::imagen/$1');
     $routes->POST('salidas/(:num)/actualizar', 'SalidasController::actualizar/$1');
+    $routes->POST('salidas/(:num)/cantidades', 'SalidasController::cantidades/$1');
     $routes->POST('salidas/(:num)/lineas/crear', 'SalidasController::crearLinea/$1');
     $routes->POST('salidas/(:num)/lineas/caja', 'SalidasController::crearLineasCaja/$1');
     $routes->POST('salidas/lineas/(:num)/borrar', 'SalidasController::borrarLinea/$1');

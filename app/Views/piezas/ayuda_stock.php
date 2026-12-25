@@ -90,10 +90,10 @@
 
         ['salidas', 'albaran-foto', 'Albarán con foto', 'Te pasan la foto de lo que se ha llevado.', [
             'En ' . $a('piezas/salidas', 'Albaranes') . ' pulsa ' . $b('Nuevo albarán', 'bi-plus-lg') . ' y ' . $b('Añadir la foto del albarán', 'bi-image') . '.',
-            'Añade una línea por pieza y elige de dónde sale: <b>Hueco</b>, <b>Caja de pendientes</b> o <b>Caja de pedido</b>. Para vaciar una caja entera, ' . $b('Toda la caja') . '.',
-            'Si al añadir te avisa «solo constan N», revisa el origen antes de seguir.',
+            'Con la foto a la vista, elige de dónde sale (<b>Pendientes</b>, <b>Pedido</b>, <b>Últimas</b> o <b>Estuches</b>) o busca la pieza, y pon cuántas con − y +. Se guarda solo. Para vaciar una caja entera, ' . $b('Toda la caja') . '.',
+            'Si avisa «Solo constan N» o «N en otro borrador», revisa el origen antes de seguir. Al confirmar te lo vuelve a recordar.',
             'Pulsa ' . $b('Confirmar salida') . '. Ahora sí se restan. ' . $total,
-        ], 'Mientras está en borrador no resta nada. Si al confirmar avisa de piezas en negativo, casi siempre es un origen mal elegido: ' . $b('Reabrir para corregir') . ', cambia la línea y confirma de nuevo.'],
+        ], 'Mientras está en borrador no resta nada. Si al confirmar avisa de piezas en negativo, casi siempre es un origen mal elegido: ' . $b('Reabrir para corregir') . ', cambia la cantidad o el origen y confirma de nuevo.'],
 
         ['salidas', 'albaran-suelto', 'Albarán suelto, sin saber aún qué piezas son', 'Llega la foto pero no tienes tiempo de casarla.', [
             'Crea el albarán con la foto y déjalo en <b>borrador</b>. No resta nada.',

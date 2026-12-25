@@ -1,0 +1,132 @@
+/* Apuntar un albarán. Las filas, la foto y los controles vienen de
+   piezas-cajas.css (cr-); aquí, la distribución y lo que cambia. */
+.ab .ab-main { padding-bottom: 0; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.ab-hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; }
+.ab-hero h1 { font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+.ab-volver { display: none; }
+.ab-grid { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 18px; }
+
+.ab-mandos { position: sticky; z-index: 20; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px 0; background: var(--fv-bg); }
+.ab .cr-tabs { display: flex; flex: none; padding: 3px; gap: 3px; border-radius: 12px; background: var(--fv-panel); border: 1px solid var(--fv-border-2); }
+.ab .cr-tabs button { height: 40px; padding: 0 12px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--fv-text-2); white-space: nowrap; }
+.ab .cr-tabs b { color: var(--fv-text); font-variant-numeric: tabular-nums; }
+.ab .cr-tabs button[aria-pressed=true] { background: var(--fv-raised); color: var(--fv-text); }
+.ab .ab-tab-lleva { display: none; }
+.ab .cr-caja h2 { display: block; }
+.ab .cr-caja > header span { white-space: nowrap; }
+
+.ab-sep { padding: 14px 6px 5px; font: 500 12px var(--fv-mono); color: var(--fv-text-3); }
+.ab-main[data-vista=fotos] .ab-sep { grid-column: 1 / -1; padding-bottom: 0; }
+
+/* Lo que ya va en el albarán */
+.ab .cr-f.dentro { background: color-mix(in srgb, var(--fv-ok) 9%, transparent); box-shadow: inset 3px 0 0 var(--fv-ok); }
+.ab .cr-f.dentro .cr-paso output, .ab-pieza.dentro .cr-paso output { color: var(--fv-ok); }
+.ab .cr-f.elegida { background: rgb(255 106 61 / .12); box-shadow: inset 0 0 0 1px rgb(255 106 61 / .55); }
+.ab .cr-f.cero { opacity: .45; }
+.ab .cr-paso output { font-size: 15px; }
+.ab .cr-f .cr-todas { display: inline-flex; min-width: 62px; }
+.ab .cr-todas:disabled { opacity: .3; cursor: default; }
+.ab-de { min-width: 38px; font-size: 12.5px; color: var(--fv-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ab .cr-n small { font-size: 12px; font-weight: 500; color: var(--fv-text-3); }
+.ab .dentro .cr-n { color: var(--fv-ok); }
+.ab .cr-sub .aqui { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent); color: var(--fv-text); }
+.ab .cr-sub button { --c: var(--fv-text-3); padding: 7px 10px; border-radius: 7px; font-size: 12px; line-height: 1; white-space: nowrap; background: color-mix(in srgb, var(--c) 13%, transparent); }
+.ab .cr-sub button:hover { background: color-mix(in srgb, var(--c) 28%, transparent); }
+.ab .cr-sub button.hue { --c: var(--cr-hueco); }
+.ab .cr-sub button.pen { --c: var(--cr-pend); }
+.ab .cr-sub button.ped { --c: var(--cr-pedido); }
+.ab .cr-sub button.ult { --c: #ff6a3d; }
+.ab .cr-sub .falta { --c: var(--fv-warn); color: var(--fv-warn); }
+
+/* Al lado, en PC */
+.ab-lado { position: sticky; top: 8px; align-self: start; max-height: calc(100vh - 16px); display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--fv-panel); border: 1px solid var(--fv-border-2); }
+.ab-lado > header { display: flex; align-items: baseline; gap: 10px; }
+.ab-lado h2 { font-size: 15px; font-weight: 600; }
+.ab-lado header span { font-size: 12.5px; color: var(--fv-text-3); }
+.ab-foto { flex: none; display: grid; place-items: center; height: 34vh; overflow: hidden; border-radius: 12px !important; background: var(--fv-inset) !important; }
+.ab-foto img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.ab-foto.vacia { height: 54px; display: flex; justify-content: center; align-items: center; gap: 8px; color: var(--fv-text-2) !important; border: 1px dashed var(--fv-border-2) !important; }
+.ab-lleva { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ab-lleva .cr-f { padding-left: 8px; }
+.ab-lleva .cr-f:first-child { border-top: 0; }
+.ab .ab-lleva .cr-n, .ab .ab-lleva .cr-todas { display: none; }
+.ab-lado > .fv-btn { flex: none; height: 44px; justify-content: center; font-size: 14px; }
+.ab .fv-btn-pri:disabled { opacity: .45; cursor: default; }
+
+/* Abajo: la pieza tocada y, en móvil, el resumen */
+.ab-dock { position: sticky; z-index: 25; bottom: 10px; width: min(560px, 100%); justify-self: center; display: grid; gap: 10px; padding: 10px; border-radius: 18px; background: var(--fv-raised); border: 1px solid var(--fv-border-2); box-shadow: 0 10px 40px rgb(0 0 0 / .6); }
+.ab-resumen { display: none; align-items: center; gap: 10px; }
+.ab-pieza { display: grid; gap: 10px; }
+.ab-pieza .cr-ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
+.ab-pieza .cr-paso { grid-template-columns: 60px 1fr 60px; }
+.ab-pieza .cr-paso button { height: 48px; font-size: 18px; }
+.ab-pieza .cr-paso output { font-size: 21px; }
+.ab-pieza .cr-todas { height: 50px; padding: 0 16px; border-radius: 12px; font-size: 14px; }
+.ab-pieza .cr-sub button { padding: 11px 12px; font-size: 13px; }
+@media (min-width: 1100px) { .ab-dock:has(> .ab-pieza[hidden]) { display: none; } }
+.ab-fotofija { display: none; }
+
+@media (max-width: 1099.98px) {
+  .ab-grid { grid-template-columns: minmax(0, 1fr); }
+  .ab-lado { display: none; }
+  .ab .ab-tab-lleva { display: block; }
+  .ab { padding-bottom: 110px; }
+  .ab.con-barra { padding-bottom: 270px; }
+  .ab .ab-dock { position: fixed; z-index: 1040; display: grid; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(620px, calc(100vw - 16px)); }
+  .ab-resumen { display: flex; }
+  .ab-resumen span { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.25; }
+  .ab-resumen .fv-btn { height: 46px; padding: 0 16px; font-size: 14px; }
+  .ab .ab-bfoto { flex: none; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--fv-border-2); font-size: 14px; font-weight: 500; }
+  .ab .ab-bfoto[aria-pressed=true] { background: rgb(255 106 61 / .14); border-color: rgb(255 106 61 / .5); }
+  .ab-mandos { flex-wrap: wrap; }
+  .ab .cr-tabs { flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
+  .ab .cr-tabs button { flex: 1 0 auto; }
+  /* La foto se ve a lo ancho y se desliza dentro; la página sigue debajo. */
+  .ab-fotofija { position: fixed; z-index: 1041; top: 0; left: 0; right: 0; height: 36vh; display: block; background: #000; border-bottom: 1px solid var(--fv-border-2); overflow: auto; overscroll-behavior: contain; }
+  .ab-fotofija img { display: block; width: 100%; max-width: 700px; margin: 0 auto; }
+  .ab-fotofija button { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: 8px; width: 44px; height: 44px; border-radius: 12px; background: rgb(0 0 0 / .7); color: #fff; font-size: 18px; }
+  .ab.con-foto { padding-top: 36vh; }
+  .ab.con-foto .ab-mandos { top: 36vh; }
+}
+@media (max-width: 767.98px) {
+  body:has(.tb-tabs) .ab .ab-dock { bottom: calc(var(--tb-barra, 64px) + 8px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 640px) {
+  .ab .ab-volver { display: inline-flex; }
+  .ab-hero h1 { font-size: 22px; }
+  .ab .cr-tabs button { padding: 0 8px; font-size: 13px; }
+  .ab .cr-caja > header h2 { display: block; }
+}
+
+/* El nombre, siempre entero; y nada más ancho que la pantalla. */
+.ab .cr-nom { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.ab .cr-sub { min-width: 0; }
+.ab .cr-sub > * { max-width: 100%; white-space: normal; line-height: 1.15; }
+.ab-lleva .cr-t { flex: 1 0 calc(100% - 56px); max-width: calc(100% - 56px); }
+.ab-lleva .cr-ctl { flex: 0 0 100%; }
+@media (max-width: 1099.98px) {
+  .ab, .ab .ab-main, .ab .cr-caja, .ab .cr-f { max-width: 100%; min-width: 0; }
+  .ab .cr-f { cursor: pointer; }
+}
+@media (max-width: 640px) {
+  .ab .cr-nom { font-size: 14.5px; }
+  .ab .cr-n { font-size: 17px; white-space: nowrap; }
+}
+/* Sin esto la columna crece con su contenido y la página se ensancha. */
+.ab, .ab .ab-main { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 640px) {
+  .ab .cr-tabs { display: grid; grid-template-columns: 1.25fr repeat(4, minmax(0, 1fr)); gap: 2px; overflow: visible; }
+  .ab .cr-tabs button { height: 46px; padding: 0 2px; font-size: 12px; line-height: 1.2; letter-spacing: -.02em; }
+  .ab .cr-tabs b { display: block; font-size: 14px; }
+}
+/* Los botones de arriba bajan de línea antes que cortarse. */
+.ab .fv-gbtn { white-space: nowrap; }
+@media (max-width: 640px) {
+  .ab .fv-acciones { flex-wrap: wrap; margin: 0 0 0 -8px; overflow: visible; }
+  .ab .fv-gbtn { padding: 0 8px; }
+}
+@media (min-width: 1100px) and (max-width: 1399.98px) {
+  .ab-mandos { flex-wrap: wrap; }
+  .ab-mandos .cr-tabs { flex: 1 0 100%; }
+  .ab-mandos .cr-tabs button { flex: 1; }
+}

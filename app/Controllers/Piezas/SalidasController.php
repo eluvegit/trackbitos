@@ -14,6 +14,8 @@ use App\Models\PiezaVarianteModel;
 use App\Services\PiezaAlmacen;
 use App\Services\PiezaImagenesPublicas;
 use App\Services\PiezaInventario;
+use App\Services\PiezaSalidaEdicion;
+use App\Services\PiezaUltimas;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 /**
@@ -101,6 +103,33 @@ class SalidasController extends BaseController
             return redirect()->to(site_url('piezas/salidas'))->with('error', 'Ese albarán no existe.');
         }
 
+        $nueva = $this->request->getGet('nueva');
+        if ($nueva !== null) {
+            session()->set('piezas_salidas_nueva', $nueva === '1');
+        }
+        // La de apuntar con botones; ?botones=0 vuelve a la de antes.
+        $botones = $this->request->getGet('botones');
+        if ($botones !== null) {
+            session()->set('piezas_salidas_botones', $botones === '1');
+        }
+        $foto = !empty($salida['ruta_imagen']) ? [
+            'vista'    => imagen_pieza($salida, 'salidas', PiezaImagenesPublicas::VISTA),
+            'original' => site_url('piezas/salidas/' . $id . '/imagen'),
+        ] : null;
+
+        if ($salida['estado'] === 'borrador' && session('piezas_salidas_nueva') !== false && session('piezas_salidas_botones') !== false) {
+            $edicion  = new PiezaSalidaEdicion();
+            $catalogo = $edicion->catalogo($id);
+
+            return view('piezas/salidas/apuntar', [
+                'salida'   => $salida,
+                'destinos' => $this->destinos->lista(),
+                'foto'     => $foto,
+                'catalogo' => $catalogo,
+                'estado'   => $edicion->estado($id, array_column($catalogo, 'id')),
+            ]);
+        }
+
         $lineas = $this->lineas->where('salida_id', $id)->orderBy('orden')->orderBy('id')->findAll();
         $ids = array_values(array_filter(array_map(static fn ($l) => (int) $l['variante_id'], $lineas)));
 
@@ -118,21 +147,36 @@ class SalidasController extends BaseController
         }
         unset($l);
 
-        $nueva = $this->request->getGet('nueva');
-        if ($nueva !== null) {
-            session()->set('piezas_salidas_nueva', $nueva === '1');
-        }
         return view((session('piezas_salidas_nueva') !== false ? 'piezas/salidas/ver_nueva' : 'piezas/salidas/ver'), [
             'salida'   => $salida,
             'lineas'   => $lineas,
             'cajas'    => $salida['estado'] === 'borrador' ? $this->disponibleEnCajas($id) : [],
             'destinos' => $this->destinos->lista(),
             'origenes' => self::ORIGENES,
-            'foto'     => !empty($salida['ruta_imagen']) ? [
-                'vista'    => imagen_pieza($salida, 'salidas', PiezaImagenesPublicas::VISTA),
-                'original' => site_url('piezas/salidas/' . $id . '/imagen'),
-            ] : null,
+            'foto'     => $foto,
         ]);
+    }
+
+    /** Fija cantidades del borrador (fetch desde la vista de apuntar) y devuelve cómo queda. */
+    public function cantidades(int $id)
+    {
+        $edicion = new PiezaSalidaEdicion();
+        $cambios = json_decode((string) $this->request->getPost('cambios'), true);
+        $cambios = is_array($cambios) ? array_values(array_filter($cambios, 'is_array')) : [];
+        $suelta  = (int) $this->request->getPost('suelta');
+        $r = ['ok' => true];
+        try {
+            if ($suelta > 0) {
+                $edicion->quitarSuelta($id, $suelta);
+            } else {
+                $edicion->fijar($id, $cambios);
+            }
+        } catch (\DomainException $e) {
+            $r = ['ok' => false, 'mensaje' => $e->getMessage()];
+        }
+
+        return $this->response->setStatusCode($r['ok'] ? 200 : 422)
+            ->setJSON($r + ['estado' => $edicion->estado($id, array_map(static fn (array $c) => (int) ($c[0] ?? 0), $cambios))]);
     }
 
     public function actualizar(int $id)
@@ -240,7 +284,8 @@ class SalidasController extends BaseController
         }
 
         $hay = $this->inventario->dondeHay($varianteId)[$origen];
-        $aviso = $cantidad > $hay ? ' Ojo: en ' . mb_strtolower(self::ORIGENES[$origen]) . ' solo constan ' . $hay . '.' : '';
+        $enLinea = (int) ($existente['cantidad'] ?? 0) + $cantidad;
+        $aviso = $enLinea > $hay ? ' Ojo: ya van ' . $enLinea . ' y en ' . mb_strtolower(self::ORIGENES[$origen]) . ' solo constan ' . $hay . '.' : '';
 
         return redirect()->to($volver)->with('success', 'Línea añadida.' . $aviso);
     }
@@ -289,7 +334,17 @@ class SalidasController extends BaseController
 
     public function confirmar(int $id)
     {
-        $error = $this->inventario->confirmarSalida($id);
+        $error = null;
+        try {
+            // Con cerrojo: un doble toque no puede sacar las piezas dos veces.
+            (new PiezaUltimas())->enTransaccion(null, function () use ($id, &$error): array {
+                $error = $this->inventario->confirmarSalida($id);
+
+                return [];
+            });
+        } catch (\DomainException $e) {
+            $error = $e->getMessage();
+        }
 
         // Se confirma igual (lo que salió, salió), pero si alguna pieza queda
         // por debajo de 0 es que constaban menos de las que había: avisarlo.
