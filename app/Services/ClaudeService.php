@@ -15,6 +15,12 @@ class ClaudeService
 {
     private const API_URL = 'https://api.anthropic.com/v1/messages';
     private const MODEL   = 'claude-haiku-4-5-20251001';
+    private const CORREGIR_SALIDA = [
+        'name'         => 'corregir_salida',
+        'description'  => "Cambia el albarán de salida de piezas que se le acaba de enseñar al usuario: cantidades, piezas, quién se las "
+            . "lleva o aclarar cuál era. Ej. 'los brazos son 4', 'quita la 2', 'añade una mochila', 'la de manga corta', 'es para pintura'.",
+        'input_schema' => ['type' => 'object', 'properties' => ['cambio' => ['type' => 'string']], 'required' => []],
+    ];
     private const MODEL_ETIQUETAS = 'claude-opus-5-5';
 
     /**
@@ -22,9 +28,11 @@ class ClaudeService
      * Claude decide usar una, devuelve su nombre y los datos ya
      * estructurados; si el mensaje no encaja con ninguna, devuelve null.
      *
+     * $conSalida: acaba de enseñarse un albarán de salida y el mensaje puede ser un cambio sobre él.
+     *
      * @return array{tool: string, input: array}|null
      */
-    public function interpretar(string $texto): ?array
+    public function interpretar(string $texto, bool $conSalida = false): ?array
     {
         $apiKey = env('braintogram.anthropicApiKey');
         if (!$apiKey) {
@@ -47,10 +55,12 @@ class ClaudeService
                 . "Resuelve fechas relativas ('mañana', 'el viernes', 'esta semana') a partir de la fecha de hoy. "
                 . 'Si piden cambiar/mover/aplazar un evento existente, usa modificar_evento con una palabra clave '
                 . "de su título en 'busqueda' (no hace falta la fecha antigua, solo la nueva). Si piden borrar/"
-                . 'cancelar un evento, usa borrar_evento igual con una palabra clave. Usa la herramienta que '
+                . 'cancelar un evento, usa borrar_evento igual con una palabra clave. Si preguntan por una pieza del '
+                . 'taller (cuántas quedan, en qué hueco está, si la hay) o solo escriben su nombre o su referencia '
+                . "(S-12345), usa buscar_piezas. Usa la herramienta que "
                 . 'corresponda a la petición; si el mensaje no tiene relación con ninguna de estas cosas, no uses '
                 . 'ninguna herramienta.',
-            'tools'    => $this->herramientas(),
+            'tools'    => array_merge($this->herramientas(), $conSalida ? [self::CORREGIR_SALIDA] : []),
             'messages' => [
                 ['role' => 'user', 'content' => $texto],
             ],
@@ -396,6 +406,38 @@ class ClaudeService
                         'filtro' => ['type' => 'string', 'description' => 'Palabra clave opcional para filtrar (título o categoría, ej. "vehículo", "DNI"). Vacío para ver todos'],
                     ],
                     'required' => [],
+                ],
+            ],
+            [
+                'name'        => 'registrar_salida',
+                'description' => "Registra que alguien se lleva o se ha llevado una o varias piezas del taller, para restarlas del stock. "
+                    . "Ej. 'Esther se lleva 3 brazos desnudos y un paño de cristo', 'me llevo dos mochilas', 'mando a pintura el torso XL'. "
+                    . 'NO es para encargos o cosas que alguien quiere o pide, solo para piezas que salen de verdad.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'que_imprimir',
+                'description' => "Propone qué piezas imprimir en la próxima placa según pedidos, mínimos y partes que faltan. "
+                    . "Ej. 'qué meto en la próxima placa', 'qué piezas están bajo mínimo', 'qué falta por imprimir de los pedidos'.",
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'huecos_libres',
+                'description' => "Lista los estuches donde se guardan las piezas y qué huecos tienen libres. Ej. 'dónde "
+                    . "puedo guardar una pieza nueva', 'qué estuches tienen sitio'. NO es para huecos en la agenda.",
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'buscar_piezas',
+                'description' => 'Busca piezas impresas en 3D para muñecos tipo playmobil (cabezas, pelos, torsos, piernas, ropa, '
+                    . "objetos de mano, animales...) y dice nombre, unidades y hueco. Ej. 'busca el casco romano', 'cuántas espadas "
+                    . "me quedan', 'dónde está el sombrero de copa', 'qué hay en el E1H2', 'qué cascos están agotados'.",
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'consulta' => ['type' => 'string', 'description' => 'Lo que busca, con sus palabras y todos los detalles que dé (color, tipo, referencia, hueco, si está agotada)'],
+                    ],
+                    'required' => ['consulta'],
                 ],
             ],
         ];

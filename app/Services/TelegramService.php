@@ -9,6 +9,8 @@ namespace App\Services;
  */
 class TelegramService
 {
+    private const MAX_PIE = 1024;
+
     /**
      * Envía un mensaje de texto al chat indicado. Sin braintogram.botToken
      * configurado no hace nada (permite seguir probando sin bot real).
@@ -29,13 +31,43 @@ class TelegramService
                 'json' => [
                     'chat_id'    => $chatId,
                     'text'       => $texto,
-                ] + ($markdown ? ['parse_mode' => 'Markdown'] : ['link_preview_options' => ['is_disabled' => true]]),
+                    'link_preview_options' => ['is_disabled' => true],
+                ] + ($markdown ? ['parse_mode' => 'Markdown'] : []),
                 'timeout' => 5,
             ]);
 
             return true;
         } catch (\Throwable $e) {
-            log_message('error', 'TelegramService: fallo al enviar mensaje: {msg}', ['msg' => $e->getMessage()]);
+            log_message('error', 'TelegramService: fallo al enviar mensaje: {msg}', ['msg' => str_replace($token, '***', $e->getMessage())]);
+
+            // 400 = no le gusta el Markdown: mejor sin formato que callado
+            return $markdown && str_contains($e->getMessage(), 'error: 400')
+                && $this->enviarMensaje($chatId, str_replace('*', '', $texto), false);
+        }
+    }
+
+    /** Foto con pie en Markdown. False si no ha salido: quien llama manda el texto suelto. */
+    public function enviarFoto(int $chatId, string $jpg, string $pie): bool
+    {
+        $token = env('braintogram.botToken');
+        if (!$token || mb_strlen($pie) > self::MAX_PIE) {
+            return false;
+        }
+
+        try {
+            \Config\Services::curlrequest([], null, null, false)->post("https://api.telegram.org/bot{$token}/sendPhoto", [
+                'multipart' => [
+                    'chat_id'    => (string) $chatId,
+                    'caption'    => $pie,
+                    'parse_mode' => 'Markdown',
+                    'photo'      => new \CURLStringFile($jpg, 'pieza.jpg', 'image/jpeg'),
+                ],
+                'timeout' => 20,
+            ]);
+
+            return true;
+        } catch (\Throwable $e) {
+            log_message('error', 'TelegramService: fallo al enviar foto: {msg}', ['msg' => str_replace($token, '***', $e->getMessage())]);
 
             return false;
         }

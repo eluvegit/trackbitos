@@ -66,7 +66,7 @@ class PiezaDescripcionIA
     public function describir(array $pieza): string
     {
         $r = RedEnlacesIA::llamar(self::MODELO, $this->instrucciones(), [
-            ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode($this->jpg($pieza))]],
+            ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => base64_encode(self::jpg($pieza))]],
             ['type' => 'text', 'text' => "Nombre: {$pieza['nombre']}\nCategoría: {$pieza['categoria']}"],
         ], [
             'type'       => 'object',
@@ -93,7 +93,8 @@ class PiezaDescripcionIA
         return $texto;
     }
 
-    private function jpg(array $pieza): string
+    /** @param array{ruta:string, hash:?string} $pieza */
+    public static function jpg(array $pieza, int $lado = 768): string
     {
         $publicas = new PiezaImagenesPublicas();
         $almacen  = new PiezaAlmacen();
@@ -104,7 +105,7 @@ class PiezaDescripcionIA
         if (! $im) {
             throw new \RuntimeException('No se puede leer la foto.');
         }
-        $escala = min(1, 768 / max(imagesx($im), imagesy($im)));
+        $escala = min(1, $lado / max(imagesx($im), imagesy($im)));
         $ancho  = max(1, (int) round(imagesx($im) * $escala));
         $alto   = max(1, (int) round(imagesy($im) * $escala));
         $lienzo = imagecreatetruecolor($ancho, $alto);

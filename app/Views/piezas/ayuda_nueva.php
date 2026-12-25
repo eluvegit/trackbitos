@@ -162,6 +162,7 @@
     <div class="fv-top">
         <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><span>Ayuda</span></nav>
         <div class="fv-acciones">
+            <a href="<?= site_url('piezas/ayuda/bot') ?>" class="fv-gbtn" title="Qué puedes pedirle al bot sobre las piezas"><i class="bi bi-telegram"></i> Bot de Telegram</a>
             <a href="<?= site_url('piezas/ayuda?nueva=0') ?>" class="fv-gbtn" title="Volver a la vista de siempre"><i class="bi bi-arrow-left-right"></i> Vista clásica</a>
         </div>
     </div>

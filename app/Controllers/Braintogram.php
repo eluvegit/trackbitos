@@ -24,6 +24,7 @@ class Braintogram extends BaseController
     private const RATE_LIMIT_WINDOW = 60;
     private const AUDIO_MAX_SEGUNDOS = 300;
     private const PIDE_CONFIRMAR = 'Responde «sí» a este mensaje para confirmarlo.';
+    private const NO_ENTENDIDO = '🤔 No he entendido la petición. Prueba a decírmelo de otra forma.';
 
     public function __construct()
     {
@@ -178,14 +179,29 @@ class Braintogram extends BaseController
         // A partir de aquí: secret válido + chat autorizado + dentro del rate
         // limit. Aquí es donde más adelante se llamará a la IA para generar
         // la respuesta real; de momento solo hay una regla fija ("lista de
-        // la compra" -> faltantes de Mercadona) y un "Recibido" por defecto,
+        // la compra" -> faltantes de Mercadona) y NO_ENTENDIDO por defecto,
         // para validar que el ida-y-vuelta con Telegram funciona.
         if ($chatId !== null) {
             $confirmado = $this->ordenConfirmada($citado, $nota);
-            $respuesta  = $confirmado !== null
-                ? $this->generarRespuesta($confirmado)
-                : $eco . $this->generarRespuesta($parsed['texto'], $eco !== '');
-            $this->enviarMensajeTelegram((int) $chatId, $respuesta);
+            try {
+                $respuesta = $confirmado !== null
+                    ? $this->generarRespuesta($confirmado)
+                    : $this->atenderSalida($citado, $nota, (int) $chatId)
+                        ?? $this->generarRespuesta($parsed['texto'], $eco !== '', (int) $chatId);
+            } catch (\Throwable $e) {
+                log_message('error', 'Braintogram: {e}', ['e' => (string) $e]);
+                $detalle = $chatAutorizado === true ? "\n" . mb_substr($e->getMessage(), 0, 300) . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')' : '';
+                $this->enviarMensajeTelegram((int) $chatId, '⚠️ Ha fallado algo por dentro y no he podido contestar.' . $detalle, false);
+
+                return $this->response->setStatusCode(200)->setBody('OK');
+            }
+            $mensajes = is_array($respuesta) ? $respuesta : [['texto' => $respuesta, 'foto' => null]];
+            foreach ($mensajes as $i => $m) {
+                $texto = ($i === 0 && $confirmado === null ? $eco : '') . $m['texto'];
+                if ($m['foto'] === null || !(new TelegramService())->enviarFoto((int) $chatId, $m['foto'], $texto)) {
+                    $this->enviarMensajeTelegram((int) $chatId, $texto);
+                }
+            }
         }
 
         return $this->response->setStatusCode(200)->setBody('OK');
@@ -498,6 +514,85 @@ class Braintogram extends BaseController
         return $m[1];
     }
 
+    /** Albarán que se enseñó en el mensaje anterior: se le puede contestar sin citarlo. */
+    private ?int $salidaReciente = null;
+
+    /**
+     * Respuestas a un albarán de salida: citando su mensaje, o sin citarlo si
+     * es justo lo siguiente que se escribe (después ya no, para que un «sí»
+     * suelto no confirme algo viejo). Null si el mensaje no va de eso.
+     */
+    private function atenderSalida(?array $citado, string $nota, int $chatId): ?string
+    {
+        $clave    = 'braintogram_salida_' . $chatId;
+        $reciente = cache($clave);
+        cache()->delete($clave);
+
+        if ($citado !== null) {
+            if (empty($citado['from']['is_bot']) || preg_match('/(?:Albarán|albarán|Borrador) #(\d+)/u', (string) ($citado['text'] ?? ''), $m) !== 1) {
+                return null;
+            }
+            $id = (int) $m[1];
+        } elseif ($reciente) {
+            $id = $this->salidaReciente = (int) $reciente;
+        } else {
+            return null;
+        }
+
+        $bot = new \App\Services\PiezaSalidaBot();
+        $es  = static fn (string $palabras): bool => preg_match('/^\W*(?:' . $palabras . ')\W*$/iu', $nota) === 1;
+        $texto = match (true) {
+            $es('s[ií]|s[ií],? (?:confirma(?:lo)?|correcto|vale)|vale|ok|confirma(?:r|do|lo)?|correcto') => $bot->confirmar($id),
+            $es('no|cancela(?:r|lo)?|desc[aá]rta(?:r|lo)?|b[oó]rra(?:r|lo)')                             => $bot->descartar($id),
+            $es('deshacer|deshaz(?:lo)?')                                                               => $bot->deshacer($id),
+            default                                                                                     => null,
+        };
+        if ($texto === null) {
+            return $citado !== null ? $this->corregirSalida($id, $nota, $chatId) : null;
+        }
+        if (! str_starts_with($texto, '🗑')) {
+            $this->recordarSalida($chatId, $id);
+        }
+
+        return $texto;
+    }
+
+    private function registrarSalida(string $texto, ?int $chatId): string
+    {
+        set_time_limit(180);
+        ignore_user_abort(true);
+        try {
+            $r = (new \App\Services\PiezaSalidaBot())->crear($texto);
+        } catch (\RuntimeException $e) {
+            return '⚠️ No he podido preparar el albarán. ' . $e->getMessage();
+        }
+        $this->recordarSalida($chatId, $r['id']);
+
+        return $r['texto'];
+    }
+
+    private function corregirSalida(?int $id, string $texto, ?int $chatId): string
+    {
+        if ($id === null) {
+            return self::NO_ENTENDIDO;
+        }
+        set_time_limit(180);
+        ignore_user_abort(true);
+        $this->recordarSalida($chatId, $id);
+        try {
+            return (new \App\Services\PiezaSalidaBot())->corregir($id, $texto);
+        } catch (\RuntimeException $e) {
+            return "⚠️ No he podido cambiar el albarán #{$id}, sigue como estaba. " . $e->getMessage();
+        }
+    }
+
+    private function recordarSalida(?int $chatId, ?int $id): void
+    {
+        if ($chatId !== null && $id !== null) {
+            cache()->save('braintogram_salida_' . $chatId, $id, HOUR);
+        }
+    }
+
     private function pedirConfirmacion(array $accion): string
     {
         $input = $accion['input'];
@@ -519,23 +614,34 @@ class Braintogram extends BaseController
      * Genera la respuesta a devolver por Telegram según el texto recibido.
      * Orden: primero el atajo fijo "lista de la compra" (no necesita IA);
      * si no, se manda a Claude para ver qué herramienta pide (crear o
-     * consultar eventos); si no encaja con ninguna, el "Recibido" por
+     * consultar eventos); si no encaja con ninguna, el NO_ENTENDIDO por
      * defecto. Añadir una capacidad nueva es: definirla en
      * ClaudeService::herramientas() y añadir su caso aquí.
+     *
+     * @return string|list<array{texto:string, foto:?string}>
      */
-    private function generarRespuesta(?string $texto, bool $porVoz = false): string
+    private function generarRespuesta(?string $texto, bool $porVoz = false, ?int $chatId = null): string|array
     {
         if ($texto === null || trim($texto) === '') {
-            return 'Recibido ✅';
+            return self::NO_ENTENDIDO;
         }
 
         if (preg_match('/lista\s+de\s+la\s+compra/i', $texto) === 1) {
             return $this->textoListaCompra('Mercadona');
         }
 
-        $accion = (new \App\Services\ClaudeService())->interpretar($texto);
+        // Solo la frase suelta: «huecos libres mañana» es del calendario y lo decide la IA.
+        if (preg_match('/^\W*(?:(?:dime|qué|que|los|hay|tengo)\s+)*huecos?\s+libres?(?:\s+(?:hay|tengo|quedan))?\W*$/iu', $texto) === 1) {
+            return (new \App\Services\PiezaBuscador())->huecosLibres();
+        }
+
+        if (preg_match('/^\W*qu[eé]\s+(?:imprimo|imprimimos|(?:hay\s+que|tengo\s+que|toca|puedo)\s+imprimir)(?:\s+(?:hoy|ahora|mañana))?\W*$/iu', $texto) === 1) {
+            return (new \App\Services\PiezaQueImprimir())->responder();
+        }
+
+        $accion = (new \App\Services\ClaudeService())->interpretar($texto, $this->salidaReciente !== null);
         if ($accion === null) {
-            return 'Recibido ✅';
+            return self::NO_ENTENDIDO;
         }
 
         if ($porVoz && in_array($accion['tool'], ['modificar_evento', 'borrar_evento'], true)) {
@@ -548,7 +654,12 @@ class Braintogram extends BaseController
             'modificar_evento'        => $this->modificarEventoYResponder($accion['input']),
             'borrar_evento'           => $this->borrarEventoYResponder($accion['input']),
             'consultar_recordatorios' => $this->consultarRecordatoriosYResponder($accion['input']),
-            default                   => 'Recibido ✅',
+            'registrar_salida'        => $this->registrarSalida($texto, $chatId),
+            'corregir_salida'         => $this->corregirSalida($this->salidaReciente, $texto, $chatId),
+            'que_imprimir'            => (new \App\Services\PiezaQueImprimir())->responder(),
+            'huecos_libres'           => (new \App\Services\PiezaBuscador())->huecosLibres(),
+            'buscar_piezas'           => $this->buscarPiezasYResponder($accion['input']),
+            default                   => self::NO_ENTENDIDO,
         };
     }
 
@@ -747,6 +858,21 @@ class Braintogram extends BaseController
         );
 
         return "📋 Recordatorios:\n" . implode("\n", $lineas);
+    }
+
+    /**
+     * @param array{consulta: string} $params
+     * @return string|list<array{texto:string, foto:?string}>
+     */
+    private function buscarPiezasYResponder(array $params): string|array
+    {
+        set_time_limit(180);
+        ignore_user_abort(true);
+        try {
+            return (new \App\Services\PiezaBuscador())->responder(trim((string) ($params['consulta'] ?? '')));
+        } catch (\RuntimeException $e) {
+            return '⚠️ No he podido buscar la pieza. ' . $e->getMessage();
+        }
     }
 
     /**

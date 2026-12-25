@@ -2358,6 +2358,11 @@ class Web extends BaseController
         return view('piezas/ayuda_stock');
     }
 
+    public function ayudaBot()
+    {
+        return view('piezas/ayuda_bot');
+    }
+
     public function placas()
     {
         $placas = $this->placaModel->orderBy('creado_en', 'DESC')->findAll();
