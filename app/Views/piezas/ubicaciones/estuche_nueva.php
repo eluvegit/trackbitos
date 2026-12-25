@@ -28,7 +28,7 @@ $ocupados  = count(array_filter($filas, static fn (array $f) => $f['contenido'] 
                 </select>
             <?php endif; ?>
             <button type="button" class="fv-gbtn" data-bs-toggle="modal" data-bs-target="#modalEditarEstuche"><i class="bi bi-pencil"></i> Editar</button>
-            <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="fv-gbtn" title="Impresas y de pedido pendientes de guardar"><i class="bi bi-box-seam"></i> Impresas y de pedido</a>
+            <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="fv-gbtn" title="Pendientes y de pedido pendientes de guardar"><i class="bi bi-box-seam"></i> Pendientes y de pedido</a>
         </div>
     </div>
 

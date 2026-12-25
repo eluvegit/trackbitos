@@ -15,7 +15,7 @@ $auto = service('request')->getGet('auto') === '1';
         'ruta'     => 'braintogram',
         'titulo'   => 'Braintogram',
         'sub'      => '<span>' . $total . ' ' . ($total === 1 ? 'mensaje recibido' : 'mensajes recibidos') . '</span>',
-        'acciones' => '<a class="fv-btn' . ($auto ? ' fv-btn-pri' : '') . '" href="' . current_url() . '?auto=' . ($auto ? '0' : '1') . '"><i class="bi bi-arrow-repeat"></i>' . ($auto ? 'Actualizando cada 5 s' : 'Auto-actualizar') . '</a>',
+        'acciones' => '<a class="fv-btn" href="' . site_url('braintogram/ayuda') . '"><i class="bi bi-question-circle"></i>Ayuda</a><a class="fv-btn' . ($auto ? ' fv-btn-pri' : '') . '" href="' . current_url() . '?auto=' . ($auto ? '0' : '1') . '"><i class="bi bi-arrow-repeat"></i>' . ($auto ? 'Actualizando cada 5 s' : 'Auto-actualizar') . '</a>',
     ]) ?>
 
     <section class="rc-sec">

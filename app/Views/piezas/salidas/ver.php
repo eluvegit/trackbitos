@@ -126,7 +126,7 @@
         </div>
 
         <?php if ($borrador): ?>
-            <?php $titulosCaja = ['impresas' => ['Caja de impresas', 'bi-box-seam'], 'pedido' => ['Caja de pedido', 'bi-bag']]; ?>
+            <?php $titulosCaja = ['ultimas' => ['Últimas impresas', 'bi-box-arrow-in-down'], 'impresas' => ['Caja de pendientes', 'bi-box-seam'], 'pedido' => ['Caja de pedido', 'bi-bag']]; ?>
             <div class="card mt-3 border-warning-subtle">
                 <div class="card-header d-flex align-items-center gap-2">
                     <i class="bi bi-box-arrow-right text-warning"></i> <strong>Desde las cajas</strong>
@@ -237,7 +237,7 @@
                 opt.textContent = (o === 'hueco' ? 'Hueco ' + (p.hueco || '(sin ubicación)') : etiquetas[o]) + ' · ' + p.hay[o] + ' ud.';
                 f.origen.appendChild(opt);
             });
-            f.origen.value = origen || (p.hay.pedido > 0 ? 'pedido' : (p.hay.impresas > 0 ? 'impresas' : 'hueco'));
+            f.origen.value = origen || (['pedido', 'ultimas', 'impresas'].filter(function (c) { return p.hay[c] > 0; })[0] || 'hueco');
             f.cantidad.value = 1;
             elegida.classList.remove('d-none');
             lista.innerHTML = '';
@@ -266,7 +266,8 @@
                         b.firstChild.textContent = p.nombre;
                         var donde = [];
                         if (p.hay.hueco) donde.push((p.hueco || 'sin ubic.') + ': ' + p.hay.hueco);
-                        if (p.hay.impresas) donde.push('impresas: ' + p.hay.impresas);
+                        if (p.hay.ultimas) donde.push('últimas impresas: ' + p.hay.ultimas);
+                        if (p.hay.impresas) donde.push('pendientes: ' + p.hay.impresas);
                         if (p.hay.pedido) donde.push('pedido: ' + p.hay.pedido);
                         b.lastChild.textContent = donde.join(' · ') || 'sin unidades';
                         b.addEventListener('click', function () { elegir(p, origen); });

@@ -10,7 +10,7 @@
     $borrador = $salida['estado'] === 'borrador';
     $total    = array_sum(array_column($lineas, 'cantidad'));
     $destino  = $destinos[$salida['destino_id']] ?? 'Sin destino';
-    $titulosCaja = ['impresas' => ['Caja de impresas', 'bi-box-seam'], 'pedido' => ['Caja de pedido', 'bi-bag']];
+    $titulosCaja = ['ultimas' => ['Últimas impresas', 'bi-box-arrow-in-down'], 'impresas' => ['Caja de pendientes', 'bi-box-seam'], 'pedido' => ['Caja de pedido', 'bi-bag']];
 ?>
 
 <div class="fv pv">
@@ -266,7 +266,7 @@
                 opt.textContent = (o === 'hueco' ? 'Hueco ' + (p.hueco || '(sin ubicación)') : etiquetas[o]) + ' · ' + p.hay[o] + ' ud.';
                 f.origen.appendChild(opt);
             });
-            f.origen.value = origen || (p.hay.pedido > 0 ? 'pedido' : (p.hay.impresas > 0 ? 'impresas' : 'hueco'));
+            f.origen.value = origen || (['pedido', 'ultimas', 'impresas'].filter(function (c) { return p.hay[c] > 0; })[0] || 'hueco');
             f.cantidad.value = 1;
             elegida.classList.remove('d-none');
             lista.innerHTML = '';
@@ -297,9 +297,10 @@
                         b.firstChild.textContent = p.nombre;
                         var donde = [];
                         if (p.hay.hueco) donde.push((p.hueco || 'sin ubic.') + ': ' + p.hay.hueco);
-                        if (p.hay.impresas) donde.push('impresas: ' + p.hay.impresas);
+                        if (p.hay.ultimas) donde.push('últimas impresas: ' + p.hay.ultimas);
+                        if (p.hay.impresas) donde.push('pendientes: ' + p.hay.impresas);
                         if (p.hay.pedido) donde.push('pedido: ' + p.hay.pedido);
-                        var totalPieza = p.hay.hueco + p.hay.impresas + p.hay.pedido;
+                        var totalPieza = p.hay.hueco + p.hay.ultimas + p.hay.impresas + p.hay.pedido;
                         b.lastChild.textContent = donde.length ? totalPieza + ' en total — ' + donde.join(' · ') : 'sin unidades';
                         b.addEventListener('click', function () { elegir(p, origen); });
                         lista.appendChild(b);

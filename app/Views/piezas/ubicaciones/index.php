@@ -147,8 +147,8 @@
     <a href="<?= site_url('piezas/salidas') ?>" class="btn btn-sm btn-outline-secondary ms-auto" title="Albaranes de salida">
         <i class="bi bi-receipt"></i> Albaranes
     </a>
-    <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="btn btn-sm btn-outline-secondary" title="Impresas y de pedido pendientes de guardar">
-        <i class="bi bi-box-seam"></i> Impresas y de pedido
+    <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="btn btn-sm btn-outline-secondary" title="Pendientes y de pedido pendientes de guardar">
+        <i class="bi bi-box-seam"></i> Pendientes y de pedido
     </a>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-plegar-todo>
         <i class="bi bi-arrows-collapse"></i> <span>Plegar todo</span>
@@ -171,7 +171,7 @@
 
 <?php
 $titulosCaja = [
-    'impresas' => ['Caja de impresas', 'bi-box-seam'],
+    'impresas' => ['Caja de pendientes', 'bi-box-seam'],
     'pedido'   => ['Caja de pedido', 'bi-bag'],
 ];
 ?>
@@ -245,8 +245,8 @@ $titulosCaja = [
                                                     <input type="hidden" name="variante_id" value="<?= (int) $c['id'] ?>">
                                                     <input type="hidden" name="cantidad" value="<?= (int) $c['cantidad'] ?>">
                                                     <button type="submit" class="btn btn-sm btn-outline-warning"
-                                                        title="Pasar las <?= (int) $c['cantidad'] ?> a la caja de <?= $caja === 'impresas' ? 'pedido' : 'impresas' ?>">
-                                                        <i class="bi <?= $caja === 'impresas' ? 'bi-bag' : 'bi-box-seam' ?>"></i> <?= $caja === 'impresas' ? 'A pedido' : 'A impresas' ?>
+                                                        title="Pasar las <?= (int) $c['cantidad'] ?> a la caja de <?= $caja === 'impresas' ? 'pedido' : 'pendientes' ?>">
+                                                        <i class="bi <?= $caja === 'impresas' ? 'bi-bag' : 'bi-box-seam' ?>"></i> <?= $caja === 'impresas' ? 'A pedido' : 'A pendientes' ?>
                                                     </button>
                                                 </form>
                                                 <button type="button" class="btn btn-sm btn-outline-danger"
@@ -407,10 +407,10 @@ $gruposHuerfanas = [
                 </button>
                 <?php if ($g['clave'] === 'sin-hueco-con'): ?>
                     <form method="post" action="<?= site_url('piezas/ubicaciones/sin-ubicacion/a-caja') ?>" class="input-group input-group-sm w-auto"
-                        onsubmit="return confirm('¿Pasar las <?= (int) array_sum(array_column($g['piezas'], 'stock')) ?> ud. sin ubicación a la caja de ' + this.caja.value + '?');">
+                        onsubmit="return confirm('¿Pasar las <?= (int) array_sum(array_column($g['piezas'], 'stock')) ?> ud. sin ubicación ' + this.caja.selectedOptions[0].text + '?');">
                         <?= csrf_field() ?>
                         <select name="caja" class="form-select form-select-sm">
-                            <option value="impresas">a impresas</option>
+                            <option value="impresas">a pendientes</option>
                             <option value="pedido">a pedido</option>
                         </select>
                         <button type="submit" class="btn btn-outline-warning"><i class="bi bi-box-seam"></i> Todo a caja</button>
@@ -538,7 +538,7 @@ $gruposHuerfanas = [
                 <div class="mb-2">
                     <label class="form-label small mb-1">Caja</label>
                     <select name="caja" class="form-select form-select-sm">
-                        <option value="impresas">Caja de impresas</option>
+                        <option value="impresas">Caja de pendientes</option>
                         <option value="pedido">Caja de pedido</option>
                     </select>
                 </div>

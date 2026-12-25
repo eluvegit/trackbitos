@@ -18,7 +18,9 @@ class PiezaSalidaBot
     private const MAX_LINEAS = 30;
     private const MAX_UDS    = 500;
     /** En el orden en que se vacían. */
-    private const ORIGENES   = ['pedido', 'impresas', 'hueco'];
+    private const ORIGENES   = ['pedido', 'pendientes', 'ultimas', 'hueco'];
+    /** La caja de pendientes se llama 'impresas' en la base; al bot, por su nombre. */
+    private const EN_BASE    = ['pendientes' => 'impresas'];
 
     private PiezaBuscador $buscador;
     private PiezaSalidaModel $salidas;
@@ -165,7 +167,7 @@ class PiezaSalidaBot
         $piezas   = $this->piezas();
         $lista    = implode("\n", array_map(static fn (array $p) => implode(' | ', [
             $p['id'], $p['nombre'], $p['sku'], $p['categoria'], $p['codigo'] ?? 'sin hueco',
-            "hueco {$p['stock']['hueco']}, impresas {$p['stock']['impresas']}, pedido {$p['stock']['pedido']}", $p['descripcion'],
+            "hueco {$p['stock']['hueco']}, ultimas {$p['stock']['ultimas']}, pendientes {$p['stock']['impresas']}, pedido {$p['stock']['pedido']}", $p['descripcion'],
         ]), $piezas));
         $destinos = implode("\n", array_map(static fn (int $id, string $n) => "{$id} | {$n}", array_keys($this->destinos), $this->destinos));
 
@@ -176,7 +178,7 @@ class PiezaSalidaBot
             $actual = "\n\nALBARÁN ACTUAL (destino " . (int) $salida['destino_id'] . ", fecha {$salida['fecha']})\n";
             foreach ($this->agrupadas($salidaId) as $n => $g) {
                 $actual .= ($n + 1) . '. ' . ($g['variante_id']
-                    ? "{$g['cantidad']} × id {$g['variante_id']}, " . ($piezas[$g['variante_id']]['nombre'] ?? '?') . ', sale de: ' . implode(', ', array_keys($g['origenes']))
+                    ? "{$g['cantidad']} × id {$g['variante_id']}, " . ($piezas[$g['variante_id']]['nombre'] ?? '?') . ', sale de: ' . implode(', ', array_map(static fn (string $o) => array_search($o, self::EN_BASE, true) ?: $o, array_keys($g['origenes'])))
                     : "{$g['cantidad']} × SIN ACLARAR: {$g['descripcion']}") . "\n";
             }
         }
@@ -202,6 +204,7 @@ class PiezaSalidaBot
                 $lineas[]   = ['id' => null, 'cantidad' => $cantidad, 'origen' => 'hueco', 'descripcion' => $this->dudosa((string) ($l['dicho'] ?? ''), array_slice($candidatas, 0, 4))];
                 continue;
             }
+            $origen = self::EN_BASE[$origen] ?? $origen;
             $clave = $id . $origen;
             if (isset($lineas[$clave])) {
                 $lineas[$clave]['cantidad'] += $cantidad;
@@ -250,7 +253,7 @@ class PiezaSalidaBot
                 $salida[$i][] = ['variante_id' => null, 'descripcion' => $l['descripcion'], 'cantidad' => $l['cantidad'], 'origen' => 'hueco'];
                 continue;
             }
-            $sitios = $l['origen'] === 'auto' ? self::ORIGENES : [$l['origen']];
+            $sitios = $l['origen'] === 'auto' ? array_map(static fn (string $o) => self::EN_BASE[$o] ?? $o, self::ORIGENES) : [$l['origen']];
             $falta  = $l['cantidad'];
             $toma   = [];
             foreach ($sitios as $s) {
@@ -315,7 +318,7 @@ class PiezaSalidaBot
             $sitio = [];
             $corto = '';
             foreach ($g['origenes'] as $o => $uds) {
-                $donde   = $o === 'hueco' ? ($p['codigo'] ?? null ? $this->buscador->limpio($p['codigo']) : 'sin colocar') : "caja de {$o}";
+                $donde   = $o === 'hueco' ? ($p['codigo'] ?? null ? $this->buscador->limpio($p['codigo']) : 'sin colocar') : ($o === 'ultimas' ? 'últimas impresas' : 'caja de ' . PiezaInventario::CAJAS_CORTO[$o]);
                 $sitio[] = (count($g['origenes']) > 1 ? "{$uds} " : '') . $donde;
                 if ($uds > ($p['stock'][$o] ?? 0)) {
                     $corto = "\n    ⚠️ Ahí solo constan " . ($p['stock'][$o] ?? 0);
@@ -394,7 +397,7 @@ class PiezaSalidaBot
                         'cantidad'   => ['type' => 'integer'],
                         'pieza_id'   => ['type' => 'integer', 'description' => 'Id de la pieza, o 0 si hay duda'],
                         'candidatas' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Si hay duda, ids entre los que elegir (4 como mucho); si no, vacío'],
-                        'origen'     => ['type' => 'string', 'enum' => ['auto', ...self::ORIGENES], 'description' => 'auto salvo que diga de dónde salen'],
+                        'origen'     => ['type' => 'string', 'enum' => ['auto', ...self::ORIGENES], 'description' => 'auto salvo que diga de dónde salen. ultimas = recién impresas, sin repartir; pendientes = caja de pendientes (antes «de impresas»)'],
                     ],
                     'required'             => ['dicho', 'cantidad', 'pieza_id', 'candidatas', 'origen'],
                     'additionalProperties' => false,

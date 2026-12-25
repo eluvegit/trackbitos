@@ -40,12 +40,13 @@ $colocacionHuecos = $colocacionHuecos ?? [];
             data-ajax-form="inventario-sincronizar" class="d-flex gap-1 align-items-center">
             <?= csrf_field() ?>
             <?php // Ya dada de alta: por defecto, la caja en la que entró (si
-                  // no, una línea nueva se iba a impresas aunque la placa
+                  // no, una línea nueva se iría a otra caja aunque la placa
                   // hubiera entrado en la de pedido). ?>
-            <?php $cajaActual = $placa['inventario_sincronizado_en'] ? (new \App\Services\PiezaInventario())->cajaDePlaca($idPlaca) : 'impresas'; ?>
+            <?php $cajaActual = $placa['inventario_sincronizado_en'] ? (new \App\Services\PiezaInventario())->cajaDePlaca($idPlaca) : 'ultimas'; ?>
             <select name="caja" class="form-select form-select-sm" style="width: auto;" title="A qué caja van las piezas nuevas">
-                <option value="impresas"<?= $cajaActual === 'impresas' ? ' selected' : '' ?>>a caja de impresas</option>
-                <option value="pedido"<?= $cajaActual === 'pedido' ? ' selected' : '' ?>>a caja de pedido</option>
+                <?php foreach (\App\Services\PiezaInventario::CAJAS as $cajaClave => $cajaNombre): ?>
+                    <option value="<?= $cajaClave ?>"<?= $cajaActual === $cajaClave ? ' selected' : '' ?>>a <?= esc(mb_strtolower($cajaNombre)) ?></option>
+                <?php endforeach; ?>
             </select>
             <button class="btn btn-sm btn-success">
                 <i class="bi bi-boxes"></i>
@@ -76,8 +77,13 @@ $colocacionHuecos = $colocacionHuecos ?? [];
             </form>
         <?php endif; ?>
         <?php endif; ?>
+        <?php if ($placa['inventario_sincronizado_en'] && $cajaActual === 'ultimas'): ?>
+            <a href="<?= site_url('piezas/ubicaciones/ultimas?placa=' . $idPlaca) ?>" class="btn btn-sm btn-primary">
+                <i class="bi bi-box-arrow-in-down"></i> Repartir estas piezas
+            </a>
+        <?php endif; ?>
         <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="btn btn-sm btn-outline-secondary" title="Lo impreso pendiente de guardar">
-            <i class="bi bi-box-seam"></i> Impresas y de pedido
+            <i class="bi bi-box-seam"></i> Pendientes y de pedido
         </a>
         <a href="<?= site_url('piezas/existencias') ?>" class="btn btn-sm btn-outline-secondary" title="Ver stock">
             <i class="bi bi-box-arrow-up-right"></i> Stock
@@ -139,7 +145,7 @@ $colocacionHuecos = $colocacionHuecos ?? [];
             </div>
             <p class="text-muted mt-2 mb-0" style="font-size: .72rem;">
                 El hueco que elijas aquí pasa a ser el de esa pieza: lo impreso entra en la caja y,
-                al guardarlo desde Impresas y de pedido, va a ese hueco.
+                al repartirlo en Últimas impresas, va a ese hueco.
             </p>
         </div>
     <?php endif; ?>

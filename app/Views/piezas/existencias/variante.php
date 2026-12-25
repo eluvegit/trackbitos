@@ -196,7 +196,7 @@
                         <td>
                             <?= esc($etiquetaMotivo[$m['motivo']] ?? $m['motivo']) ?>
                             <?php if (!empty($m['caja'])): ?>
-                                <span class="badge text-bg-light border" title="Movimiento en caja">caja <?= esc($m['caja']) ?></span>
+                                <span class="badge text-bg-light border" title="Movimiento en caja">caja <?= esc(\App\Services\PiezaInventario::CAJAS_CORTO[$m['caja']] ?? $m['caja']) ?></span>
                             <?php endif; ?>
                         </td>
                         <td class="text-end fw-semibold <?= (int) $m['delta'] < 0 ? 'text-danger' : 'text-success' ?>">

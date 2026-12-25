@@ -22,7 +22,8 @@ $areas = [
     'inventario' => ['n' => 'Inventario', 'c' => '#20c997', 'i' => 'bi-boxes', 'extra' => [], 'items' => [
         ['n' => 'Stock', 'r' => 'existencias', 'i' => 'bi-boxes'],
         ['n' => 'Estuches', 'r' => 'ubicaciones', 'i' => 'bi-geo-alt'],
-        ['n' => 'Impresas y de pedido', 'r' => 'ubicaciones/cajas', 'i' => 'bi-box-seam'],
+        ['n' => 'Últimas impresas', 'r' => 'ubicaciones/ultimas', 'i' => 'bi-box-arrow-in-down'],
+        ['n' => 'Pendientes y de pedido', 'r' => 'ubicaciones/cajas', 'i' => 'bi-box-seam'],
         ['n' => 'Albaranes', 'r' => 'salidas', 'i' => 'bi-receipt'],
         ['n' => 'Guía: cuadrar el stock', 'r' => 'ayuda/stock', 'i' => 'bi-signpost-2'],
     ]],

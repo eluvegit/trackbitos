@@ -3935,7 +3935,8 @@ class Web extends BaseController
                 : redirect()->back()->with('error', $mensaje);
         }
 
-        $caja = $this->request->getPost('caja') === 'pedido' ? 'pedido' : 'impresas';
+        $caja = (string) $this->request->getPost('caja');
+        $caja = isset(PiezaInventario::CAJAS[$caja]) ? $caja : 'ultimas';
         $r = (new PiezaInventario())->sincronizarPlaca($id, $caja);
 
         $mensaje = sprintf(
@@ -3944,7 +3945,7 @@ class Web extends BaseController
             $r['ajustes'],
             $r['retiradas'],
             $r['unidades'],
-            $r['altas'] > 0 ? ' Las nuevas van a la caja de ' . $caja . '.' : ''
+            $r['altas'] > 0 ? ' Las nuevas van a «' . PiezaInventario::CAJAS[$caja] . '».' : ''
         );
 
         if ($this->request->isAJAX()) {
@@ -4521,7 +4522,7 @@ class Web extends BaseController
     {
         $inventario = new PiezaInventario();
         $id     = (int) $variante['id'];
-        $d      = $inventario->desglose([$id])[$id] ?? ['total' => 0, 'hueco' => 0, 'impresas' => 0, 'pedido' => 0];
+        $d      = $inventario->desglose([$id])[$id] ?? ['total' => 0, 'hueco' => 0, 'ultimas' => 0, 'impresas' => 0, 'pedido' => 0];
         $stock  = $d['total'];
         $minimo = (int) ($variante['stock_minimo'] ?? 0);
         $huecoId = $inventario->huecoDeVariante($id);
@@ -4544,6 +4545,7 @@ class Web extends BaseController
             'desglose' => $d,
             'enHueco'  => $huecoId !== null ? $d['hueco'] : 0,
             'sueltas'  => $huecoId === null ? $d['hueco'] : 0,
+            'ultimas'  => $d['ultimas'],
             'impresas' => $d['impresas'],
             'pedido'   => $d['pedido'],
             'partes'   => (new \App\Services\PiezaPartes())->resumenDe($id),

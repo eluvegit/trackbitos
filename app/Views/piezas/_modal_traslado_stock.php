@@ -1,7 +1,7 @@
 <?php
 /**
  * Modal común para mover unidades entre el hueco de una pieza y las cajas
- * de impresas / pedido, sin cambiar el total. Lo abre cualquier botón con
+ * (últimas impresas, pendientes, pedido), sin cambiar el total. Lo abre cualquier botón con
  * los atributos de stock_traslado_attrs() (helper piezas_stock).
  *
  * Va a piezas/existencias/traslado (ExistenciasController::traslado), que
@@ -30,6 +30,7 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
                         <label class="form-label small mb-1">De</label>
                         <select name="de" class="form-select" data-mt-de>
                             <option value="hueco"></option>
+                            <option value="ultimas"></option>
                             <option value="impresas"></option>
                             <option value="pedido"></option>
                         </select>
@@ -39,6 +40,7 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
                         <label class="form-label small mb-1">A</label>
                         <select name="a" class="form-select" data-mt-a>
                             <option value="hueco"></option>
+                            <option value="ultimas"></option>
                             <option value="impresas"></option>
                             <option value="pedido"></option>
                         </select>
@@ -85,11 +87,11 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
     var q = function (s) { return modal.querySelector(s); };
     var de = q('[data-mt-de]'), a = q('[data-mt-a]'), cantidad = q('[data-mt-cantidad]'),
         huecoWrap = q('[data-mt-hueco-wrap]'), hueco = q('[data-mt-hueco]'), enviar = q('[data-mt-enviar]');
-    var hay = { hueco: 0, impresas: 0, pedido: 0 };
+    var hay = { hueco: 0, ultimas: 0, impresas: 0, pedido: 0 };
     var codigo = '';
 
     function texto(sitio) {
-        return sitio === 'hueco' ? (codigo ? 'Su hueco ' + codigo : 'Sin ubicación / hueco') : (sitio === 'impresas' ? 'Caja de impresas' : 'Caja de pedido');
+        return sitio === 'hueco' ? (codigo ? 'Su hueco ' + codigo : 'Sin ubicación / hueco') : { ultimas: 'Últimas impresas', impresas: 'Caja de pendientes', pedido: 'Caja de pedido' }[sitio];
     }
 
     // El destino no puede ser el origen; si coincide, el primero que quede.
@@ -117,7 +119,7 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
     modal.addEventListener('show.bs.modal', function (ev) {
         var d = (ev.relatedTarget && ev.relatedTarget.dataset) || {};
         var num = function (v) { return parseInt(v, 10) || 0; };
-        hay = { hueco: num(d.hueco), impresas: num(d.impresas), pedido: num(d.pedido) };
+        hay = { hueco: num(d.hueco), ultimas: num(d.ultimas), impresas: num(d.impresas), pedido: num(d.pedido) };
         codigo = d.codigoHueco || '';
 
         q('[data-mt-variante]').value = d.variante || '';
@@ -132,7 +134,7 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
         // Origen: el que pida el botón; si no, la caja con unidades (lo
         // normal es guardar en el hueco lo que ha llegado a una caja).
         var pre = d.de && hay[d.de] > 0 ? d.de
-            : (hay.pedido > 0 ? 'pedido' : (hay.impresas > 0 ? 'impresas' : 'hueco'));
+            : (['ultimas', 'pedido', 'impresas'].filter(function (c) { return hay[c] > 0; })[0] || 'hueco');
         de.value = pre;
         a.value = pre === 'hueco' ? 'pedido' : 'hueco';
         cantidad.value = 1;

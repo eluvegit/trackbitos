@@ -26,6 +26,20 @@ use App\Models\PiezaVersionModel;
  */
 class PiezaInventario
 {
+    /**
+     * Las cajas, con el nombre que se ve. Lo impreso entra en 'ultimas' y de
+     * ahí se reparte; 'impresas' es la caja de pendientes (antes «de
+     * impresas»: la clave de la base no ha cambiado).
+     */
+    public const CAJAS = [
+        'ultimas'  => 'Últimas impresas',
+        'impresas' => 'Caja de pendientes',
+        'pedido'   => 'Caja de pedido',
+    ];
+
+    /** Para notas y desgloses: «caja pendientes 3». */
+    public const CAJAS_CORTO = ['ultimas' => 'últimas impresas', 'impresas' => 'pendientes', 'pedido' => 'pedido'];
+
     private PiezaStockMovimientoModel $movimientos;
     private PiezaPlacaModel $placas;
     private PiezaPlacaVersionModel $placaVersiones;
@@ -146,35 +160,35 @@ class PiezaInventario
         return $res;
     }
 
-    /** La caja en la que se dio de alta una placa (la de sus altas); 'impresas' si aún no tiene. */
+    /** La caja en la que se dio de alta una placa (la de sus altas); 'ultimas' si aún no tiene. */
     public function cajaDePlaca(int $placaId): string
     {
         $fila = $this->movimientos->select('caja')->where('placa_id', $placaId)->where('origen', 'placa')
             ->where('caja IS NOT NULL', null, false)->orderBy('id')->first();
 
-        return ($fila['caja'] ?? null) === 'pedido' ? 'pedido' : 'impresas';
+        return isset(self::CAJAS[$fila['caja'] ?? '']) ? $fila['caja'] : 'ultimas';
     }
 
     /**
      * El total de cada pieza y dónde está repartido: total = hueco (o sin
-     * ubicación) + caja de impresas + caja de pedido. Es lo que pintan todas
+     * ubicación) + últimas impresas + pendientes + pedido. Es lo que pintan todas
      * las pantallas: el total en grande y su parte en pequeño.
      *
      * @param list<int> $varianteIds  las pedidas salen siempre, aunque estén a 0
-     * @return array<int, array{total:int, hueco:int, impresas:int, pedido:int}>
+     * @return array<int, array{total:int, hueco:int, ultimas:int, impresas:int, pedido:int}>
      */
     public function desglose(array $varianteIds = []): array
     {
         $mapa = $this->movimientos->desglose($varianteIds);
         foreach ($varianteIds as $id) {
-            $mapa[(int) $id] ??= ['total' => 0, 'hueco' => 0, 'impresas' => 0, 'pedido' => 0];
+            $mapa[(int) $id] ??= ['total' => 0, 'hueco' => 0, 'ultimas' => 0, 'impresas' => 0, 'pedido' => 0];
         }
 
         // Las unidades sin partes salen del hueco primero, luego de las cajas.
         $descontar = (new PiezaPartes())->descontadas(array_map(static fn (array $d) => (int) $d['total'], $mapa));
         foreach ($descontar as $vid => $n) {
             $mapa[$vid]['total'] -= $n;
-            foreach (['hueco', 'impresas', 'pedido'] as $donde) {
+            foreach (['hueco', 'impresas', 'pedido', 'ultimas'] as $donde) {
                 $x = min($n, max(0, (int) $mapa[$vid][$donde]));
                 $mapa[$vid][$donde] -= $x;
                 $n -= $x;
@@ -184,7 +198,7 @@ class PiezaInventario
         return $mapa;
     }
 
-    /** @return array{total:int, hueco:int, impresas:int, pedido:int} */
+    /** @return array{total:int, hueco:int, ultimas:int, impresas:int, pedido:int} */
     public function desgloseDe(int $varianteId): array
     {
         return $this->desglose([$varianteId])[$varianteId];
@@ -252,9 +266,11 @@ class PiezaInventario
 
     /**
      * Pasa n piezas de una caja a su hueco: par -n caja / +n hueco. Si la
-     * pieza no tiene hueco, se le asigna $huecoId.
+     * pieza no tiene hueco, se le asigna $huecoId. $lineaId = la línea de
+     * placa de la que salen, si salen de últimas impresas. Devuelve el id
+     * del traslado, para deshacerlo.
      */
-    public function guardarDeCaja(int $varianteId, string $caja, int $cantidad, ?int $huecoId = null): void
+    public function guardarDeCaja(int $varianteId, string $caja, int $cantidad, ?int $huecoId = null, ?int $lineaId = null): int
     {
         $actual = $this->huecoDeVariante($varianteId);
         if ($actual === null && $huecoId !== null) {
@@ -263,11 +279,12 @@ class PiezaInventario
         }
 
         $ahora = date('Y-m-d H:i:s');
-        $this->movimientos->insertBatch([
+
+        return $this->trasladar([
             ['variante_id' => $varianteId, 'ubicacion_id' => null, 'caja' => $caja, 'origen' => 'manual', 'delta' => -$cantidad,
-                'motivo' => 'guardado', 'nota' => 'A su hueco', 'creado_en' => $ahora],
+                'motivo' => 'guardado', 'nota' => 'A su hueco', 'linea_origen_id' => $lineaId, 'creado_en' => $ahora],
             ['variante_id' => $varianteId, 'ubicacion_id' => $actual, 'caja' => null, 'origen' => 'manual', 'delta' => $cantidad,
-                'motivo' => 'guardado', 'nota' => 'Desde caja ' . $caja, 'creado_en' => $ahora],
+                'motivo' => 'guardado', 'nota' => 'Desde caja ' . self::CAJAS_CORTO[$caja], 'linea_origen_id' => null, 'creado_en' => $ahora],
         ]);
     }
 
@@ -277,7 +294,7 @@ class PiezaInventario
         $ahora = date('Y-m-d H:i:s');
         $this->movimientos->insertBatch([
             ['variante_id' => $varianteId, 'ubicacion_id' => $this->huecoDeVariante($varianteId), 'caja' => null, 'origen' => 'manual',
-                'delta' => -$cantidad, 'motivo' => 'cambio_caja', 'nota' => 'A caja ' . $caja, 'creado_en' => $ahora],
+                'delta' => -$cantidad, 'motivo' => 'cambio_caja', 'nota' => 'A caja ' . self::CAJAS_CORTO[$caja], 'creado_en' => $ahora],
             ['variante_id' => $varianteId, 'ubicacion_id' => null, 'caja' => $caja, 'origen' => 'manual',
                 'delta' => $cantidad, 'motivo' => 'cambio_caja', 'nota' => 'Desde su hueco', 'creado_en' => $ahora],
         ]);
@@ -351,16 +368,29 @@ class PiezaInventario
             ->where('motivo', $m['motivo'])->where('creado_en', $m['creado_en'])->where('delta', -(int) $m['delta'])->first();
     }
 
-    /** Pasa n piezas de una caja a la otra: par -n / +n con motivo 'cambio_caja'. */
-    public function cambiarDeCaja(int $varianteId, string $de, string $a, int $cantidad): void
+    /**
+     * Pasa n piezas de una caja a otra: par -n / +n con motivo 'cambio_caja'.
+     * $lineaId y lo que devuelve, como en guardarDeCaja().
+     */
+    public function cambiarDeCaja(int $varianteId, string $de, string $a, int $cantidad, ?int $lineaId = null): int
     {
         $ahora = date('Y-m-d H:i:s');
-        $this->movimientos->insertBatch([
+
+        return $this->trasladar([
             ['variante_id' => $varianteId, 'caja' => $de, 'origen' => 'manual', 'delta' => -$cantidad,
-                'motivo' => 'cambio_caja', 'nota' => 'A caja ' . $a, 'creado_en' => $ahora],
+                'motivo' => 'cambio_caja', 'nota' => 'A caja ' . self::CAJAS_CORTO[$a], 'linea_origen_id' => $lineaId, 'creado_en' => $ahora],
             ['variante_id' => $varianteId, 'caja' => $a, 'origen' => 'manual', 'delta' => $cantidad,
-                'motivo' => 'cambio_caja', 'nota' => 'Desde caja ' . $de, 'creado_en' => $ahora],
+                'motivo' => 'cambio_caja', 'nota' => 'Desde caja ' . self::CAJAS_CORTO[$de], 'linea_origen_id' => null, 'creado_en' => $ahora],
         ]);
+    }
+
+    /** Escribe el par −n/+n en un solo INSERT (ver parDe) y devuelve el id del +n. */
+    private function trasladar(array $par): int
+    {
+        $this->movimientos->insertBatch($par);
+
+        // En un INSERT de varias filas, MySQL da el id de la primera.
+        return (int) $this->movimientos->db->insertID() + 1;
     }
 
     /**
@@ -388,12 +418,13 @@ class PiezaInventario
         return $salidaId;
     }
 
-    /** @return array{hueco:int, impresas:int, pedido:int}  dónde hay unidades de una pieza */
+    /** @return array{hueco:int, ultimas:int, impresas:int, pedido:int}  dónde hay unidades de una pieza */
     public function dondeHay(int $varianteId): array
     {
-        $d = $this->desglose([$varianteId])[$varianteId] ?? ['hueco' => 0, 'impresas' => 0, 'pedido' => 0];
+        $d = $this->desgloseDe($varianteId);
+        unset($d['total']);
 
-        return ['hueco' => $d['hueco'], 'impresas' => $d['impresas'], 'pedido' => $d['pedido']];
+        return $d;
     }
 
     /**
@@ -488,13 +519,13 @@ class PiezaInventario
 
     /**
      * Ni las cajas ni el hueco pueden quedar en negativo si hay piezas en
-     * otro sitio. Una caja de impresas en negativo (fallidas marcadas o alta
-     * bajada después de guardar en el hueco, salida de más) se cubre primero
-     * con el hueco —es adonde suele haber ido lo impreso— y solo luego con la
-     * caja de pedido, que es lo apartado a propósito y no debe vaciarse sola.
-     * Una caja de pedido en negativo se cubre con impresas y luego con el
-     * hueco. Un hueco en negativo (baja o albarán del hueco de piezas que
-     * estaban en una caja) se cubre con impresas y luego con pedido. El total
+     * otro sitio. Últimas impresas en negativo (fallidas marcadas o alta
+     * bajada después de repartirlas) se cubre con pendientes, luego con el
+     * hueco y al final con pedido, que es lo apartado a propósito y no debe
+     * vaciarse sola. Pendientes en negativo, primero con el hueco —es adonde
+     * suele haber ido—. Pedido en negativo, con pendientes, últimas y hueco.
+     * Un hueco en negativo (baja o albarán del hueco de piezas que estaban en
+     * una caja) se cubre con pendientes, últimas y luego pedido. El total
      * no cambia. Devuelve cuántas piezas cuadró; con $simular no escribe nada.
      */
     public function cuadrarCajas(array $varianteIds = [], bool $simular = false, ?int $salidaId = null): int
@@ -502,8 +533,9 @@ class PiezaInventario
         $ahora = date('Y-m-d H:i:s');
         $filas = [];
         $piezas = [];
+        $deudas = $this->movimientos->lineasEnNegativo($varianteIds);
         foreach ($this->movimientos->desglose($varianteIds) as $vid => $d) {
-            $mover = function (string $de, string $a, int $n) use ($vid, &$d, &$filas, &$piezas, $ahora, $salidaId): void {
+            $mover = function (string $de, string $a, int $n, ?int $lineaId = null) use ($vid, &$d, &$filas, &$piezas, $ahora, $salidaId): void {
                 if ($n <= 0) {
                     return;
                 }
@@ -519,22 +551,38 @@ class PiezaInventario
                         'origen'       => 'manual',
                         'delta'        => $delta,
                         'motivo'       => $motivo,
-                        'nota'         => 'Cuadre: ' . ($delta < 0 ? 'a ' : 'desde ') . ($otro === 'hueco' ? 'su hueco' : 'caja ' . $otro),
+                        'nota'         => 'Cuadre: ' . ($delta < 0 ? 'a ' : 'desde ') . ($otro === 'hueco' ? 'su hueco' : 'caja ' . self::CAJAS_CORTO[$otro]),
                         'salida_id'    => $salidaId,
+                        'linea_origen_id' => $donde === 'ultimas' ? $lineaId : null,
                         'creado_en'    => $ahora,
                     ];
                 }
             };
 
             // De dónde se tapa cada caja, en orden; lo que falte al final sale del último.
-            foreach (['impresas' => ['hueco', 'pedido'], 'pedido' => ['impresas', 'hueco']] as $caja => [$primero, $luego]) {
+            $tapar = [
+                'ultimas'  => ['impresas', 'hueco', 'pedido'],
+                'impresas' => ['hueco', 'ultimas', 'pedido'],
+                'pedido'   => ['impresas', 'ultimas', 'hueco'],
+            ];
+            // Últimas impresas, placa a placa: una fallida apuntada tarde sale de
+            // donde fueron las piezas de ESA placa, no de lo que quede de otra.
+            foreach ($deudas[$vid] ?? [] as $lineaId => $debe) {
+                foreach ($tapar['ultimas'] as $fuente) {
+                    $n = min($debe, max(0, $d[$fuente]));
+                    $mover($fuente, 'ultimas', $n, $lineaId);
+                    $debe -= $n;
+                }
+            }
+            foreach ($tapar as $caja => $fuentes) {
                 if ($d[$caja] < 0) {
-                    $mover($primero, $caja, min(-$d[$caja], max(0, $d[$primero])));
-                    $mover($luego, $caja, min(-$d[$caja], max(0, $d[$luego])));
+                    foreach ($fuentes as $fuente) {
+                        $mover($fuente, $caja, min(-$d[$caja], max(0, $d[$fuente])));
+                    }
                     $mover('hueco', $caja, -$d[$caja]);
                 }
             }
-            foreach (['impresas', 'pedido'] as $caja) {
+            foreach (['impresas', 'ultimas', 'pedido'] as $caja) {
                 if ($d['hueco'] < 0) {
                     $mover($caja, 'hueco', min(-$d['hueco'], max(0, $d[$caja])));
                 }

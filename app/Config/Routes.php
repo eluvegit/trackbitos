@@ -748,6 +748,7 @@ $routes->POST('braintogram/webhook', 'Braintogram::webhook');
 
 $routes->group('braintogram', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('/', 'Braintogram::index');
+    $routes->GET('ayuda', 'Braintogram::ayuda');
     $routes->GET('(:num)', 'Braintogram::ver/$1');
 });
 
@@ -1148,6 +1149,13 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     $routes->GET('salidas/(:num)', 'SalidasController::ver/$1');
     $routes->GET('ubicaciones', 'UbicacionesController::index');
     $routes->GET('ubicaciones/imprimir', 'UbicacionesController::imprimir');
+    // Últimas impresas: repartir lo recién sacado de las placas, por fetch().
+    $routes->GET('ubicaciones/ultimas', 'UltimasController::index');
+    $routes->POST('ubicaciones/ultimas/mover', 'UltimasController::mover');
+    $routes->POST('ubicaciones/ultimas/mal', 'UltimasController::mal');
+    $routes->POST('ubicaciones/ultimas/resto', 'UltimasController::resto');
+    $routes->POST('ubicaciones/ultimas/deshacer', 'UltimasController::deshacer');
+    $routes->POST('ubicaciones/ultimas/recoger/(:num)', 'UltimasController::recoger/$1');
     $routes->GET('ubicaciones/cajas', 'UbicacionesController::cajas');
     $routes->POST('ubicaciones/cajas/guardar', 'UbicacionesController::guardarCaja');
     $routes->POST('ubicaciones/cajas/guardar-todo', 'UbicacionesController::guardarCajaEntera');

@@ -4,7 +4,7 @@
  * de Piezas. Lo abre cualquier botón con los atributos de stock_mov_attrs()
  * (helper piezas_stock): pieza, sentido y cuánto hay en cada sitio.
  *
- * Una baja elige de dónde sale (hueco / caja de impresas / caja de pedido),
+ * Una baja elige de dónde sale (hueco / últimas impresas / pendientes / pedido),
  * con el hueco preseleccionado. Un alta va al hueco de la pieza; si no tiene
  * y la vista pasa $huecosDisponibles, se puede elegir uno ahí mismo.
  *
@@ -40,6 +40,7 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
                     <label class="form-label small mb-1">De dónde salen</label>
                     <select name="origen" class="form-select" data-ms-origen>
                         <option value="hueco"></option>
+                        <option value="ultimas"></option>
                         <option value="impresas"></option>
                         <option value="pedido"></option>
                     </select>
@@ -88,7 +89,7 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
     var q = function (s) { return modal.querySelector(s); };
     var cantidad = q('[data-ms-cantidad]'), origen = q('[data-ms-origen]'), origenWrap = q('[data-ms-origen-wrap]'),
         huecoWrap = q('[data-ms-hueco-wrap]'), hueco = q('[data-ms-hueco]'), nota = q('[data-ms-nota]'), enviar = q('[data-ms-enviar]');
-    var hay = { hueco: 0, impresas: 0, pedido: 0 };
+    var hay = { hueco: 0, ultimas: 0, impresas: 0, pedido: 0 };
     var esBaja = false;
 
     // En una caja solo se puede dar de baja lo que hay; el hueco no se
@@ -102,7 +103,7 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
         var d = (ev.relatedTarget && ev.relatedTarget.dataset) || {};
         var num = function (v) { return parseInt(v, 10) || 0; };
         esBaja = d.sentido === 'baja';
-        hay = { hueco: num(d.hueco), impresas: num(d.impresas), pedido: num(d.pedido) };
+        hay = { hueco: num(d.hueco), ultimas: num(d.ultimas), impresas: num(d.impresas), pedido: num(d.pedido) };
         var tieneHueco = d.tieneHueco !== '0';
         var nombreHueco = tieneHueco ? 'en su hueco' : 'sin ubicación';
 
@@ -114,7 +115,8 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
 
         var partes = [];
         if (hay.hueco) partes.push(hay.hueco + ' ' + nombreHueco);
-        if (hay.impresas) partes.push(hay.impresas + ' en la caja de impresas');
+        if (hay.ultimas) partes.push(hay.ultimas + ' en últimas impresas');
+        if (hay.impresas) partes.push(hay.impresas + ' en la caja de pendientes');
         if (hay.pedido) partes.push(hay.pedido + ' en la caja de pedido');
         q('[data-ms-reparto]').textContent = partes.length ? ': ' + partes.join(', ') : '';
 
@@ -126,14 +128,14 @@ $movVolver = $movVolver ?? (ltrim(uri_string(), '/') . ($consulta !== '' ? '?' .
         // lo pide (Cajas) o si es lo único donde quedan unidades.
         origenWrap.classList.toggle('d-none', !esBaja);
         origen.disabled = !esBaja;
-        var textos = { hueco: (tieneHueco ? 'Su hueco' : 'Sin ubicación'), impresas: 'Caja de impresas', pedido: 'Caja de pedido' };
+        var textos = { hueco: (tieneHueco ? 'Su hueco' : 'Sin ubicación'), ultimas: 'Últimas impresas', impresas: 'Caja de pendientes', pedido: 'Caja de pedido' };
         Array.prototype.forEach.call(origen.options, function (o) {
             o.textContent = textos[o.value] + ' · ' + hay[o.value] + ' ud.';
             o.disabled = o.value !== 'hueco' && hay[o.value] < 1;
         });
         var pre = 'hueco';
         if (d.origen && d.origen !== 'hueco' && hay[d.origen] > 0) { pre = d.origen; }
-        else if (hay.hueco < 1) { pre = hay.impresas > 0 ? 'impresas' : (hay.pedido > 0 ? 'pedido' : 'hueco'); }
+        else if (hay.hueco < 1) { pre = ['ultimas', 'impresas', 'pedido'].filter(function (c) { return hay[c] > 0; })[0] || 'hueco'; }
         origen.value = pre;
 
         // Elegir hueco solo al dar de alta una pieza que no tiene ninguno.

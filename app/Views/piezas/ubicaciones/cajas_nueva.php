@@ -5,20 +5,21 @@
 <?php
     helper('piezas_stock');
     $titulos = [
-        'impresas' => ['Caja de impresas', 'bi-box-seam', 'Recién impresas, pendientes de guardar en su hueco.'],
+        'impresas' => ['Caja de pendientes', 'bi-box-seam', 'Ya impresas, pendientes de guardar en su hueco o de decidir a dónde van.'],
         'pedido'   => ['Caja de pedido', 'bi-bag', 'Apartadas para lo que ha pedido Esther: se las llevan o vuelven a su hueco.'],
     ];
 ?>
 
 <div class="fv pv cj">
     <div class="fv-top">
-        <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><a href="<?= site_url('piezas/ubicaciones') ?>">Estuches</a><i class="bi bi-chevron-right"></i><span>Impresas y de pedido</span></nav>
+        <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><a href="<?= site_url('piezas/ubicaciones') ?>">Estuches</a><i class="bi bi-chevron-right"></i><span>Pendientes y de pedido</span></nav>
         <div class="fv-acciones">
             <div class="cj-vistas" role="group" aria-label="Cómo ver las cajas">
                 <button type="button" class="fv-gbtn" data-cj-vista="lista" title="Ver en lista"><i class="bi bi-list-ul"></i> Lista</button>
                 <button type="button" class="fv-gbtn" data-cj-vista="rejilla" title="Ver las fotos en grande"><i class="bi bi-grid-3x3-gap"></i> Rejilla</button>
             </div>
             <span class="fv-vsep"></span>
+            <a href="<?= site_url('piezas/ubicaciones/ultimas') ?>" class="fv-gbtn" title="Repartir lo que acaba de salir de las placas"><i class="bi bi-box-arrow-in-down"></i> Últimas impresas</a>
             <a href="<?= site_url('piezas/salidas') ?>" class="fv-gbtn" title="Albaranes de salida"><i class="bi bi-receipt"></i> Albaranes</a>
             <a href="<?= site_url('piezas/ayuda/stock') ?>" class="fv-gbtn" title="Paso a paso: de la impresora al hueco"><i class="bi bi-signpost-2"></i> Guía</a>
             <span class="fv-vsep"></span>
@@ -27,7 +28,7 @@
     </div>
 
     <div class="fv-hero">
-        <h1>Impresas y de pedido</h1>
+        <h1>Pendientes y de pedido</h1>
         <div class="fv-meta">
             <?php foreach ($cajas as $caja => $filas): ?>
                 <span><b><?= (int) array_sum(array_column($filas, 'cantidad')) ?></b> ud. en la <?= esc(mb_strtolower($titulos[$caja][0])) ?></span>
@@ -120,7 +121,7 @@
                                             </select>
                                         <?php endif; ?>
                                         <button type="submit" class="fv-ibtn" title="Guardar en su hueco"><i class="bi bi-arrow-down-square"></i></button>
-                                        <button type="submit" formaction="<?= site_url('piezas/ubicaciones/cajas/cambiar') ?>" formnovalidate class="fv-ibtn" title="Pasar a la caja de <?= $caja === 'impresas' ? 'pedido' : 'impresas' ?>"><i class="bi <?= $caja === 'impresas' ? 'bi-bag' : 'bi-box-seam' ?>"></i></button>
+                                        <button type="submit" formaction="<?= site_url('piezas/ubicaciones/cajas/cambiar') ?>" formnovalidate class="fv-ibtn" title="Pasar a la caja de <?= $caja === 'impresas' ? 'pedido' : 'pendientes' ?>"><i class="bi <?= $caja === 'impresas' ? 'bi-bag' : 'bi-box-seam' ?>"></i></button>
                                         <button type="button" class="fv-ibtn" title="Dar de baja de esta caja (rotura, descuadre…)"<?= stock_mov_attrs((int) $f['id'], $f['nombre'], $f['desglose'], 'baja', $caja, $f['hueco'] !== null) ?>><i class="bi bi-dash-lg"></i></button>
                                     </form>
                                 <?php endif; ?>
@@ -165,7 +166,7 @@
                                         <div class="cj-acc-fila">
                                             <input type="number" name="cantidad" value="<?= (int) $f['cantidad'] ?>" min="1" max="<?= (int) $f['cantidad'] ?>" class="fv-input" title="Cuántas">
                                             <button type="submit" class="fv-ibtn" title="Guardar en su hueco"><i class="bi bi-arrow-down-square"></i></button>
-                                            <button type="submit" formaction="<?= site_url('piezas/ubicaciones/cajas/cambiar') ?>" formnovalidate class="fv-ibtn" title="Pasar a la caja de <?= $caja === 'impresas' ? 'pedido' : 'impresas' ?>"><i class="bi <?= $caja === 'impresas' ? 'bi-bag' : 'bi-box-seam' ?>"></i></button>
+                                            <button type="submit" formaction="<?= site_url('piezas/ubicaciones/cajas/cambiar') ?>" formnovalidate class="fv-ibtn" title="Pasar a la caja de <?= $caja === 'impresas' ? 'pedido' : 'pendientes' ?>"><i class="bi <?= $caja === 'impresas' ? 'bi-bag' : 'bi-box-seam' ?>"></i></button>
                                             <button type="button" class="fv-ibtn" title="Dar de baja de esta caja (rotura, descuadre…)"<?= stock_mov_attrs((int) $f['id'], $f['nombre'], $f['desglose'], 'baja', $caja, $f['hueco'] !== null) ?>><i class="bi bi-dash-lg"></i></button>
                                         </div>
                                     </form>

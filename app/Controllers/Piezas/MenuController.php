@@ -90,7 +90,7 @@ class MenuController extends BaseController
                 'img'    => $imagenes[$id] ?? null,
                 'hueco'  => $codigos[(int) ($f['hueco_predeterminado_id'] ?? 0)] ?? null,
                 'uds'    => $d['total'],
-                'cajas'  => $d['impresas'] + $d['pedido'],
+                'cajas'  => $d['ultimas'] + $d['impresas'] + $d['pedido'],
             ];
         }, $filas)]);
     }

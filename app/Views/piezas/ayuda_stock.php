@@ -26,22 +26,28 @@
         ['imprimir', 'placa-normal', 'Sale una placa de la impresora', 'Lo normal: piezas para reponer stock.', [
             'Abre la ' . $a('piezas/placas', 'bitácora de la placa') . '. En cada línea pon las <b>Copias</b> que salieron y las <b>Fallidas</b> (rotas, mal curadas, sin soportes…).',
             'Pulsa ' . $b('Guardar bitácora', 'bi-save') . '.',
-            'En el panel de inventario deja <b>a caja de impresas</b> y pulsa ' . $b('Dar de alta en inventario', 'bi-boxes') . '. Entran las copias − fallidas. ' . $total,
-            'Físicamente: mete las buenas en la caja de impresas. Las fallidas, a la basura (no constan en ningún sitio).',
-            'Cuando vayas a guardarlas, sigue con «Guardar lo impreso en su hueco».',
+            'En el panel de inventario deja <b>a últimas impresas</b> y pulsa ' . $b('Dar de alta en inventario', 'bi-boxes') . '. Entran las copias − fallidas. ' . $total,
+            'Sigue con «Repartir lo que acaba de salir», con las piezas en la mano.',
         ], 'Marca las fallidas <b>antes</b> de dar de alta. Si se te olvida no pasa nada (ver «Descubro fallidas después»), pero así nunca entran de más.'],
+
+        ['imprimir', 'repartir-ultimas', 'Repartir lo que acaba de salir', 'Una o varias placas recién sacadas, con las piezas en la mano.', [
+            'Abre ' . $a('piezas/ubicaciones/ultimas', 'Últimas impresas') . '. Cada placa sale por separado, aunque lleven la misma pieza. Arriba eliges cómo verlas: de una en una (móvil), fotos o lista.',
+            'En cada pieza marca cuántas con los botones y toca a dónde van: ' . $b('su hueco', 'bi-geo-alt-fill') . ', ' . $b('Pedido', 'bi-bag-fill') . ' o ' . $b('Pendientes', 'bi-box-seam-fill') . '. Si no tiene hueco, lo eliges ahí mismo. ' . $sitio,
+            '¿Se rompió al sacarla? ' . $b('Salió mal (1)', 'bi-heartbreak') . ': descuenta una y la apunta como fallida en la placa que la imprimió. ' . $total,
+            'Lo que no sepas dónde poner: <b>Lo que queda → A pendientes</b>, en la cabecera de la placa.',
+        ], 'Todo se puede deshacer: en el aviso de abajo, en «N malas» de la pieza o en «Lo último que has repartido».'],
 
         ['imprimir', 'placa-pedido', 'Placa impresa para un pedido', 'Lo que sale va directo a lo que ha pedido Esther.', [
             'Igual que una placa normal: copias, fallidas y ' . $b('Guardar bitácora', 'bi-save') . '.',
             'En el panel de inventario elige <b>a caja de pedido</b> y pulsa ' . $b('Dar de alta en inventario', 'bi-boxes') . '. ' . $total,
             'Físicamente: a la caja de pedido.',
             'Si después vuelves a pulsar ' . $b('Actualizar inventario con esta placa') . ', ya sale elegida la caja en la que entró (no hace falta cambiarla).',
-        ], 'Si la placa mezcla piezas para el pedido y para stock, dala de alta a una caja y luego pasa las otras con el botón de cambiar de caja (ver «De impresas a pedido»).'],
+        ], 'Si la placa mezcla piezas para el pedido y para stock, déjala en «últimas impresas» y repártela desde ahí.'],
 
         ['imprimir', 'fallidas-despues', 'Descubro fallidas después de dar de alta', 'Al limpiar o al guardar ves que alguna está mal.', [
             'Vuelve a la bitácora de esa placa, sube las <b>Fallidas</b> de la línea y pulsa ' . $b('Guardar bitácora', 'bi-save') . '. El inventario se reajusta solo, no hay que darle a nada más. ' . $total,
-            'Se descuentan de la caja en la que entró la placa. Si ya las habías guardado en su hueco, salen del hueco; la caja de pedido solo se toca si no quedan en ningún otro sitio.',
-            'En ' . $a('piezas/ubicaciones/cajas', 'Impresas y de pedido') . ', abajo, «Lo último que has movido» enseña el cuadre en gris para que veas de dónde salió.',
+            'Se descuentan de la caja en la que entró la placa. Si ya las habías guardado en su hueco, salen de pendientes o del hueco; la caja de pedido solo se toca si no quedan en ningún otro sitio.',
+            'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ', abajo, «Lo último que has movido» enseña el cuadre en gris para que veas de dónde salió.',
         ], null],
 
         ['imprimir', 'placa-antigua', 'Placa vieja, de antes del inventario', 'Sus piezas ya las contaste a mano.', [
@@ -49,15 +55,15 @@
             'Para varias a la vez: ' . $a('piezas/estadisticas', 'Estadísticas') . ' → marcar las placas sin alta como contadas.',
         ], 'Nunca des de alta una placa cuyas piezas ya entraron con un alta a mano: contarías dos veces.'],
 
-        ['guardar', 'guardar-hueco', 'Guardar lo impreso en su hueco', 'La caja de impresas está llena y toca recoger.', [
-            'Abre ' . $a('piezas/ubicaciones/cajas', 'Impresas y de pedido') . '.',
+        ['guardar', 'guardar-hueco', 'Guardar lo impreso en su hueco', 'La caja de pendientes está llena y toca recoger.', [
+            'Abre ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . '.',
             'Pieza que ya tiene hueco: pon cuántas y pulsa ' . $b('', 'bi-arrow-down-square') . ' (o ' . $b('Guardar todo', 'bi-arrow-down-square') . ' para toda la caja). ' . $sitio,
             'Pieza «Sin hueco»: elige el hueco en su fila. <b>Se fija en ese momento</b> (verás «fijado»); luego pulsa ' . $b('', 'bi-arrow-down-square') . ' para pasar las unidades.',
             'Físicamente: lleva las piezas a ese hueco.',
         ], '«Guardar todo» se salta las piezas sin hueco: quedan en la caja hasta que les elijas uno.'],
 
-        ['guardar', 'impresas-pedido', 'De impresas a pedido (o al revés)', 'Algo que salió como stock se lo lleva Esther, o al revés.', [
-            'En ' . $a('piezas/ubicaciones/cajas', 'Impresas y de pedido') . ', en la fila de la pieza, pon cuántas y pulsa ' . $b('', 'bi-bag') . ' (a pedido) o ' . $b('', 'bi-box-seam') . ' (a impresas). ' . $sitio,
+        ['guardar', 'impresas-pedido', 'De pendientes a pedido (o al revés)', 'Algo que salió como stock se lo lleva Esther, o al revés.', [
+            'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ', en la fila de la pieza, pon cuántas y pulsa ' . $b('', 'bi-bag') . ' (a pedido) o ' . $b('', 'bi-box-seam') . ' (a pendientes). ' . $sitio,
             'Físicamente: cámbialas de caja.',
         ], null],
 
@@ -68,8 +74,8 @@
         ], null],
 
         ['guardar', 'sobran-pedido', 'Sobran piezas en la caja de pedido', 'Esther no se lleva todo lo apartado.', [
-            'En ' . $a('piezas/ubicaciones/cajas', 'Impresas y de pedido') . ', en la caja de pedido, pulsa ' . $b('', 'bi-arrow-down-square') . ' en lo que vuelve a su hueco. ' . $sitio,
-            'O, si estás en ' . $a('piezas/existencias', 'Stock') . ' o en la ficha de stock de la pieza, pulsa ' . $b('Mover', 'bi-arrow-left-right') . ': eliges de dónde (hueco, impresas, pedido), a dónde y cuántas. Sirve para cualquier traslado entre hueco y cajas, y se deshace igual desde Cajas.',
+            'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ', en la caja de pedido, pulsa ' . $b('', 'bi-arrow-down-square') . ' en lo que vuelve a su hueco. ' . $sitio,
+            'O, si estás en ' . $a('piezas/existencias', 'Stock') . ' o en la ficha de stock de la pieza, pulsa ' . $b('Mover', 'bi-arrow-left-right') . ': eliges de dónde (hueco, últimas impresas, pendientes, pedido), a dónde y cuántas. Sirve para cualquier traslado entre hueco y cajas, y se deshace igual desde Cajas.',
         ], null],
 
         ['guardar', 'otro-hueco', 'Cambiar una pieza de hueco o juntar dos huecos', 'Reorganizas un estuche.', [
@@ -84,7 +90,7 @@
 
         ['salidas', 'albaran-foto', 'Albarán con foto', 'Te pasan la foto de lo que se ha llevado.', [
             'En ' . $a('piezas/salidas', 'Albaranes') . ' pulsa ' . $b('Nuevo albarán', 'bi-plus-lg') . ' y ' . $b('Añadir la foto del albarán', 'bi-image') . '.',
-            'Añade una línea por pieza y elige de dónde sale: <b>Hueco</b>, <b>Caja de impresas</b> o <b>Caja de pedido</b>. Para vaciar una caja entera, ' . $b('Toda la caja') . '.',
+            'Añade una línea por pieza y elige de dónde sale: <b>Hueco</b>, <b>Caja de pendientes</b> o <b>Caja de pedido</b>. Para vaciar una caja entera, ' . $b('Toda la caja') . '.',
             'Si al añadir te avisa «solo constan N», revisa el origen antes de seguir.',
             'Pulsa ' . $b('Confirmar salida') . '. Ahora sí se restan. ' . $total,
         ], 'Mientras está en borrador no resta nada. Si al confirmar avisa de piezas en negativo, casi siempre es un origen mal elegido: ' . $b('Reabrir para corregir') . ', cambia la línea y confirma de nuevo.'],
@@ -95,24 +101,24 @@
         ], 'No se puede confirmar con líneas sin pieza. Un borrador olvidado no descuadra, pero tampoco descuenta: repasa los borradores de vez en cuando.'],
 
         ['arreglos', 'deshacer', 'Me he liado moviendo y no sé qué he tocado', 'Has movido entre cajas y huecos y algo no cuadra.', [
-            'En ' . $a('piezas/ubicaciones/cajas', 'Impresas y de pedido') . ', abajo del todo, mira «Lo último que has movido»: cada traslado con hora, pieza, cuántas, de dónde y a dónde.',
+            'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ', abajo del todo, mira «Lo último que has movido»: cada traslado con hora, pieza, cuántas, de dónde y a dónde.',
             'Si uno sobra, ' . $b('Deshacer', 'bi-arrow-counterclockwise') . ': las piezas vuelven a donde estaban. ' . $sitio,
             'Alta de placa por error: en la bitácora, ' . $b('Quitar del inventario', 'bi-x-lg') . '. Albarán confirmado por error: ' . $b('Reabrir para corregir') . '.',
         ], 'Deshacer no quita el hueco que le dieras a una pieza al guardarla; eso se cambia desde el hueco.'],
 
         ['arreglos', 'rotura', 'Se rompe o se pierde una pieza', 'Ya estaba contada y ya no existe.', [
-            'Desde la caja o desde la ficha de la pieza pulsa ' . $b('', 'bi-dash-lg') . ' (baja), elige de dónde sale (hueco, impresas o pedido) y escribe el motivo. ' . $total,
+            'Desde la caja o desde la ficha de la pieza pulsa ' . $b('', 'bi-dash-lg') . ' (baja), elige de dónde sale (hueco, últimas impresas, pendientes o pedido) y escribe el motivo. ' . $total,
         ], 'De una caja no se puede dar de baja más de lo que hay en ella. Si la pieza estaba en el hueco, elige «hueco».'],
 
         ['arreglos', 'aparecen', 'Cuento y hay más (o menos) de lo que dice', 'Recuento a mano de un hueco.', [
             'Abre la ficha de la pieza (en ' . $a('piezas/existencias', 'Stock') . ').',
-            'Mira el desglose: total en grande y, en pequeño, hueco · impresas · pedido. Comprueba primero si las que faltan están en una caja.',
+            'Mira el desglose: total en grande y, en pequeño, hueco · últimas impresas · pendientes · pedido. Comprueba primero si las que faltan están en una caja.',
             'Si de verdad sobran o faltan, ' . $b('', 'bi-plus-lg') . ' alta o ' . $b('', 'bi-dash-lg') . ' baja con motivo «recuento». ' . $total,
         ], 'Antes de ajustar, mira si hay placas sin dar de alta o albaranes en borrador de esa pieza: suelen ser la diferencia.'],
 
         ['arreglos', 'descuadradas', 'Sale el aviso «piezas descuadradas»', 'Una caja o un hueco en negativo mientras hay piezas en otro sitio.', [
-            'Pulsa ' . $b('Cuadrar', 'bi-check2-square') . ' en ' . $a('piezas/ubicaciones/cajas', 'Impresas y de pedido') . '. Pasa piezas de donde sobran a donde faltan. ' . $sitio,
-            'Orden que sigue: si falta en impresas, del hueco y después de pedido; si falta en pedido, de impresas y después del hueco; si falta en el hueco, de impresas y después de pedido.',
+            'Pulsa ' . $b('Cuadrar', 'bi-check2-square') . ' en ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . '. Pasa piezas de donde sobran a donde faltan. ' . $sitio,
+            'Orden que sigue: si falta en últimas impresas, de pendientes y después del hueco; si falta en pendientes, del hueco y después de últimas impresas; si falta en pedido, de pendientes, últimas impresas y hueco; si falta en el hueco, de pendientes y después de últimas impresas. La caja de pedido, siempre la última.',
             'Luego comprueba la caja de pedido a ojo: es la que más importa que coincida.',
         ], null],
 
@@ -133,7 +139,8 @@
     <div class="fv-top">
         <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><a href="<?= site_url('piezas/existencias') ?>">Inventario</a><i class="bi bi-chevron-right"></i><span>Guía: cuadrar el stock</span></nav>
         <div class="fv-acciones">
-            <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="fv-gbtn"><i class="bi bi-box-seam"></i> Impresas y de pedido</a>
+            <a href="<?= site_url('piezas/ubicaciones/ultimas') ?>" class="fv-gbtn"><i class="bi bi-box-arrow-in-down"></i> Últimas impresas</a>
+            <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="fv-gbtn"><i class="bi bi-box-seam"></i> Pendientes y de pedido</a>
             <a href="<?= site_url('piezas/salidas') ?>" class="fv-gbtn"><i class="bi bi-receipt"></i> Albaranes</a>
             <a href="<?= site_url('piezas/existencias') ?>" class="fv-gbtn"><i class="bi bi-boxes"></i> Stock</a>
         </div>
@@ -149,8 +156,10 @@
         <div class="gs-flujo" aria-label="Recorrido de una pieza">
             <div class="gs-nodo n-placa"><i class="bi bi-printer"></i><b>Placa</b><small>copias − fallidas</small></div>
             <div class="gs-flecha"><span>dar de alta</span><i class="bi bi-arrow-right"></i></div>
+            <div class="gs-nodo n-caja"><i class="bi bi-box-arrow-in-down"></i><b>Últimas impresas</b><small>recién salidas</small></div>
+            <div class="gs-flecha"><span>repartir</span><i class="bi bi-arrow-right"></i></div>
             <div class="gs-cajas">
-                <div class="gs-nodo n-caja"><i class="bi bi-box-seam"></i><b>Caja de impresas</b><small>recién salidas</small></div>
+                <div class="gs-nodo n-caja"><i class="bi bi-box-seam"></i><b>Caja de pendientes</b><small>para guardar luego</small></div>
                 <div class="gs-nodo n-caja"><i class="bi bi-bag"></i><b>Caja de pedido</b><small>apartadas para Esther</small></div>
             </div>
             <div class="gs-flecha"><span>guardar</span><i class="bi bi-arrow-right"></i></div>
@@ -159,7 +168,7 @@
             <div class="gs-nodo n-fuera"><i class="bi bi-box-arrow-right"></i><b>Fuera</b><small>se la lleva alguien</small></div>
         </div>
         <div class="gs-reglas">
-            <div><b>Total = hueco + caja de impresas + caja de pedido.</b> Es la cifra grande que sale en todas las pantallas; la pequeña es la parte de esa pantalla.</div>
+            <div><b>Total = hueco + últimas impresas + pendientes + pedido.</b> Es la cifra grande que sale en todas las pantallas; la pequeña es la parte de esa pantalla.</div>
             <div><span class="gs-tag t-total">cambia el total</span> solo cuatro cosas: dar de alta una placa (y sus fallidas), una baja, un alta a mano y un albarán confirmado.</div>
             <div><span class="gs-tag t-sitio">solo cambia el sitio</span> todo lo demás: guardar en el hueco, cambiar de caja, meter en caja, mover de hueco, fijar el hueco de una pieza, cuadrar. Si el total cambia al mover, algo va mal.</div>
             <div><b>Cada pieza tiene un solo hueco</b>, aunque esté a 0. Lo de las cajas todavía no está en él.</div>
@@ -211,8 +220,9 @@
             <?php foreach ([
                 'Ninguna placa impresa sin dar de alta ni marcar como contada (' . $a('piezas/estadisticas', 'Estadísticas') . ' las cuenta).',
                 'Ningún albarán en borrador olvidado en ' . $a('piezas/salidas', 'Albaranes') . '.',
-                'En ' . $a('piezas/ubicaciones/cajas', 'Impresas y de pedido') . ' no sale el aviso de descuadradas; si sale, ' . $b('Cuadrar') . '.',
-                'La caja de impresas está casi vacía (lo impreso ya está en su hueco) y ninguna pieza dice «Sin hueco».',
+                'En ' . $a('piezas/ubicaciones/cajas', 'Pendientes y de pedido') . ' no sale el aviso de descuadradas; si sale, ' . $b('Cuadrar') . '.',
+                'No queda nada sin repartir en ' . $a('piezas/ubicaciones/ultimas', 'Últimas impresas') . '.',
+                'La caja de pendientes está casi vacía (lo impreso ya está en su hueco) y ninguna pieza dice «Sin hueco».',
                 'La caja de pedido coincide a ojo con lo que hay físicamente en ella.',
             ] as $i => $paso): ?>
                 <li><label><input type="checkbox" data-paso="repaso-<?= $i ?>"><span><?= $paso ?></span></label></li>

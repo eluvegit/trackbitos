@@ -193,10 +193,11 @@ class PiezaBuscador
         }
 
         $l[] = $s['total'] === 0 ? '📦 Agotada: 0 unidades' : '📦 ' . $this->unidades($s['total']) . ' en stock';
-        if ($s['impresas'] + $s['pedido'] > 0) {
+        if ($s['ultimas'] + $s['impresas'] + $s['pedido'] > 0) {
             $donde = array_filter([
                 $s['hueco'] > 0 ? "{$s['hueco']} " . ($p['codigo'] ? 'en su hueco' : 'sin colocar') : '',
-                $s['impresas'] > 0 ? "{$s['impresas']} en la caja de impresas" : '',
+                $s['ultimas'] > 0 ? "{$s['ultimas']} en últimas impresas" : '',
+                $s['impresas'] > 0 ? "{$s['impresas']} en la caja de pendientes" : '',
                 $s['pedido'] > 0 ? "{$s['pedido']} en la caja de pedido" : '',
             ]);
             $l[] = '      ' . implode(' · ', $donde);

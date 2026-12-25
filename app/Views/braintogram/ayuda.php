@@ -1,0 +1,242 @@
+<?= $this->extend('layouts/default') ?>
+<?= $this->section('content') ?>
+<?php
+    $css = static fn (string $f): string => base_url('assets/css/' . $f) . '?v=' . (@filemtime(FCPATH . 'assets/css/' . $f) ?: 1);
+    $a   = static fn (string $ruta, string $texto): string => '<a href="' . esc(site_url($ruta), 'attr') . '">' . esc($texto) . '</a>';
+
+    // id => [título, icono, cómo lo entiende, para qué, frases, conversación [quién, html], supuestos [si pasa esto, hace esto (html)]]
+    $temas = [
+        'compra' => ['Lista de la compra', 'bi-cart3', 'Lo interpreta la IA', 'Dicta lo que falta, quita algo, mira la lista o ponla a cero.',
+            ['Me falta leche, huevos y pan', 'Apunta lejía del Lidl', 'Quita la leche de la compra', 'Lista de la compra', 'Limpia la lista', 'Borra la lista del Lidl'],
+            [
+                ['yo', 'Me falta leche y pilas'],
+                ['bot', "🛒 <b>Ya tenías apuntado</b>\n<b>Mercadona</b>\n- Bacon\n\n➕ <b>Quieres añadir</b>\n<b>Mercadona</b>\n- Leche entera 1l\n- Pilas\n\n«sí» lo añade · «de cero» borra lo anterior y deja solo lo nuevo · «no» no toca nada"],
+                ['yo', 'Sí'],
+                ['bot', "✅ Apuntado: Leche entera 1l, Pilas.\n\n🛒 <b>Lista de la compra</b> (3)\n<b>Mercadona</b>\n- Bacon\n- Leche entera 1l\n- Pilas"],
+            ],
+            [
+                ['La lista está vacía', 'Lo apunta directamente y te la enseña.'],
+                ['Ya había cosas apuntadas', 'Te las enseña y espera: <b>«sí»</b> añade, <b>«de cero»</b> borra lo anterior de todos los súper y deja solo lo que acabas de dictar, <b>«no»</b> no toca nada.'],
+                ['Acabas de apuntar algo', 'Durante 15 minutos, lo siguiente que dictes entra sin volver a preguntar.'],
+                ['Dictas más sin haber contestado', 'No se pierde: lo junta con lo anterior y te vuelve a preguntar por todo.'],
+                ['Contestas más tarde', 'Un «sí» suelto solo vale justo después de la pregunta. Durante una hora puedes responder citando su mensaje; después, díctalo otra vez.'],
+                ['Está en el catálogo', 'Marca ese producto como que falta. Si encajan varios, elige tu favorito.'],
+                ['No está en el catálogo', 'Lo apunta suelto, en el súper que digas. Si no dices ninguno, en el primero de tu lista de supermercados.'],
+                ['Ya estaba apuntado', 'Te lo dice y no lo repite.'],
+                ['Dices una cantidad', 'En los productos del catálogo no se guarda, y te avisa. En los sueltos va junto al nombre: «Servilletas (2 paquetes)».'],
+                ['«Quita la leche de la compra»', 'La quita al momento, sin confirmar, y te enseña cómo queda. Si esperaba tu «sí», también la quita de lo dictado.'],
+                ['Quitas algo que puede ser varias cosas', 'Te pregunta cuál. Si no está en la lista, te lo dice.'],
+                ['«Limpia la lista» o «quita todo»', 'Te enseña lo que va a borrar, también lo ya marcado como comprado, y espera tu «sí». Si nombras un súper, solo ese.'],
+                ['Un súper está oculto', 'El bot no lo ve ni lo toca. Se cambia en ' . $a('compras/supermercados/gestionar', 'Ordenar y ocultar') . '.'],
+            ]],
+        'salidas' => ['Alguien se lleva piezas', 'bi-box-arrow-right', 'Lo interpreta la IA', 'Prepara un albarán en borrador. El stock no se toca hasta que dices «sí».',
+            ['Esther se lleva 3 brazos desnudos y un paño de cristo', 'Quita la lupa del albarán', 'Añade una lupa al albarán 12'],
+            [
+                ['yo', 'Esther se lleva 3 brazos desnudos y un paño de cristo'],
+                ['bot', "📋 <b>Albarán #12</b> · Esther · 4 unidades\n\n1. <b>3 ×</b> Brazos normales desnudos — caja de pendientes · quedarán 52\n2. <b>1 ×</b> Paño cristo — E2H8 · quedarán 4"],
+                ['yo', 'Los brazos son 4'],
+                ['bot', "📋 <b>Albarán #12</b> · Esther · 5 unidades\n…"],
+                ['yo', 'Sí'],
+                ['bot', "✅ <b>Albarán #12 confirmado</b>\nSalen 5 unidades · Esther."],
+            ],
+            [
+                ['«sí»', 'Confirma y resta las piezas del stock.'],
+                ['«no»', 'Descarta el borrador. El stock no se toca.'],
+                ['«deshacer»', 'Después de confirmar: las piezas vuelven a su sitio y el albarán, a borrador.'],
+                ['Quieres cambiar algo', '«los brazos son 4», «quita la 2», «añade una lupa», «es para Pintura», «la 1 es del hueco». Te lo enseña otra vez entero.'],
+                ['Sale una línea con ❓', 'No sabe qué pieza es. Acláralo o quítala: hasta entonces no se puede confirmar.'],
+                ['Contestas más tarde', 'Cita el mensaje del albarán, o di «… del albarán» (el último que te enseñó, hasta un día después) o «… del albarán 12».'],
+                ['Dices solo «quita la lupa»', 'Justo después de un albarán, va al albarán. El resto del tiempo, a la compra. Si dices «de la compra» o «del albarán», no hay confusión.'],
+                ['El albarán ya está confirmado', 'No se puede cambiar: responde antes «deshacer».'],
+                ['Salen más de las que constan', 'Avisa, pero te deja confirmar y la pieza queda en negativo.'],
+                ['Lo dejas a medias', 'Sigue en borrador en ' . $a('piezas/salidas', 'Albaranes') . '.'],
+                ['Más detalle', $a('piezas/ayuda/bot#salida', 'Ayuda del bot en Piezas') . '.'],
+            ]],
+        'piezas' => ['Consultar piezas', 'bi-puzzle', 'Buscar usa la IA; lo demás, al momento', 'Cuántas hay, dónde están, qué imprimir y qué huecos quedan.',
+            ['Busca la mochila', '¿Qué hay en el E1H2?', '¿Qué imprimo hoy?', 'Huecos libres'],
+            [
+                ['yo', 'Busca la mochila'],
+                ['bot', "🧩 <b>Mochila</b>\nAccesorios de ropa · S-84916\n📦 3 unidades en stock\n📍 Hueco <b>E1H2</b> (estuche E1, hueco H2)"],
+            ],
+            [
+                ['No sabes el nombre exacto', 'Vale uno aproximado, un sinónimo, la referencia, un hueco o una categoría.'],
+                ['Encuentra hasta 4 piezas', 'Una ficha con foto de cada una. Si son más, te da una lista.'],
+                ['«¿Qué imprimo?»', 'Lo que falta para pedidos y mínimos, por orden de urgencia.'],
+                ['«Huecos libres»', 'Los huecos de los estuches sin ninguna pieza asignada.'],
+                ['Más detalle', $a('piezas/ayuda/bot#buscar', 'Buscar') . ' · ' . $a('piezas/ayuda/bot#imprimir', 'Qué imprimir') . ' · ' . $a('piezas/ayuda/bot#huecos', 'Huecos libres') . '.'],
+            ]],
+        'calendario' => ['Calendario', 'bi-calendar3', 'Lo interpreta la IA', 'Consulta, crea, mueve y borra eventos de Google Calendar.',
+            ['¿Qué tengo mañana?', 'Dentista el jueves a las 10', 'Mueve el dentista al viernes a las 12', 'Borra el dentista'],
+            [
+                ['yo', 'Dentista el jueves a las 10'],
+                ['bot', "✅ Evento creado: Dentista\n📅 07/01/2027 a las 10:00 (60 min)\n⚠️ Ya tenías: Reunión a esa hora"],
+            ],
+            [
+                ['No dices la hora', 'Lo pone a las 09:00.'],
+                ['No dices cuánto dura', 'Una hora.'],
+                ['Ya tenías algo a esa hora', 'Lo crea igual y te avisa.'],
+                ['Mueves un evento sin decir la hora', 'Mantiene la hora y la duración que tenía.'],
+                ['Mueves o borras escribiendo', 'Lo hace al momento, sin preguntar.'],
+                ['Mueves o borras por audio', 'Te enseña qué ha entendido. Responde <b>«sí» citando ese mensaje</b>, el mismo día. Si no contestas, no hace nada.'],
+                ['Encajan varios eventos', 'No toca ninguno y te los enumera. Repítelo con más detalle.'],
+                ['No lo encuentra', 'Busca por palabras del título, desde ayer hasta dentro de 180 días.'],
+                ['Se acerca un evento', 'Te avisa él solo en la media hora anterior. Los de todo el día no avisan.'],
+            ]],
+        'recordatorios' => ['Recordatorios', 'bi-bell', 'Lo interpreta la IA', 'Consulta los avisos de Trackbitos: ITV, DNI, revisiones, coche, lentillas…',
+            ['¿Qué recordatorios tengo?', '¿Cuándo caduca el DNI?'],
+            [
+                ['yo', '¿Cuándo caduca el DNI?'],
+                ['bot', "📋 Recordatorios:\n- DNI (Documentación) — Quedan 4m"],
+            ],
+            [
+                ['Preguntas por uno', 'Busca en el título y en la categoría.'],
+                ['Quieres crear, cambiar o renovar uno', 'Desde el bot no se puede. Se hace en ' . $a('recordatorios', 'Recordatorios') . '.'],
+                ['Lo confundes con el calendario', 'Son cosas distintas: las citas con hora van al calendario; los trámites y revisiones, aquí.'],
+                ['Hay alguno para hoy o esta semana', 'Te manda él solo un resumen diario, con los que tienen activado el aviso.'],
+            ]],
+        'enlaces' => ['Guardar un enlace', 'bi-link-45deg', 'La IA le pone título', 'Pega o comparte un enlace: lo lee, le pone título, categorías y etiquetas, y lo guarda en Enlaces.',
+            [],
+            [
+                ['yo', 'https://ejemplo.com/lamparas para el salón'],
+                ['bot', "🔗 «Lámparas de papel hechas a mano»\n   https://ejemplo.com/lamparas\n   📂 Decoración\n   🏷 lámparas, papel\n\nResponde a este mensaje para añadir una nota."],
+            ],
+            [
+                ['Escribes algo junto al enlace', 'Se guarda como nota, y la IA la tiene en cuenta.'],
+                ['Respondes al enlace o a la confirmación', 'Tu respuesta se añade como nota. Si el título de la IA estaba sin confirmar, lo rehace con esa pista.'],
+                ['Ya lo tenías', 'Te lo dice y no lo duplica.'],
+                ['Mandas varios a la vez', 'Los guarda todos. Prepara 5 al momento y el resto en la próxima tanda.'],
+                ['La IA no le pone título', 'Se guarda igual y se lo pone más tarde.'],
+                ['El enlace es directo a una imagen', 'Va a Inspiración, no a Enlaces.'],
+                ['Quieres revisar lo que ha puesto', 'En ' . $a('enlaces/revision/filas', 'Enlaces › Revisión') . '.'],
+            ]],
+        'fotos' => ['Guardar una foto', 'bi-image', 'La clasifica la IA', 'Manda una imagen: la guarda en Inspiración con título, categorías y etiquetas.',
+            [],
+            [
+                ['yo', '🖼 <i>foto</i>'],
+                ['bot', "🖼 «Estantería de madera con plantas»\n   📂 Decoración\n   🏷 madera, plantas\n\nResponde a este mensaje para decirme para qué la quieres."],
+            ],
+            [
+                ['Escribes un pie de foto', 'Se guarda como nota. Si lleva un enlace, queda como fuente de la foto y además entra en Enlaces.'],
+                ['Respondes a la foto o a la confirmación', 'Tu respuesta se añade como nota.'],
+                ['Mandas un álbum', 'Guarda todas y contesta una sola vez. El pie vale para todas.'],
+                ['Ya la tenías', 'Te lo dice y no la duplica.'],
+                ['La mandas como archivo', 'También vale, y conserva la calidad. Máximo 20 MB.'],
+                ['Cambias el pie después de enviarla', 'No se guarda. Responde a la foto con la nota.'],
+                ['Quieres verlas', 'En ' . $a('inspiracion', 'Inspiración') . '.'],
+            ]],
+        'audio' => ['Hablarle por audio', 'bi-mic', 'Vale para todo lo que se escribe', 'Mantén pulsado el micrófono de Telegram y díselo igual que lo escribirías.',
+            [],
+            [
+                ['yo', '🎤 <i>audio</i>'],
+                ['bot', "🎤 «me falta pan y leche»\n\n✅ Apuntado: …"],
+            ],
+            [
+                ['Quieres saber qué ha entendido', 'La respuesta empieza siempre con lo que ha oído.'],
+                ['Ha entendido mal una cosa de la compra', '«Quita… de la compra» y sigue: no hace falta repetirlo todo.'],
+                ['Contestas «sí» por audio', 'Vale igual que escrito.'],
+                ['Respondes con un audio a un enlace o una foto', 'Se guarda como nota, ya pasado a texto.'],
+                ['Dura más de 5 minutos', 'No lo admite.'],
+            ]],
+    ];
+
+    $comandos = [
+        ['/hoy', 'Lo que tienes hoy en el calendario'],
+        ['/compra', 'La lista de la compra'],
+        ['/imprimir', 'Qué piezas imprimir'],
+        ['/huecos', 'Huecos libres en los estuches'],
+        ['/recordatorios', 'Todos los recordatorios'],
+        ['/ayuda', 'La chuleta con todas las frases. También vale escribir «ayuda»'],
+    ];
+
+    $problemas = [
+        ['Contesta «No he entendido la petición»', 'Dilo de otra forma. Si la frase era clara, repítela: también sale cuando falla la conexión con la IA.'],
+        ['Contesta «Ha fallado algo por dentro»', 'Debajo viene el error exacto. Cópialo: con eso se localiza.'],
+        ['Contesta «No he podido…»', 'Suele ser la IA, que no ha respondido. No se ha cambiado nada: repítelo.'],
+        ['No contesta nada', 'Mira en ' . $a('braintogram', 'Braintogram') . ' si ha llegado tu mensaje. Si no aparece, Telegram no está llegando a la web. Si aparece cortado, el chat no está autorizado o has pasado el límite.'],
+        ['Has mandado muchos mensajes seguidos', 'Admite 20 por minuto, y 120 fotos. Los que se pasan se ignoran sin avisar.'],
+        ['Un «sí» no hace nada', 'Ha pasado otro mensaje por medio. Responde citando el mensaje al que contestas.'],
+        ['Editas un mensaje ya enviado', 'El bot lo vuelve a atender como si fuera nuevo, salvo los que llevan enlace o foto. Es mejor escribir otro.'],
+        ['No sale el botón Menú', 'Hay que registrarlo una vez en el servidor con <code>php spark braintogram:menu</code>. Después, cierra y abre el chat.'],
+    ];
+?>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="<?= $css('ficha-variante.css') ?>">
+
+<div class="fv ab">
+    <div class="fv-top">
+        <nav class="fv-crumbs"><a href="<?= site_url('braintogram') ?>">Braintogram</a><i class="bi bi-chevron-right"></i><span>Ayuda</span></nav>
+    </div>
+
+    <div class="fv-hero">
+        <h1>Qué puedes pedirle al bot</h1>
+        <div class="fv-meta"><span>Escríbele o mándale un audio. Pulsa una frase para copiarla.</span></div>
+    </div>
+
+    <nav class="ab-indice" aria-label="Temas">
+        <?php foreach ($temas as $id => $t): ?><a href="#<?= $id ?>"><i class="bi <?= $t[1] ?>"></i><?= esc($t[0]) ?></a><?php endforeach; ?>
+        <a href="#menu"><i class="bi bi-list"></i>Botón Menú</a>
+        <a href="#problemas"><i class="bi bi-wrench-adjustable"></i>Si algo no va</a>
+    </nav>
+
+    <?php foreach ($temas as $id => [$titulo, $icono, $modo, $que, $frases, $chat, $supuestos]): ?>
+        <section class="fv-panel" id="<?= $id ?>">
+            <div class="fv-ph"><i class="bi <?= $icono ?> t3"></i><h3><?= esc($titulo) ?></h3><span class="der ab-modo"><?= esc($modo) ?></span></div>
+            <div class="ab-dos">
+                <div>
+                    <p class="ab-que"><?= esc($que) ?></p>
+                    <?php if ($frases): ?>
+                        <div class="ab-frases">
+                            <?php foreach ($frases as $f): ?>
+                                <button type="button" class="ab-frase" data-copiar="<?= esc($f, 'attr') ?>" title="Copiar"><span><?= esc($f) ?></span><i class="bi bi-copy"></i></button>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <div class="ab-chat ab-chat-sep" aria-label="Ejemplo de conversación">
+                        <?php foreach ($chat as [$quien, $html]): ?><div class="ab-<?= $quien ?>"><?= $html ?></div><?php endforeach; ?>
+                    </div>
+                </div>
+                <dl class="ab-resp">
+                    <?php foreach ($supuestos as [$pasa, $hace]): ?>
+                        <dt><?= esc($pasa) ?></dt><dd><?= $hace ?></dd>
+                    <?php endforeach; ?>
+                </dl>
+            </div>
+        </section>
+    <?php endforeach; ?>
+
+    <div class="ab-rej ab-rej-fin">
+        <section class="fv-panel" id="menu">
+            <div class="fv-ph"><i class="bi bi-list t3"></i><h3>Botón Menú</h3><span class="der ab-modo">Al momento, sin IA</span></div>
+            <p class="ab-que">Está junto a la caja de texto de Telegram. Al tocar un comando se envía solo.</p>
+            <dl class="ab-resp">
+                <?php foreach ($comandos as [$c, $que]): ?>
+                    <dt><?= esc($c) ?></dt><dd><?= esc($que) ?>.</dd>
+                <?php endforeach; ?>
+            </dl>
+            <p class="ab-que">Usarlo no hace perder un «sí» que tengas pendiente.</p>
+        </section>
+
+        <section class="fv-panel" id="problemas">
+            <div class="fv-ph"><i class="bi bi-wrench-adjustable t3"></i><h3>Si algo no va</h3></div>
+            <dl class="ab-prob">
+                <?php foreach ($problemas as [$pasa, $haz]): ?>
+                    <dt><?= esc($pasa) ?></dt><dd><?= $haz ?></dd>
+                <?php endforeach; ?>
+            </dl>
+        </section>
+    </div>
+</div>
+
+<style>
+    .ab-indice { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ab-indice a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--fv-border); border-radius: 8px; color: var(--fv-text-2); font-size: 13px; text-decoration: none; }
+    .ab-indice a:hover, .ab-indice a:focus-visible { background: var(--fv-hover); color: var(--fv-text); }
+    .ab-indice .bi { color: var(--fv-text-3); }
+    .ab-dos .ab-chat.ab-chat-sep { margin-top: 14px; }
+    .ab-rej.ab-rej-fin { margin-top: 0; }
+    .ab-resp dd b { color: var(--fv-text); font-weight: 500; }
+    .ab-resp a { color: var(--fv-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--fv-text-3); }
+</style>
+<?= $this->include('layouts/_ayuda_bot') ?>
+<?= $this->endSection() ?>

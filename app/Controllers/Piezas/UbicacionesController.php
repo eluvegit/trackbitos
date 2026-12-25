@@ -129,7 +129,7 @@ class UbicacionesController extends BaseController
                     'nombre' => trim(($familias[(int) $v['familia_id']]['nombre'] ?? '') . ' ' . $v['nombre']),
                     'stock'    => $desgloseSin[$vid]['hueco'],
                     'desglose' => $desgloseSin[$vid],
-                    'cajas'    => ['hueco' => 0, 'impresas' => $desgloseSin[$vid]['impresas'], 'pedido' => $desgloseSin[$vid]['pedido']],
+                    'cajas'    => ['hueco' => 0, 'ultimas' => $desgloseSin[$vid]['ultimas'], 'impresas' => $desgloseSin[$vid]['impresas'], 'pedido' => $desgloseSin[$vid]['pedido']],
                     'img'    => $imagenesSin[$vid] ?? null,
                 ];
             }
@@ -826,7 +826,7 @@ class UbicacionesController extends BaseController
             $t['nombre'] = $v ? trim(($familias[$v['familia_id']] ?? '') . ' ' . $v['nombre']) : '#' . $t['variante_id'];
             $hueco = $t['hueco_id'] !== null ? ($codigosHuecos[$t['hueco_id']] ?? 'hueco') : 'sin ubicación';
             foreach (['de', 'a'] as $k) {
-                $t[$k . '_txt'] = $t[$k] === 'hueco' ? $hueco : 'caja ' . $t[$k];
+                $t[$k . '_txt'] = $t[$k] === 'hueco' ? $hueco : ($t[$k] === 'ultimas' ? '' : 'caja ') . PiezaInventario::CAJAS_CORTO[$t[$k]];
             }
         }
         unset($t);
@@ -905,7 +905,7 @@ class UbicacionesController extends BaseController
 
         $this->inventario->salidaDeCaja($varianteId, $caja, $cantidad, $destinoId, $nota);
 
-        return redirect()->to($volver)->with('success', $cantidad . ' pieza(s) salen de la caja de ' . $caja . '.');
+        return redirect()->to($volver)->with('success', $cantidad . ' pieza(s) salen de la caja de ' . PiezaInventario::CAJAS_CORTO[$caja] . '.');
     }
 
     /** Da hueco a una pieza que no lo tiene; lo que tenga sin ubicación va con ella. */
@@ -948,7 +948,7 @@ class UbicacionesController extends BaseController
             }
         }
 
-        return redirect()->to($volver)->with('success', $uds . ' ud. de ' . $piezas . ' pieza(s) pasadas a la caja de ' . $caja . '.');
+        return redirect()->to($volver)->with('success', $uds . ' ud. de ' . $piezas . ' pieza(s) pasadas a la caja de ' . PiezaInventario::CAJAS_CORTO[$caja] . '.');
     }
 
     /** Buscador para meter en una caja: solo piezas con unidades fuera de las cajas. */
@@ -999,7 +999,7 @@ class UbicacionesController extends BaseController
 
         $this->inventario->meterEnCaja($varianteId, $caja, $cantidad);
 
-        return redirect()->to($volver)->with('success', $cantidad . ' pieza(s) metida(s) en la caja de ' . $caja . '.');
+        return redirect()->to($volver)->with('success', $cantidad . ' pieza(s) metida(s) en la caja de ' . PiezaInventario::CAJAS_CORTO[$caja] . '.');
     }
 
     public function moverDeCaja()
@@ -1017,7 +1017,7 @@ class UbicacionesController extends BaseController
 
         $this->inventario->cambiarDeCaja($varianteId, $de, $a, $cantidad);
 
-        return redirect()->to($volver)->with('success', $cantidad . ' pieza(s) pasada(s) a la caja de ' . $a . '.');
+        return redirect()->to($volver)->with('success', $cantidad . ' pieza(s) pasada(s) a la caja de ' . PiezaInventario::CAJAS_CORTO[$a] . '.');
     }
 
     private function variantesQueEncajan(string $q): array

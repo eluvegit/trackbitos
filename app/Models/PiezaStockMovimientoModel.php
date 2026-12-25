@@ -18,7 +18,7 @@ class PiezaStockMovimientoModel extends Model
 
     protected $allowedFields = [
         'variante_id', 'version_id', 'ubicacion_id', 'caja', 'origen', 'delta', 'motivo', 'nota',
-        'placa_id', 'placa_version_id', 'salida_id', 'creado_en', 'actualizado_en',
+        'placa_id', 'placa_version_id', 'linea_origen_id', 'salida_id', 'creado_en', 'actualizado_en',
     ];
 
     /** Stock actual de una variante: la suma de todos sus movimientos. */
@@ -52,7 +52,7 @@ class PiezaStockMovimientoModel extends Model
 
     /**
      * @param list<int> $varianteIds
-     * @return array<int, array{total:int, hueco:int, impresas:int, pedido:int}>
+     * @return array<int, array{total:int, hueco:int, ultimas:int, impresas:int, pedido:int}>
      */
     public function desglose(array $varianteIds = []): array
     {
@@ -64,7 +64,7 @@ class PiezaStockMovimientoModel extends Model
         $mapa = [];
         foreach ($q->findAll() as $fila) {
             $vid = (int) $fila['variante_id'];
-            $mapa[$vid] ??= ['total' => 0, 'hueco' => 0, 'impresas' => 0, 'pedido' => 0];
+            $mapa[$vid] ??= ['total' => 0, 'hueco' => 0, 'ultimas' => 0, 'impresas' => 0, 'pedido' => 0];
             $mapa[$vid][$fila['caja'] ?? 'hueco'] = (int) $fila['total'];
             $mapa[$vid]['total'] += (int) $fila['total'];
         }
@@ -89,6 +89,32 @@ class PiezaStockMovimientoModel extends Model
         $mapa = [];
         foreach ($q->findAll() as $fila) {
             $mapa[$fila['caja']][(int) $fila['variante_id']] = (int) $fila['total'];
+        }
+
+        return $mapa;
+    }
+
+    /**
+     * Líneas de placa de las que se ha sacado de últimas impresas más de lo
+     * que aportan ahora (se bajó su alta después de repartirlas).
+     *
+     * @param list<int> $varianteIds
+     * @return array<int, array<int,int>>  varianteId => (línea => unidades de más)
+     */
+    public function lineasEnNegativo(array $varianteIds = []): array
+    {
+        $q = $this->db->table($this->table)
+            ->select('variante_id, COALESCE(linea_origen_id, placa_version_id) AS linea, SUM(delta) AS n', false)
+            ->where('caja', 'ultimas')
+            ->where('COALESCE(linea_origen_id, placa_version_id) IS NOT NULL', null, false)
+            ->groupBy('variante_id, linea', false)->having('n <', 0);
+        if ($varianteIds !== []) {
+            $q->whereIn('variante_id', $varianteIds);
+        }
+
+        $mapa = [];
+        foreach ($q->get()->getResultArray() as $f) {
+            $mapa[(int) $f['variante_id']][(int) $f['linea']] = -(int) $f['n'];
         }
 
         return $mapa;

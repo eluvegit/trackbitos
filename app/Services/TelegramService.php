@@ -11,6 +11,41 @@ class TelegramService
 {
     private const MAX_PIE = 1024;
 
+    /** Botón «Menú» de Telegram. Los atiende Braintogram::atenderComando(); tras cambiarlos, `php spark braintogram:menu`. */
+    public const COMANDOS = [
+        'hoy'           => 'Qué tengo hoy',
+        'compra'        => 'Lista de la compra',
+        'imprimir'      => 'Qué piezas imprimir',
+        'huecos'        => 'Huecos libres',
+        'recordatorios' => 'Recordatorios',
+        'ayuda'         => 'Todo lo que puedes pedirme',
+    ];
+
+    /** Pone COMANDOS en el botón «Menú» de ese chat. Devuelve null si ha ido bien, o el error. */
+    public function registrarMenu(int $chatId): ?string
+    {
+        $token = env('braintogram.botToken');
+        if (!$token) {
+            return 'braintogram.botToken no está configurado en el .env.';
+        }
+
+        $comandos = [];
+        foreach (self::COMANDOS as $comando => $descripcion) {
+            $comandos[] = ['command' => $comando, 'description' => $descripcion];
+        }
+
+        try {
+            \Config\Services::curlrequest()->post("https://api.telegram.org/bot{$token}/setMyCommands", [
+                'json'    => ['commands' => $comandos, 'scope' => ['type' => 'chat', 'chat_id' => $chatId]],
+                'timeout' => 10,
+            ]);
+
+            return null;
+        } catch (\Throwable $e) {
+            return str_replace($token, '***', $e->getMessage());
+        }
+    }
+
     /**
      * Envía un mensaje de texto al chat indicado. Sin braintogram.botToken
      * configurado no hace nada (permite seguir probando sin bot real).

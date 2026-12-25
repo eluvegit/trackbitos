@@ -47,7 +47,7 @@
     $altaBaja = static function (int $idVar, array $f) use ($ubicaciones): string {
         $conHueco = !empty($f['variante']['hueco_predeterminado_id']);
         $d        = $f['desglose'];
-        $mover    = $d['hueco'] > 0 || $d['impresas'] > 0 || $d['pedido'] > 0
+        $mover    = $d['hueco'] > 0 || $d['ultimas'] > 0 || $d['impresas'] > 0 || $d['pedido'] > 0
             ? '<button type="button" class="fv-ibtn mover" title="Mover entre su hueco y las cajas"'
                 . stock_traslado_attrs($idVar, $f['nombre'], $d, $conHueco ? ($ubicaciones[$idVar][0] ?? '?') : null) . '><i class="bi bi-arrow-left-right"></i></button>'
             : '';
@@ -63,12 +63,15 @@
         $partes = [];
         if (!empty($ubicaciones[$idVar])) {
             $partes[] = '<i class="bi bi-geo-alt"></i> <span class="fv-mono">' . esc(implode(', ', $ubicaciones[$idVar])) . '</span>'
-                . ($d['impresas'] || $d['pedido'] ? ' ' . (int) $d['hueco'] : '');
+                . ($d['ultimas'] || $d['impresas'] || $d['pedido'] ? ' ' . (int) $d['hueco'] : '');
         } elseif ($d['hueco'] > 0) {
             $partes[] = '<span class="sin"><i class="bi bi-geo-alt"></i> Sin ubicación ' . (int) $d['hueco'] . '</span>';
         }
+        if ($d['ultimas']) {
+            $partes[] = '<i class="bi bi-box-arrow-in-down"></i> últimas impresas ' . (int) $d['ultimas'];
+        }
         if ($d['impresas']) {
-            $partes[] = '<i class="bi bi-box"></i> impresas ' . (int) $d['impresas'];
+            $partes[] = '<i class="bi bi-box"></i> pendientes ' . (int) $d['impresas'];
         }
         if ($d['pedido']) {
             $partes[] = '<i class="bi bi-box"></i> pedido ' . (int) $d['pedido'];

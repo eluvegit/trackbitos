@@ -74,7 +74,8 @@
                     <div class="grande" style="color: <?= $color[$estado] ?>" title="Todas las unidades que existen de esta pieza"><?= (int) $stock ?><small>ud. en total</small></div>
                     <dl class="fv-kv">
                         <div><dt><?= $hueco ? 'En su hueco <span class="fv-mono">' . esc($hueco['codigo']) . '</span>' : 'Sin ubicación' ?></dt><dd><?= (int) $desglose['hueco'] ?></dd></div>
-                        <div><dt>Caja de impresas</dt><dd><?= (int) $desglose['impresas'] ?></dd></div>
+                        <?php if ($desglose['ultimas']): ?><div><dt><a href="<?= site_url('piezas/ubicaciones/ultimas') ?>">Últimas impresas</a></dt><dd><?= (int) $desglose['ultimas'] ?></dd></div><?php endif; ?>
+                        <div><dt>Caja de pendientes</dt><dd><?= (int) $desglose['impresas'] ?></dd></div>
                         <div><dt>Caja de pedido</dt><dd><?= (int) $desglose['pedido'] ?></dd></div>
                         <div><dt>Mínimo</dt><dd><?= $minimo > 0 ? (int) $minimo : '—' ?></dd></div>
                     </dl>
@@ -84,8 +85,8 @@
                 <div class="fv-duo">
                     <button type="button" class="fv-btn"<?= stock_mov_attrs($idVar, $nombre, $desglose, 'alta', null, (bool) $hueco) ?>><i class="bi bi-plus-lg e-ok"></i><span>Dar de alta<small>Entran piezas</small></span></button>
                     <button type="button" class="fv-btn"<?= stock_mov_attrs($idVar, $nombre, $desglose, 'baja', null, (bool) $hueco) ?>><i class="bi bi-dash-lg e-bad"></i><span>Dar de baja<small>Salen o se rompen</small></span></button>
-                    <?php if ($desglose['hueco'] > 0 || $desglose['impresas'] > 0 || $desglose['pedido'] > 0): ?>
-                        <button type="button" class="fv-btn" style="grid-column: 1 / -1"<?= stock_traslado_attrs($idVar, $nombre, $desglose, $hueco['codigo'] ?? null) ?>><i class="bi bi-arrow-left-right t2"></i><span>Mover<small>Entre su hueco y las cajas de impresas / pedido, sin cambiar el total</small></span></button>
+                    <?php if ($desglose['hueco'] > 0 || $desglose['ultimas'] > 0 || $desglose['impresas'] > 0 || $desglose['pedido'] > 0): ?>
+                        <button type="button" class="fv-btn" style="grid-column: 1 / -1"<?= stock_traslado_attrs($idVar, $nombre, $desglose, $hueco['codigo'] ?? null) ?>><i class="bi bi-arrow-left-right t2"></i><span>Mover<small>Entre su hueco y las cajas, sin cambiar el total</small></span></button>
                     <?php endif; ?>
                 </div>
             </section>
@@ -237,7 +238,7 @@
                             <div class="pv-fila">
                                 <span class="exv-delta <?= $d < 0 ? 'e-bad' : 'e-ok' ?>"><?= $d > 0 ? '+' : '' ?><?= $d ?></span>
                                 <div class="pv-cuerpo">
-                                    <span class="exv-tipo"><?= esc($etiquetaMotivo[$m['motivo']] ?? $m['motivo']) ?><?php if (!empty($m['caja'])): ?> <span class="t3">· caja <?= esc($m['caja']) ?></span><?php endif; ?></span>
+                                    <span class="exv-tipo"><?= esc($etiquetaMotivo[$m['motivo']] ?? $m['motivo']) ?><?php if (!empty($m['caja'])): ?> <span class="t3">· caja <?= esc(\App\Services\PiezaInventario::CAJAS_CORTO[$m['caja']] ?? $m['caja']) ?></span><?php endif; ?></span>
                                     <div class="pv-sub">
                                         <span class="fv-mono"><?= esc($fecha ? date('d/m/Y H:i', strtotime($fecha)) : '—') ?></span>
                                         <?php if ($esPlaca && $m['placa_id']): ?>

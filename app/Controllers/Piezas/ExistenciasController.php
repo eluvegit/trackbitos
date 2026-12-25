@@ -107,7 +107,7 @@ class ExistenciasController extends BaseController
                 continue;
             }
 
-            $d      = $desglose[(int) $v['id']] ?? ['total' => 0, 'hueco' => 0, 'impresas' => 0, 'pedido' => 0];
+            $d      = $desglose[(int) $v['id']] ?? ['total' => 0, 'hueco' => 0, 'ultimas' => 0, 'impresas' => 0, 'pedido' => 0];
             $s      = $d['total'];
             $minimo = (int) ($v['stock_minimo'] ?? 0);
 
@@ -213,7 +213,7 @@ class ExistenciasController extends BaseController
             return redirect()->to(site_url('piezas/existencias'))->with('error', 'Esa variante no existe.');
         }
 
-        $desglose = $this->inventario->desglose([$id])[$id] ?? ['total' => 0, 'hueco' => 0, 'impresas' => 0, 'pedido' => 0];
+        $desglose = $this->inventario->desglose([$id])[$id] ?? ['total' => 0, 'hueco' => 0, 'ultimas' => 0, 'impresas' => 0, 'pedido' => 0];
         $stock    = $desglose['total'];
         $minimo   = (int) ($variante['stock_minimo'] ?? 0);
 
@@ -374,11 +374,11 @@ class ExistenciasController extends BaseController
         $huecoId    = (int) $this->request->getPost('ubicacion_id') ?: null;
 
         // De dónde sale una baja: del hueco de la pieza (o de lo que tiene
-        // sin ubicación) o de una de las dos cajas. Por defecto, el hueco.
+        // sin ubicación) o de una de las cajas. Por defecto, el hueco.
         // Una baja del hueco no lleva ubicación: se resta de donde viva la
         // pieza (PiezaStockMovimientoModel::reparto()).
         $origen = (string) $this->request->getPost('origen');
-        $caja   = $sentido === 'baja' && in_array($origen, ['impresas', 'pedido'], true) ? $origen : null;
+        $caja   = $sentido === 'baja' && isset(PiezaInventario::CAJAS[$origen]) ? $origen : null;
 
         if ($sentido === 'baja') {
             $huecoId = null;
@@ -396,7 +396,7 @@ class ExistenciasController extends BaseController
         if ($error === null && $caja !== null) {
             $hay = $this->inventario->desgloseDe($varianteId)[$caja];
             if ($cantidad > $hay) {
-                $error = 'En la caja de ' . $caja . ' solo hay ' . $hay . ' de esa pieza.';
+                $error = 'En «' . PiezaInventario::CAJAS[$caja] . '» solo hay ' . $hay . ' de esa pieza.';
             }
         }
         if ($error !== null) {
@@ -434,8 +434,8 @@ class ExistenciasController extends BaseController
     }
 
     /**
-     * Pasa unidades entre el hueco de la pieza y las cajas de impresas /
-     * pedido (modal común piezas/_modal_traslado_stock). Es lo mismo que
+     * Pasa unidades entre el hueco de la pieza y las cajas (últimas
+     * impresas, pendientes, pedido; modal común piezas/_modal_traslado_stock). Es lo mismo que
      * hacen los botones de Cajas: un par −n/+n que no cambia el total, y se
      * puede deshacer desde Cajas («Lo último que has movido»).
      */
@@ -449,8 +449,8 @@ class ExistenciasController extends BaseController
 
         $variante = $this->variantes->find($varianteId);
         $volver   = $this->volverA($variante ? $varianteId : null);
-        $sitios   = ['hueco', 'impresas', 'pedido'];
-        $nombres  = ['hueco' => 'su hueco', 'impresas' => 'la caja de impresas', 'pedido' => 'la caja de pedido'];
+        $nombres  = ['hueco' => 'su hueco', 'ultimas' => 'últimas impresas', 'impresas' => 'la caja de pendientes', 'pedido' => 'la caja de pedido'];
+        $sitios   = array_keys($nombres);
 
         $error = null;
         if (!$variante) {
@@ -484,7 +484,7 @@ class ExistenciasController extends BaseController
         $d = $this->inventario->desgloseDe($varianteId);
 
         return redirect()->to($volver)->with('success', $cantidad . ' pieza(s) pasada(s) de ' . $nombres[$de] . ' a ' . $nombres[$a]
-            . '. Ahora: hueco ' . $d['hueco'] . ' · impresas ' . $d['impresas'] . ' · pedido ' . $d['pedido'] . ' (total ' . $d['total'] . ', sin cambios).');
+            . '. Ahora: hueco ' . $d['hueco'] . ($d['ultimas'] ? ' · últimas impresas ' . $d['ultimas'] : '') . ' · pendientes ' . $d['impresas'] . ' · pedido ' . $d['pedido'] . ' (total ' . $d['total'] . ', sin cambios).');
     }
 
     /**

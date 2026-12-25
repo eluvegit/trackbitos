@@ -26,7 +26,7 @@ class SalidasController extends BaseController
     protected $helpers = ['url', 'form', 'piezas_imagenes'];
 
     private const MIMES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    private const ORIGENES = ['hueco' => 'Hueco', 'impresas' => 'Caja de impresas', 'pedido' => 'Caja de pedido'];
+    private const ORIGENES = ['hueco' => 'Hueco'] + PiezaInventario::CAJAS;
 
     private PiezaSalidaModel $salidas;
     private PiezaSalidaLineaModel $lineas;
@@ -251,7 +251,7 @@ class SalidasController extends BaseController
         $volver = site_url('piezas/salidas/' . $id);
         $salida = $this->salidas->find($id);
         $caja   = (string) $this->request->getPost('caja');
-        if (!$salida || $salida['estado'] !== 'borrador' || !in_array($caja, ['impresas', 'pedido'], true)) {
+        if (!$salida || $salida['estado'] !== 'borrador' || !isset(PiezaInventario::CAJAS[$caja])) {
             return redirect()->to($volver)->with('error', 'Solo se añaden líneas a un albarán en borrador.');
         }
 
@@ -267,7 +267,7 @@ class SalidasController extends BaseController
             $n += $p['cantidad'];
         }
 
-        return redirect()->to($volver)->with('success', $n . ' ud. de la caja de ' . $caja . ' añadidas.');
+        return redirect()->to($volver)->with('success', $n . ' ud. de «' . PiezaInventario::CAJAS[$caja] . '» añadidas.');
     }
 
     public function borrarLinea(int $lineaId)
@@ -432,7 +432,7 @@ class SalidasController extends BaseController
     private function disponibleEnCajas(int $salidaId): array
     {
         $enCajas = $this->inventario->stockEnCajas();
-        foreach ($this->lineas->where('salida_id', $salidaId)->whereIn('origen', ['impresas', 'pedido'])->findAll() as $l) {
+        foreach ($this->lineas->where('salida_id', $salidaId)->whereIn('origen', array_keys(PiezaInventario::CAJAS))->findAll() as $l) {
             if (isset($enCajas[$l['origen']][(int) $l['variante_id']])) {
                 $enCajas[$l['origen']][(int) $l['variante_id']] -= (int) $l['cantidad'];
             }
@@ -446,7 +446,7 @@ class SalidasController extends BaseController
         $imagenes = $this->miniaturas(array_keys($ids));
 
         $cajas = [];
-        foreach (['impresas', 'pedido'] as $caja) {
+        foreach (['pedido', 'ultimas', 'impresas'] as $caja) {
             $cajas[$caja] = [];
             foreach ($enCajas[$caja] ?? [] as $vid => $n) {
                 if ($n > 0 && isset($nombres[$vid])) {

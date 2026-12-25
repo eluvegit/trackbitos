@@ -57,10 +57,19 @@ class ClaudeService
                 . "de su título en 'busqueda' (no hace falta la fecha antigua, solo la nueva). Si piden borrar/"
                 . 'cancelar un evento, usa borrar_evento igual con una palabra clave. Si preguntan por una pieza del '
                 . 'taller (cuántas quedan, en qué hueco está, si la hay) o solo escriben su nombre o su referencia '
-                . "(S-12345), usa buscar_piezas. Usa la herramienta que "
+                . "(S-12345), usa buscar_piezas. Si dice que le faltan o que hay que comprar alimentos o cosas de casa, o "
+                . 'solo enumera productos de supermercado, usa apuntar_compra; las piezas del taller nunca van a la compra. '
+                . "Usa la herramienta que "
                 . 'corresponda a la petición; si el mensaje no tiene relación con ninguna de estas cosas, no uses '
-                . 'ninguna herramienta.',
-            'tools'    => array_merge($this->herramientas(), $conSalida ? [self::CORREGIR_SALIDA] : []),
+                . 'ninguna herramienta.'
+                . ($conSalida ? " IMPORTANTE: el usuario acaba de recibir un albarán de salida de piezas con líneas numeradas, y este "
+                    . "mensaje suele ser su respuesta. Si quita, añade, cambia o aclara algo ('quita la 2', 'añade una lupa', 'la 1 es "
+                    . "del hueco', 'es para pintura'), usa corregir_salida aunque no sepas a qué se refiere: tú no ves el albarán, así que "
+                    . 'no pidas aclaraciones. Las herramientas de la compra, solo si nombra comida o productos de casa.' : ''),
+            // Tras un albarán, «quita la lupa» va siempre por el albarán, no por la compra
+            'tools'    => $conSalida
+                ? [...array_values(array_filter($this->herramientas(), static fn (array $h) => $h['name'] !== 'quitar_compra')), self::CORREGIR_SALIDA]
+                : $this->herramientas(),
             'messages' => [
                 ['role' => 'user', 'content' => $texto],
             ],
@@ -438,6 +447,38 @@ class ClaudeService
                         'consulta' => ['type' => 'string', 'description' => 'Lo que busca, con sus palabras y todos los detalles que dé (color, tipo, referencia, hueco, si está agotada)'],
                     ],
                     'required' => ['consulta'],
+                ],
+            ],
+            [
+                'name'        => 'apuntar_compra',
+                'description' => "Apunta en la lista de la compra lo que falta en casa (comida, bebida, limpieza, higiene, mascota...). Ej. "
+                    . "'me falta leche, huevos y pan', 'apunta lejía en CashDian', 'hay que comprar papel higiénico'. NO es para piezas del "
+                    . 'taller, ni para quitar cosas de la lista.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'quitar_compra',
+                'description' => "Quita uno o varios productos concretos de la lista de la compra. Ej. 'quita la leche', 'borra los huevos y el "
+                    . "pan de la lista', 'la lejía no hace falta'. Para vaciarla entera es limpiar_compra.",
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'consultar_compra',
+                'description' => "Enseña lo que hay apuntado en la lista de la compra. Ej. 'qué tengo que comprar', 'qué me falta del Mercadona'.",
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => ['supermercado' => ['type' => 'string', 'description' => 'Solo si lo nombra. Vacío para todos']],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'limpiar_compra',
+                'description' => "Vacía ENTERA la lista de la compra. Ej. 'limpia la lista', 'pon la compra a cero', 'borra la lista del Lidl'. "
+                    . "NO es para quitar un producto suelto ('quita la leche'): eso es quitar_compra.",
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => ['supermercado' => ['type' => 'string', 'description' => 'Solo si lo nombra. Vacío para todos']],
+                    'required'   => [],
                 ],
             ],
         ];

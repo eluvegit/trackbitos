@@ -4,7 +4,7 @@
 
 <?php
     $titulos = [
-        'impresas' => ['Caja de impresas', 'bi-box-seam', 'Recién impresas, pendientes de guardar en su hueco.'],
+        'impresas' => ['Caja de pendientes', 'bi-box-seam', 'Ya impresas, pendientes de guardar en su hueco o de decidir a dónde van.'],
         'pedido'   => ['Caja de pedido', 'bi-bag', 'Apartadas para lo que ha pedido Esther: se las llevan o vuelven a su hueco.'],
     ];
 ?>
@@ -15,7 +15,7 @@
     <span class="text-muted">/</span>
     <a href="<?= site_url('piezas/ubicaciones') ?>" class="text-decoration-none text-muted fw-normal">Estuches</a>
     <span class="text-muted">/</span>
-    <strong class="fw-semibold">Impresas y de pedido</strong>
+    <strong class="fw-semibold">Pendientes y de pedido</strong>
     <a href="<?= site_url('piezas/ubicaciones/cajas?nueva=1') ?>" class="btn btn-sm btn-outline-secondary ms-auto" title="Ir a la vista nueva"><i class="bi bi-arrow-left-right"></i> Vista nueva</a>
 </h5>
 
@@ -106,7 +106,7 @@
                                                 <i class="bi bi-arrow-down-square"></i>
                                             </button>
                                             <button type="submit" formaction="<?= site_url('piezas/ubicaciones/cajas/cambiar') ?>" formnovalidate
-                                                class="btn btn-sm btn-outline-secondary" title="Pasar a la caja de <?= $caja === 'impresas' ? 'pedido' : 'impresas' ?>">
+                                                class="btn btn-sm btn-outline-secondary" title="Pasar a la caja de <?= $caja === 'impresas' ? 'pedido' : 'pendientes' ?>">
                                                 <i class="bi <?= $caja === 'impresas' ? 'bi-bag' : 'bi-box-seam' ?>"></i>
                                             </button>
                                         </form>

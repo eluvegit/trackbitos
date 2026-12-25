@@ -11,6 +11,7 @@
         <div class="fv-acciones">
             <a class="fv-gbtn" href="<?= site_url('compras/supermercados/nuevo') ?>"><i class="bi bi-plus-lg"></i>Nuevo</a>
             <a class="fv-gbtn" href="<?= site_url('compras/supermercados/gestionar') ?>"><i class="bi bi-sliders"></i>Ordenar y ocultar</a>
+            <a class="fv-gbtn" href="<?= site_url('braintogram/ayuda') ?>#compra" title="Llevar la lista desde Telegram"><i class="bi bi-telegram"></i>Desde el bot</a>
             <span class="fv-vsep"></span>
             <a class="fv-gbtn" href="<?= site_url('compras') ?>?nueva=0"><i class="bi bi-arrow-left-right"></i>Clásica</a>
         </div>

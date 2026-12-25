@@ -3,9 +3,8 @@
 namespace App\Controllers;
 
 use App\Models\BraintogramMensajeModel;
-use App\Models\CompraCompradoModel;
-use App\Models\CompraFaltanteModel;
 use App\Models\RecordatorioModel;
+use App\Services\CompraBot;
 use App\Services\EnlacesEntrada;
 use App\Services\EnlacesPropuestas;
 use App\Services\InspiracionServicio;
@@ -25,6 +24,38 @@ class Braintogram extends BaseController
     private const AUDIO_MAX_SEGUNDOS = 300;
     private const PIDE_CONFIRMAR = 'Responde «sí» a este mensaje para confirmarlo.';
     private const NO_ENTENDIDO = '🤔 No he entendido la petición. Prueba a decírmelo de otra forma.';
+    /** Chuleta de «ayuda»: todos los casos, uno por línea y muy cortos. Al añadir una capacidad al bot, añadirla aquí. */
+    private const AYUDA = <<<'TXT'
+        🛒 *Compra*
+        «me falta leche y pan» → apunta
+        «lejía del Lidl» → en ese súper
+        «quita la leche de la compra»
+        «lista de la compra» → la enseña
+        «limpia la lista» · «borra la lista del Lidl»
+        Si ya había cosas: «sí» añade · «de cero» deja solo lo nuevo · «no»
+
+        📦 *Salidas de piezas*
+        «Esther se lleva 3 brazos» → albarán
+        «sí» confirma · «no» descarta · «deshacer»
+        «los brazos son 4» · «es para Pintura» · «la 1 es del hueco»
+        «quita la lupa del albarán» · «añade una lupa al albarán 12»
+
+        🧩 *Piezas*
+        «busca la mochila» · «qué hay en el E1H2»
+        «qué imprimo» · «huecos libres»
+
+        📅 *Calendario*
+        «qué tengo mañana» · «dentista el jueves a las 10»
+        «mueve el dentista al viernes» · «borra el dentista»
+
+        🔔 *Recordatorios*
+        «qué recordatorios tengo» · «cuándo caduca el DNI»
+
+        🔗 *Enlace* → a Enlaces · 🖼 *Foto* → a Inspiración
+        Respóndeles para añadir una nota
+
+        🎤 Todo vale también por audio
+        TXT;
 
     public function __construct()
     {
@@ -177,16 +208,16 @@ class Braintogram extends BaseController
         }
 
         // A partir de aquí: secret válido + chat autorizado + dentro del rate
-        // limit. Aquí es donde más adelante se llamará a la IA para generar
-        // la respuesta real; de momento solo hay una regla fija ("lista de
-        // la compra" -> faltantes de Mercadona) y NO_ENTENDIDO por defecto,
-        // para validar que el ida-y-vuelta con Telegram funciona.
+        // limit. Primero lo que contesta a algo pendiente (confirmaciones, comandos,
+        // compra, albarán) y, si no va de eso, generarRespuesta().
         if ($chatId !== null) {
             $confirmado = $this->ordenConfirmada($citado, $nota);
             try {
                 $respuesta = $confirmado !== null
                     ? $this->generarRespuesta($confirmado)
-                    : $this->atenderSalida($citado, $nota, (int) $chatId)
+                    : $this->atenderComando($nota)
+                        ?? (new CompraBot())->atender((int) $chatId, $citado !== null ? (string) ($citado['text'] ?? '') : null, $nota)
+                        ?? $this->atenderSalida($citado, $nota, (int) $chatId)
                         ?? $this->generarRespuesta($parsed['texto'], $eco !== '', (int) $chatId);
             } catch (\Throwable $e) {
                 log_message('error', 'Braintogram: {e}', ['e' => (string) $e]);
@@ -500,6 +531,34 @@ class Braintogram extends BaseController
         return $texto;
     }
 
+    /**
+     * «ayuda» y los comandos del botón Menú de Telegram (TelegramService::COMANDOS),
+     * sin IA. Null si el mensaje no es ninguno. Va antes que atenderSalida para
+     * que consultar algo no haga olvidar el albarán que está por confirmar.
+     *
+     * @return string|list<array{texto:string, foto:?string}>|null
+     */
+    private function atenderComando(string $nota): string|array|null
+    {
+        if (preg_match('/^\W*(?:ayuda|opciones|comandos)\W*$/iu', $nota) === 1) {
+            return str_replace("\r", '', self::AYUDA);
+        }
+        if (preg_match('~^/([a-z]+)(?:@\w+)?$~i', $nota, $m) !== 1) {
+            return null;
+        }
+        $hoy = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid')))->format('Y-m-d');
+
+        return match (strtolower($m[1])) {
+            'ayuda', 'start', 'help' => str_replace("\r", '', self::AYUDA),
+            'hoy'           => $this->consultarEventosYResponder(['fecha_desde' => $hoy, 'fecha_hasta' => $hoy]),
+            'compra'        => (new CompraBot())->texto(),
+            'imprimir'      => (new \App\Services\PiezaQueImprimir())->responder(),
+            'huecos'        => (new \App\Services\PiezaBuscador())->huecosLibres(),
+            'recordatorios' => $this->consultarRecordatoriosYResponder([]),
+            default         => null,
+        };
+    }
+
     private function ordenConfirmada(?array $citado, string $nota): ?string
     {
         $texto = (string) ($citado['text'] ?? '');
@@ -590,6 +649,40 @@ class Braintogram extends BaseController
     {
         if ($chatId !== null && $id !== null) {
             cache()->save('braintogram_salida_' . $chatId, $id, HOUR);
+            cache()->save('braintogram_salida_ultima_' . $chatId, $id, DAY); // para «… del albarán»
+        }
+    }
+
+    /**
+     * «Quita la leche de la compra» → 'compra'; «quita la lupa del albarán 12» →
+     * 12 (0 si no dice cuál: el último que se enseñó); null si no lo dice.
+     * Vaciar la lista entera («quita todo de la lista») no entra aquí: pide confirmación.
+     */
+    private function sitioExplicito(string $texto): string|int|null
+    {
+        if (preg_match('/^\W*(?:qu[ií]t|b[oó]rr|elim[ií]n|s[aá]c|añ[aá]d|p[oó]n|c[aá]mbi)\w*\s.+\s(?:del|al|en\s+el)\s+albar[aá]n(?:\s*(?:n[uú]mero\s*)?#?\s*(\d+))?\W*$/iu', $texto, $m) === 1) {
+            return (int) ($m[1] ?? 0);
+        }
+        if (preg_match('/^\W*(?:qu[ií]t|b[oó]rr|elim[ií]n|s[aá]c)\w*\s+(.+?)\s+de\s+(?:la|mi)\s+(?:lista(?:\s+de\s+la\s+compra)?|compra)\W*$/iu', $texto, $m) === 1
+            && preg_match('/^(?:tod[oa]s?\b.*|(?:(?:la|mi)\s+)?lista|.*\b(?:cita|evento|recordatorio)\b.*)$/iu', $m[1]) !== 1) {
+            return 'compra';
+        }
+
+        return null;
+    }
+
+    /** @param 'apuntar'|'quitar' $que */
+    private function cambiarCompra(string $que, string $texto, ?int $chatId): string
+    {
+        if ($chatId === null) {
+            return self::NO_ENTENDIDO;
+        }
+        set_time_limit(180);
+        ignore_user_abort(true);
+        try {
+            return (new CompraBot())->{$que}($chatId, $texto);
+        } catch (\RuntimeException $e) {
+            return '⚠️ No he podido cambiar la lista. ' . $e->getMessage();
         }
     }
 
@@ -626,8 +719,9 @@ class Braintogram extends BaseController
             return self::NO_ENTENDIDO;
         }
 
-        if (preg_match('/lista\s+de\s+la\s+compra/i', $texto) === 1) {
-            return $this->textoListaCompra('Mercadona');
+        // Solo pedir verla: «limpia la lista de la compra» o «apunta pan en la lista…» lo decide la IA.
+        if (preg_match('/^\W*(?:(?:dime|dame|ver|pásame|enséñame|muéstrame|cuál|qué|hay|tengo|es|en|la|mi)\s+)*lista\s+de\s+la\s+compra\W*$/iu', $texto) === 1) {
+            return (new CompraBot())->texto();
         }
 
         // Solo la frase suelta: «huecos libres mañana» es del calendario y lo decide la IA.
@@ -637,6 +731,18 @@ class Braintogram extends BaseController
 
         if (preg_match('/^\W*qu[eé]\s+(?:imprimo|imprimimos|(?:hay\s+que|tengo\s+que|toca|puedo)\s+imprimir)(?:\s+(?:hoy|ahora|mañana))?\W*$/iu', $texto) === 1) {
             return (new \App\Services\PiezaQueImprimir())->responder();
+        }
+
+        // Dicho con todas las letras («… de la compra», «… del albarán») no se deja a la IA.
+        $sitio = $this->sitioExplicito($texto);
+        if ($sitio === 'compra') {
+            return $this->cambiarCompra('quitar', $texto, $chatId);
+        }
+        if ($sitio !== null) {
+            $id = $sitio ?: (int) cache('braintogram_salida_ultima_' . $chatId);
+
+            return $id > 0 ? $this->corregirSalida($id, $texto, $chatId)
+                : '🤔 No sé de qué albarán hablas. Dime el número («quita la lupa del albarán 12») o responde citando su mensaje.';
         }
 
         $accion = (new \App\Services\ClaudeService())->interpretar($texto, $this->salidaReciente !== null);
@@ -659,6 +765,11 @@ class Braintogram extends BaseController
             'que_imprimir'            => (new \App\Services\PiezaQueImprimir())->responder(),
             'huecos_libres'           => (new \App\Services\PiezaBuscador())->huecosLibres(),
             'buscar_piezas'           => $this->buscarPiezasYResponder($accion['input']),
+            'apuntar_compra'          => $this->cambiarCompra('apuntar', $texto, $chatId),
+            'quitar_compra'           => $this->cambiarCompra('quitar', $texto, $chatId),
+            'consultar_compra'        => (new CompraBot())->texto(trim((string) ($accion['input']['supermercado'] ?? ''))),
+            'limpiar_compra'          => $chatId === null ? self::NO_ENTENDIDO
+                : (new CompraBot())->pedirLimpiar($chatId, trim((string) ($accion['input']['supermercado'] ?? ''))),
             default                   => self::NO_ENTENDIDO,
         };
     }
@@ -924,57 +1035,6 @@ class Braintogram extends BaseController
     }
 
     /**
-     * Productos marcados como faltantes de un supermercado (por nombre) que
-     * todavía no están marcados como comprados, formateados como texto listo
-     * para enviar por Telegram.
-     */
-    private function textoListaCompra(string $nombreSupermercado): string
-    {
-        $productos = $this->faltantesPorSupermercado($nombreSupermercado);
-
-        if (empty($productos)) {
-            return "No falta nada de {$nombreSupermercado} 🛒";
-        }
-
-        $lineas = array_map(static fn (array $p) => '- ' . $p['nombre'], $productos);
-
-        return "Lista de la compra ({$nombreSupermercado}):\n" . implode("\n", $lineas);
-    }
-
-    /**
-     * @return array<int, array{producto_id: int, nombre: string}>
-     */
-    private function faltantesPorSupermercado(string $nombreSupermercado): array
-    {
-        $faltanteModel = new CompraFaltanteModel();
-
-        $faltantes = $faltanteModel
-            ->select('compra_faltantes.producto_id, compra_productos.nombre')
-            ->join('compra_productos', 'compra_productos.id = compra_faltantes.producto_id')
-            ->join('compra_supermercados', 'compra_supermercados.id = compra_productos.supermercado_id')
-            ->where('compra_supermercados.nombre', $nombreSupermercado)
-            ->orderBy('compra_productos.nombre', 'ASC')
-            ->findAll();
-
-        if (empty($faltantes)) {
-            return [];
-        }
-
-        $ids = array_column($faltantes, 'producto_id');
-
-        $compradoModel = new CompraCompradoModel();
-        $idsComprados  = array_column(
-            $compradoModel->select('producto_id')->whereIn('producto_id', $ids)->findAll(),
-            'producto_id'
-        );
-
-        return array_values(array_filter(
-            $faltantes,
-            static fn (array $p) => !in_array($p['producto_id'], $idsComprados, true)
-        ));
-    }
-
-    /**
      * Envía la respuesta por Telegram. Delega en TelegramService (compartido
      * con el comando spark de recordatorios) para no duplicar la llamada a
      * sendMessage; cualquier fallo queda solo logueado ahí, nunca debe romper
@@ -1106,6 +1166,12 @@ class Braintogram extends BaseController
             'pager'       => $this->model->pager,
             'webhookUrl'  => site_url('braintogram/webhook'),
         ]);
+    }
+
+    /** Todos los comandos y supuestos del bot. Al añadirle una capacidad, explicarla en esa vista. */
+    public function ayuda()
+    {
+        return view('braintogram/ayuda');
     }
 
     public function ver(int $id)

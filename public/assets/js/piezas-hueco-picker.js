@@ -464,5 +464,6 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { mejorarTodo(); });
     else mejorarTodo();
 
-    window.PzHuecos = { abrir: abrir, sync: sync, mejorar: mejorarTodo };
+    // refrescar: tras colocar algo sin recargar, el próximo panel pide el mapa otra vez.
+    window.PzHuecos = { abrir: abrir, sync: sync, mejorar: mejorarTodo, refrescar: function () { mapa = null; cargando = null; } };
 })();

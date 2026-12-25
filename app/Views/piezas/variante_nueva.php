@@ -869,7 +869,8 @@ $colorStockFv = ['cero' => 'var(--fv-bad)', 'bajo' => 'var(--fv-warn)', 'ok' => 
                                 En su hueco <a class="fv-mono" href="<?= site_url('piezas/ubicaciones/huecos/' . $existencias['hueco']['id']) ?>"><?= esc($existencias['hueco']['codigo']) ?></a>
                             <?php else: ?>Sin ubicación<?php endif; ?>
                         </dt><dd><?= (int) $existencias['desglose']['hueco'] ?></dd></div>
-                        <div><dt><a href="<?= site_url('piezas/ubicaciones/cajas') ?>">Caja de impresas</a></dt><dd><?= (int) $existencias['desglose']['impresas'] ?></dd></div>
+                        <?php if ($existencias['desglose']['ultimas']): ?><div><dt><a href="<?= site_url('piezas/ubicaciones/ultimas') ?>">Últimas impresas</a></dt><dd><?= (int) $existencias['desglose']['ultimas'] ?></dd></div><?php endif; ?>
+                        <div><dt><a href="<?= site_url('piezas/ubicaciones/cajas') ?>">Caja de pendientes</a></dt><dd><?= (int) $existencias['desglose']['impresas'] ?></dd></div>
                         <div><dt><a href="<?= site_url('piezas/ubicaciones/cajas') ?>">Caja de pedido</a></dt><dd><?= (int) $existencias['desglose']['pedido'] ?></dd></div>
                         <div><dt>Mínimo</dt><dd><?= $existencias['minimo'] > 0 ? (int) $existencias['minimo'] : '—' ?></dd></div>
                     </dl>

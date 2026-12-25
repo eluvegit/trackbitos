@@ -13,7 +13,7 @@
             [
                 'Vale el nombre aproximado, un sinónimo, la referencia, un hueco o una categoría.',
                 'Hasta 4 piezas, una ficha con foto de cada una. Si son más, una lista: concreta y te enseña la ficha.',
-                'Si hay unidades en las cajas de impresas o de pedido, lo dice aparte.',
+                'Si hay unidades en últimas impresas, pendientes o pedido, lo dice aparte.',
             ]],
         'imprimir' => ['Qué imprimir', 'bi-printer', 'Lo que falta para pedidos y mínimos, por orden de urgencia.', true,
             ['¿Qué imprimo hoy?', '¿Qué hay que imprimir?'],
@@ -35,6 +35,7 @@
     $respuestas = [
         ['«sí»', 'Confirma el albarán y resta las piezas del stock. Avisa de lo que queda bajo mínimo.'],
         ['«los brazos son 4», «quita la 2», «añade una lupa»', 'Cambia la lista y te la vuelve a enseñar entera.'],
+        ['«quita la lupa del albarán», «añade una lupa al albarán 12»', 'Lo mismo, pero en cualquier momento y sin citar el mensaje. Sin número, es el último que te enseñó (hasta un día después).'],
         ['«es para Pintura»', 'Pone o cambia quién se las lleva.'],
         ['«la 1 es del hueco»', 'Cambia de dónde sale.'],
         ['«no»', 'Descarta el borrador. El stock no se toca.'],
@@ -54,6 +55,7 @@
     <div class="fv-top">
         <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><a href="<?= site_url('piezas/ayuda') ?>">Ayuda</a><i class="bi bi-chevron-right"></i><span>Bot de Telegram</span></nav>
         <div class="fv-acciones">
+            <a href="<?= site_url('braintogram/ayuda') ?>" class="fv-gbtn"><i class="bi bi-telegram"></i> Todo lo del bot</a>
             <a href="<?= site_url('piezas/salidas') ?>" class="fv-gbtn"><i class="bi bi-receipt"></i> Albaranes</a>
             <a href="<?= site_url('piezas/existencias') ?>" class="fv-gbtn"><i class="bi bi-boxes"></i> Stock</a>
         </div>
@@ -84,7 +86,7 @@
             <div>
                 <div class="ab-chat" aria-label="Ejemplo de conversación">
                     <div class="ab-yo">Esther se lleva 3 brazos desnudos, un paño de cristo y un sombrero</div>
-                    <div class="ab-bot"><?= "📋 <b>Albarán #12</b> · Esther · 5 unidades\n\n1. <b>3 ×</b> Brazos normales desnudos — caja de impresas · quedarán 52\n2. <b>1 ×</b> Paño cristo — E2H8 · quedarán 4\n3. ❓ <b>1 ×</b> sombrero → ¿Sombrero pañuelo nazareno / Sombrero invierno?" ?></div>
+                    <div class="ab-bot"><?= "📋 <b>Albarán #12</b> · Esther · 5 unidades\n\n1. <b>3 ×</b> Brazos normales desnudos — caja de pendientes · quedarán 52\n2. <b>1 ×</b> Paño cristo — E2H8 · quedarán 4\n3. ❓ <b>1 ×</b> sombrero → ¿Sombrero pañuelo nazareno / Sombrero invierno?" ?></div>
                     <div class="ab-yo">El de nazareno</div>
                     <div class="ab-bot"><?= "📋 <b>Albarán #12</b> · Esther · 5 unidades\n…\n3. <b>1 ×</b> Sombrero pañuelo nazareno — caja de pedido · quedarán 0" ?></div>
                     <div class="ab-yo">Sí</div>
@@ -93,7 +95,7 @@
             </div>
         </div>
         <ul class="ab-notas">
-            <li><b>De dónde salen:</b> primero de la caja de pedido, luego de la de impresas y por último del hueco. Si es otro sitio, dilo: «3 brazos del hueco».</li>
+            <li><b>De dónde salen:</b> primero de la caja de pedido, luego de la de pendientes, después de últimas impresas y por último del hueco. Si es otro sitio, dilo: «3 brazos del hueco».</li>
             <li><b>❓ es una duda:</b> hasta que la aclares o la quites, no se puede confirmar.</li>
             <li><b>Si salen más de las que constan,</b> avisa pero te deja confirmar, y la pieza queda en negativo.</li>
             <li><b>Es un albarán normal:</b> si lo dejas a medias, sigue en borrador en <?= $a('piezas/salidas', 'Albaranes') ?>.</li>
@@ -128,48 +130,6 @@
     </div>
 </div>
 
-<style>
-    .ab-rej { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
-    .ab-dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
-    .ab .fv-panel { scroll-margin-top: 80px; min-width: 0; }
-    .ab-modo { color: var(--fv-text-3); font-size: 12px; }
-    .ab-que { margin: 0 0 12px; font-size: 14px; color: var(--fv-text-2); }
-    .ab-que b, .ab-notas b { color: var(--fv-text); font-weight: 500; }
-    .ab h4 { margin: 20px 0 8px; font-size: 13px; font-weight: 600; color: var(--fv-text); }
-    .ab-frases { display: grid; gap: 2px; margin: 0 -8px; }
-    .ab .ab-frase { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 6px; background: none; color: var(--fv-text); font-size: 14px; text-align: left; }
-    .ab .ab-frase:hover, .ab .ab-frase:focus-visible { background: var(--fv-hover); }
-    .ab-frase span { flex: 1; min-width: 0; }
-    .ab-frase .bi { color: var(--fv-text-3); font-size: 13px; }
-    .ab-frase.copiada .bi { color: var(--fv-ok); }
-    .ab-chat { display: grid; gap: 8px; margin: 14px 0 0; padding: 12px; border-radius: 10px; background: var(--fv-inset); font-size: 13px; line-height: 1.5; }
-    .ab-dos .ab-chat { margin-top: 0; }
-    .ab-bot, .ab-yo { max-width: 92%; padding: 8px 11px; border-radius: 10px; overflow-wrap: anywhere; }
-    .ab-bot { justify-self: start; white-space: pre-line; background: var(--fv-raised); color: var(--fv-text-2); }
-    .ab-bot b { color: var(--fv-text); font-weight: 600; }
-    .ab-yo { justify-self: end; border: 1px solid var(--fv-border-2); color: var(--fv-text); }
-    .ab-notas { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--fv-border); display: grid; gap: 7px; font-size: 13px; color: var(--fv-text-2); }
-    .ab-resp, .ab-prob { margin: 0; font-size: 13.5px; }
-    .ab-resp dt, .ab-prob dt { color: var(--fv-text); font-weight: 500; }
-    .ab-resp dd, .ab-prob dd { margin: 0 0 10px; color: var(--fv-text-2); }
-    .ab-notas a, .ab-prob a { color: var(--fv-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--fv-text-3); }
-    @media (max-width: 900px) {
-        .ab-rej, .ab-dos { grid-template-columns: minmax(0, 1fr); }
-        .ab-dos { gap: 18px; }
-    }
-</style>
-<script>
-document.querySelectorAll('.ab-frase').forEach(function (b) {
-    b.addEventListener('click', function () {
-        if (!navigator.clipboard) return;
-        navigator.clipboard.writeText(b.dataset.copiar).then(function () {
-            var i = b.querySelector('.bi');
-            b.classList.add('copiada');
-            i.className = 'bi bi-check-lg';
-            setTimeout(function () { b.classList.remove('copiada'); i.className = 'bi bi-copy'; }, 1500);
-        });
-    });
-});
-</script>
+<?= $this->include('layouts/_ayuda_bot') ?>
 
 <?= $this->endSection() ?>
