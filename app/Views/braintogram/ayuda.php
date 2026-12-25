@@ -29,6 +29,24 @@
                 ['«Limpia la lista» o «quita todo»', 'Te enseña lo que va a borrar, también lo ya marcado como comprado, y espera tu «sí». Si nombras un súper, solo ese.'],
                 ['Un súper está oculto', 'El bot no lo ve ni lo toca. Se cambia en ' . $a('compras/supermercados/gestionar', 'Ordenar y ocultar') . '.'],
             ]],
+        'notas' => ['Apuntar una nota o una idea', 'bi-sticky', 'Con «nota» o «idea» delante, al momento', 'Lo que se te ocurra, tal cual, sin categorías. Se guarda en Notas.',
+            ['Idea: un diorama con la mochila y la lupa', 'Nota llamar al del taller', 'Mis notas'],
+            [
+                ['yo', 'Idea: un diorama con la mochila y la lupa'],
+                ['bot', "📝 Nota #7 guardada.\n" . esc(site_url('notas/7')) . "\n\nResponde a este mensaje para añadir algo, o «borra» para quitarla."],
+                ['yo', 'Con la luz desde abajo'],
+                ['bot', '➕ Nota #7 ampliada.'],
+            ],
+            [
+                ['Empiezas por «nota» o «idea»', 'Se guarda siempre, sin interpretar nada, aunque nombres piezas, comida o lleve un enlace.'],
+                ['No lo dices', '«Se me ha ocurrido…» o «apunta que…» también valen: ahí decide la IA. Si quieres ir sobre seguro, empieza por «nota».'],
+                ['El bot no sabe qué hacer con un mensaje', 'Lo guarda como nota y te lo dice. Las preguntas y los mensajes de una o dos palabras, no.'],
+                ['Respondes a la nota o a la confirmación', 'Tu respuesta se añade a la nota. Si respondes «borra», la quita.'],
+                ['Editas el mensaje en Telegram', 'La nota se corrige.'],
+                ['Pulsas el enlace de la confirmación', 'Abre esa nota en la web, para editarla o pasarla a Journal.'],
+                ['Pides «mis notas»', 'Te enseña las 10 últimas.'],
+                ['Quieres convertirla en tarea', 'En ' . $a('notas', 'Notas') . ', con «Pasar a Journal»: ahí eliges la categoría.'],
+            ]],
         'salidas' => ['Alguien se lleva piezas', 'bi-box-arrow-right', 'Lo interpreta la IA', 'Prepara un albarán en borrador. El stock no se toca hasta que dices «sí».',
             ['Esther se lleva 3 brazos desnudos y un paño de cristo', 'Quita la lupa del albarán', 'Añade una lupa al albarán 12'],
             [
@@ -142,6 +160,7 @@
     $comandos = [
         ['/hoy', 'Lo que tienes hoy en el calendario'],
         ['/compra', 'La lista de la compra'],
+        ['/notas', 'Las 10 últimas notas'],
         ['/imprimir', 'Qué piezas imprimir'],
         ['/huecos', 'Huecos libres en los estuches'],
         ['/recordatorios', 'Todos los recordatorios'],
@@ -155,7 +174,7 @@
         ['No contesta nada', 'Mira en ' . $a('braintogram', 'Braintogram') . ' si ha llegado tu mensaje. Si no aparece, Telegram no está llegando a la web. Si aparece cortado, el chat no está autorizado o has pasado el límite.'],
         ['Has mandado muchos mensajes seguidos', 'Admite 20 por minuto, y 120 fotos. Los que se pasan se ignoran sin avisar.'],
         ['Un «sí» no hace nada', 'Ha pasado otro mensaje por medio. Responde citando el mensaje al que contestas.'],
-        ['Editas un mensaje ya enviado', 'El bot lo vuelve a atender como si fuera nuevo, salvo los que llevan enlace o foto. Es mejor escribir otro.'],
+        ['Editas un mensaje ya enviado', 'El bot lo vuelve a atender como si fuera nuevo, salvo los que llevan enlace o foto. Si era una nota, la corrige. Es mejor escribir otro.'],
         ['No sale el botón Menú', 'Hay que registrarlo una vez en el servidor con <code>php spark braintogram:menu</code>. Después, cierra y abre el chat.'],
     ];
 ?>

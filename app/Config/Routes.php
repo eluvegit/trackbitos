@@ -753,6 +753,16 @@ $routes->group('braintogram', ['filter' => 'admin'], static function ($routes) {
 });
 
 // ---- Inspiración: galería de imágenes clasificadas por la IA + tableros ----
+$routes->group('notas', ['filter' => 'admin'], static function ($routes) {
+    $routes->GET('/', 'Notas::index');
+    $routes->GET('(:num)', 'Notas::index/$1'); // una sola nota (enlace del bot)
+    $routes->POST('crear', 'Notas::crear');
+    $routes->POST('(:num)/editar', 'Notas::editar/$1');
+    $routes->POST('(:num)/archivar', 'Notas::archivar/$1');
+    $routes->POST('(:num)/borrar', 'Notas::borrar/$1');
+    $routes->POST('(:num)/journal', 'Notas::journal/$1');
+});
+
 $routes->group('inspiracion', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('/', 'Inspiracion::index');
     $routes->GET('(:num)', 'Inspiracion::index/$1'); // galería con esa imagen abierta (enlace del bot)

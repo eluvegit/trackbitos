@@ -1,0 +1,18 @@
+.nt [hidden] { display: none !important; }
+.nt form { margin: 0; }
+.nt .nt-area { width: 100%; height: auto; min-height: 60px; padding: 10px 12px; font-size: 16px; line-height: 1.45; resize: vertical; }
+.nt-alta { display: grid; gap: 8px; }
+.nt-alta .fv-btn { justify-self: end; }
+.nt-texto { font-size: 15px; line-height: 1.55; color: var(--fv-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nt-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0 -10px -6px; }
+.nt-pie .fv-gbtn { margin-left: 0; }
+.nt-fecha { margin-right: auto; padding-left: 10px; font-family: var(--fv-mono); font-size: 11.5px; color: var(--fv-text-3); }
+.nt-form { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--fv-border); }
+.nt-form label { display: grid; gap: 5px; font-size: 12px; color: var(--fv-text-2); }
+.nt-form label .fv-input { width: 100%; font-size: 16px; }
+.nt-form .fv-btn { justify-self: end; }
+.nt-form option { background: var(--bs-body-bg); color: var(--bs-body-color); }
+.nt-aviso { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--fv-ok) 45%, transparent); border-radius: var(--fv-r-md); font-size: 13px; color: var(--fv-text); overflow-wrap: anywhere; }
+.nt-aviso.mal { border-color: color-mix(in srgb, var(--fv-bad) 55%, transparent); }
+.nt-aviso a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 620px) { .nt-fecha { flex-basis: 100%; margin-bottom: 2px; } }

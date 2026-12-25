@@ -59,6 +59,7 @@ class ClaudeService
                 . 'taller (cuántas quedan, en qué hueco está, si la hay) o solo escriben su nombre o su referencia '
                 . "(S-12345), usa buscar_piezas. Si dice que le faltan o que hay que comprar alimentos o cosas de casa, o "
                 . 'solo enumera productos de supermercado, usa apuntar_compra; las piezas del taller nunca van a la compra. '
+                . "Si cuenta una idea o un pensamiento, o pide apuntar algo que no es una cita con fecha ni comida o productos de casa, usa guardar_nota. "
                 . "Usa la herramienta que "
                 . 'corresponda a la petición; si el mensaje no tiene relación con ninguna de estas cosas, no uses '
                 . 'ninguna herramienta.'
@@ -454,6 +455,13 @@ class ClaudeService
                 'description' => "Apunta en la lista de la compra lo que falta en casa (comida, bebida, limpieza, higiene, mascota...). Ej. "
                     . "'me falta leche, huevos y pan', 'apunta lejía en CashDian', 'hay que comprar papel higiénico'. NO es para piezas del "
                     . 'taller, ni para quitar cosas de la lista.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'guardar_nota',
+                'description' => "Guarda el mensaje tal cual como nota. Para ideas, ocurrencias y cosas que quiere dejar apuntadas. Ej. 'se me ha "
+                    . "ocurrido hacer un diorama con la mochila', 'apunta que tengo que mirar lo del seguro', 'estaría bien pintar el salón de "
+                    . "verde'. NO es para citas con fecha (crear_evento), ni para la compra, ni para preguntas.",
                 'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
             ],
             [

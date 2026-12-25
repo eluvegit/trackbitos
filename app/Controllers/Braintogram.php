@@ -8,6 +8,7 @@ use App\Services\CompraBot;
 use App\Services\EnlacesEntrada;
 use App\Services\EnlacesPropuestas;
 use App\Services\InspiracionServicio;
+use App\Services\NotasBot;
 use App\Services\TelegramService;
 use App\Services\TranscripcionService;
 
@@ -23,7 +24,7 @@ class Braintogram extends BaseController
     private const RATE_LIMIT_WINDOW = 60;
     private const AUDIO_MAX_SEGUNDOS = 300;
     private const PIDE_CONFIRMAR = 'Responde «sí» a este mensaje para confirmarlo.';
-    private const NO_ENTENDIDO = '🤔 No he entendido la petición. Prueba a decírmelo de otra forma.';
+    private const NO_ENTENDIDO = '🤔 No he entendido la petición. Prueba a decírmelo de otra forma. Si querías apuntarlo, empieza por «nota».';
     /** Chuleta de «ayuda»: todos los casos, uno por línea y muy cortos. Al añadir una capacidad al bot, añadirla aquí. */
     private const AYUDA = <<<'TXT'
         🛒 *Compra*
@@ -33,6 +34,12 @@ class Braintogram extends BaseController
         «lista de la compra» → la enseña
         «limpia la lista» · «borra la lista del Lidl»
         Si ya había cosas: «sí» añade · «de cero» deja solo lo nuevo · «no»
+
+        📝 *Notas*
+        «idea: un diorama con la mochila» → la guarda
+        «nota llamar al del taller»
+        «mis notas» → las últimas
+        Respóndele para añadir algo · «borra» la quita
 
         📦 *Salidas de piezas*
         «Esther se lleva 3 brazos» → albarán
@@ -176,6 +183,22 @@ class Braintogram extends BaseController
             }
         }
 
+        // Notas: «nota …» / «idea …», responder a una o verlas. Antes que los
+        // enlaces (una nota puede llevar uno) y que lo que espere un «sí».
+        $this->mensajeId = isset($data[$parsed['tipo']]['message_id']) ? (int) $data[$parsed['tipo']]['message_id'] : null;
+        $this->editado   = in_array($parsed['tipo'], ['edited_message', 'edited_channel_post'], true);
+        if ($chatId !== null && $this->imagenDelUpdate($data) === null && ($notas = new NotasBot())->disponible()) {
+            $original  = $data[$parsed['tipo']] ?? []; // también al editar
+            $cita      = is_array($original['reply_to_message'] ?? null) ? $original['reply_to_message'] : null;
+            $deOtro    = $cita !== null && (EnlacesEntrada::urlsDeMensaje($cita) || $this->imagenesCitadas($cita));
+            $respuesta = $notas->atender((int) $chatId, $this->mensajeId, $cita, (string) $parsed['texto'], $this->editado, ! $deOtro);
+            if ($respuesta !== null) {
+                $this->enviarMensajeTelegram((int) $chatId, $eco . $respuesta, false);
+
+                return $this->response->setStatusCode(200)->setBody('OK');
+            }
+        }
+
         // Enlaces: todo mensaje con URL va a Enlaces y pasa por la rueda
         // (leer web → título/categorías/etiquetas con IA → Descubre).
         if ($urls) {
@@ -237,6 +260,10 @@ class Braintogram extends BaseController
 
         return $this->response->setStatusCode(200)->setBody('OK');
     }
+
+    /** Mensaje de Telegram que se está atendiendo: si acaba en nota, editarlo la corrige. */
+    private ?int $mensajeId = null;
+    private bool $editado = false;
 
     /** Máximo de enlaces de un mismo mensaje que se preparan al momento; el resto, la próxima tanda. */
     private const ENLACES_AL_MOMENTO = 5;
@@ -671,6 +698,18 @@ class Braintogram extends BaseController
         return null;
     }
 
+    /** $porDefecto: el bot no sabía qué hacer con el mensaje; antes de perderlo, lo apunta. */
+    private function guardarNota(string $texto, ?int $chatId, bool $porDefecto = false): string
+    {
+        $notas = new NotasBot();
+        if ($chatId === null || ($porDefecto && ! NotasBot::pareceNota($texto)) || ! $notas->disponible()) {
+            return self::NO_ENTENDIDO;
+        }
+
+        return ($porDefecto ? "🤔 No sabía qué hacer con esto, así que lo he apuntado.\n" : '')
+            . $notas->guardar($chatId, $this->mensajeId, $texto, $this->editado);
+    }
+
     /** @param 'apuntar'|'quitar' $que */
     private function cambiarCompra(string $que, string $texto, ?int $chatId): string
     {
@@ -707,8 +746,8 @@ class Braintogram extends BaseController
      * Genera la respuesta a devolver por Telegram según el texto recibido.
      * Orden: primero el atajo fijo "lista de la compra" (no necesita IA);
      * si no, se manda a Claude para ver qué herramienta pide (crear o
-     * consultar eventos); si no encaja con ninguna, el NO_ENTENDIDO por
-     * defecto. Añadir una capacidad nueva es: definirla en
+     * consultar eventos); si no encaja con ninguna, se guarda como nota
+     * (o NO_ENTENDIDO si no parece algo que apuntar). Añadir una capacidad nueva es: definirla en
      * ClaudeService::herramientas() y añadir su caso aquí.
      *
      * @return string|list<array{texto:string, foto:?string}>
@@ -747,7 +786,7 @@ class Braintogram extends BaseController
 
         $accion = (new \App\Services\ClaudeService())->interpretar($texto, $this->salidaReciente !== null);
         if ($accion === null) {
-            return self::NO_ENTENDIDO;
+            return $this->guardarNota($texto, $chatId, true);
         }
 
         if ($porVoz && in_array($accion['tool'], ['modificar_evento', 'borrar_evento'], true)) {
@@ -768,6 +807,7 @@ class Braintogram extends BaseController
             'apuntar_compra'          => $this->cambiarCompra('apuntar', $texto, $chatId),
             'quitar_compra'           => $this->cambiarCompra('quitar', $texto, $chatId),
             'consultar_compra'        => (new CompraBot())->texto(trim((string) ($accion['input']['supermercado'] ?? ''))),
+            'guardar_nota'            => $this->guardarNota($texto, $chatId),
             'limpiar_compra'          => $chatId === null ? self::NO_ENTENDIDO
                 : (new CompraBot())->pedirLimpiar($chatId, trim((string) ($accion['input']['supermercado'] ?? ''))),
             default                   => self::NO_ENTENDIDO,

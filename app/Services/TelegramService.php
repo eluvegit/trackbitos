@@ -15,6 +15,7 @@ class TelegramService
     public const COMANDOS = [
         'hoy'           => 'Qué tengo hoy',
         'compra'        => 'Lista de la compra',
+        'notas'         => 'Mis últimas notas',
         'imprimir'      => 'Qué piezas imprimir',
         'huecos'        => 'Huecos libres',
         'recordatorios' => 'Recordatorios',
