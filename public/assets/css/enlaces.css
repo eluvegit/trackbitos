@@ -288,3 +288,30 @@
   .rc-dialogo-pie .fv-btn-pri { flex: 1 1 auto; }
   .rc-dialogo-pie [data-enf-ficha] { flex: 1 1 100%; margin-right: 0 !important; }
 }
+
+/* ---- «Tira del hilo»: con qué conecta un enlace (red/_hilo.php) ---- */
+.en-hilo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px 14px 14px; border-top: 1px solid var(--fv-border); border-left: 3px solid var(--fv-accent); background: var(--fv-inset); transition: opacity .15s; }
+.er-item + .en-hilo, .en-hilo.fijo { border: 1px solid var(--fv-border); border-left: 3px solid var(--fv-accent); border-radius: var(--fv-r-md); }
+.er-rejilla:has(> .en-hilo) { grid-auto-flow: dense; }
+.er-rejilla > .en-hilo { grid-column: 1 / -1; }
+.en-hilo-cab { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.en-hilo-cab b { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--fv-text); white-space: nowrap; }
+.en-hilo-cab b .bi { color: var(--fv-accent-hover); }
+.en-hilo-de { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fv-text-3); }
+.en-hilo-cab [hidden], .en-hilo.fijo [data-hilo-cerrar] { display: none; }
+.en-hilo-parte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.en-hilo-r { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--fv-accent-hover); }
+.en-hilo-i { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.en-hilo-i > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.en-hilo-i .en-mini { width: 44px; height: 44px; }
+.en-hilo-i .en-mini span { display: none; }
+.en-hilo-t { font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--fv-text); overflow-wrap: anywhere; }
+.en-hilo-t:hover { color: var(--fv-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.en-hilo-i small { font-size: 12px; line-height: 1.4; color: var(--fv-text-3); }
+.en-hilo-nada, .en-hilo-cruce { margin: 0; font-size: 13px; line-height: 1.5; color: var(--fv-text-2); }
+.en-hilo-cruce a { color: var(--fv-text); text-decoration: underline; text-underline-offset: 3px; }
+.en-hilo-g { display: flex; flex-wrap: wrap; gap: 6px; }
+.en-hilo-g .en-chip { max-width: 100%; }
+.en-hilo-mas { justify-self: start; }
+.en-rep-hilo { margin-top: 10px; }
+@media (max-width: 620px) { .en-hilo-i > .fv-ibtn { width: 40px; height: 40px; } }

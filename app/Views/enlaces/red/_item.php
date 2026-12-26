@@ -26,6 +26,7 @@ $mini  = enl_mini(['imagen' => $e['info_imagen'] ?? '', 'duracion' => $e['info_d
             <?php foreach (['sirvio' => 'bi-hand-thumbs-up', 'sabido' => 'bi-check2-all', 'no' => 'bi-x-lg'] as $k => $ico): ?>
                 <button type="button" data-marca="<?= $k ?>" aria-pressed="<?= $e['marca'] === $k ? 'true' : 'false' ?>" title="<?= RedEnlaces::MARCAS[$k] ?>"><i class="bi <?= $ico ?>"></i><span><?= RedEnlaces::MARCAS[$k] ?></span></button>
             <?php endforeach; ?>
+            <button type="button" data-hilo title="Tira del hilo: con qué conecta"><i class="bi bi-bezier2"></i></button>
             <?php // La vuelta se pone al pulsar: el item puede venir pintado por AJAX y la URL útil es la de la pestaña. ?>
             <a href="<?= site_url('enlaces/editar/' . (int) $e['id']) ?>" title="Editar o borrar" onclick="this.href=this.href.split('?')[0]+'?volver='+encodeURIComponent(location.href)"><i class="bi bi-pencil"></i></a>
             <?php if (isset($o['grupo'])): ?><button type="button" data-mover="<?= (int) $o['grupo'] ?>" title="<?= $o['grupo'] ? 'Mover o quitar del grupo' : 'Poner en un grupo' ?>"><i class="bi bi-folder-symlink"></i></button><?php endif; ?>

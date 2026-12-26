@@ -1015,7 +1015,9 @@ class Enlaces extends BaseController
             ->join('enlaces_etiquetas t', 't.id=eie.etiqueta_id')
             ->where('eie.item_id', $itemId)->get()->getResultArray();
 
-        return view(enl_vista('enlaces/pagina'), compact('item', 'bloques', 'cats', 'tags'));
+        $hilo = (new \App\Libraries\RedEnlaces())->hilo((int) $itemId); // null si está archivado o no hay Descubre
+
+        return view(enl_vista('enlaces/pagina'), compact('item', 'bloques', 'cats', 'tags', 'hilo'));
     }
 
     public function guardarDoc($itemId)

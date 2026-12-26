@@ -42,6 +42,7 @@ $iconos = ['ok' => 'bi-check-circle', 'inf' => 'bi-info-circle', 'err' => 'bi-ex
 <link rel="stylesheet" href="<?= $css('ficha-variante.css') ?>">
 <link rel="stylesheet" href="<?= $css('recordatorios.css') ?>">
 <link rel="stylesheet" href="<?= $css('enlaces.css') ?>">
+<script src="<?= base_url('assets/js/enlaces-hilo.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/enlaces-hilo.js') ?: 1 ?>" data-url="<?= site_url('enlaces/descubre/hilo') ?>" defer></script>
 
 <div class="rc-cab">
     <div class="rc-top">

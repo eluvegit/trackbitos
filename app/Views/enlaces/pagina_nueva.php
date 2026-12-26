@@ -54,6 +54,8 @@ ob_start(); ?>
             </div>
         </div>
     </form>
+
+    <?php if (!empty($hilo)): ?><div class="en-hilo fijo" data-id="<?= $id ?>"><?= view('enlaces/red/_hilo', ['id' => $id, 'hilo' => $hilo, 'corto' => false], ['saveData' => false]) ?></div><?php endif; ?>
 </div>
 
 <style>

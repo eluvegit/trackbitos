@@ -578,6 +578,7 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('descubre',                        'EnlacesRed::index');
     $routes->GET('descubre/momento/(:segment)',     'EnlacesRed::momento/$1');
     $routes->GET('descubre/buscar',                 'EnlacesRed::buscar');             // AJAX: sin IA, mientras se escribe
+    $routes->GET('descubre/hilo/(:num)',            'EnlacesRed::hilo/$1');            // AJAX: «Tira del hilo», sin IA
     $routes->POST('descubre/consultar',             'EnlacesRed::consultar');          // AJAX: con IA
     $routes->GET('descubre/temas',                  'EnlacesRed::temas');
     $routes->GET('descubre/temas/(:num)',           'EnlacesRed::tema/$1');

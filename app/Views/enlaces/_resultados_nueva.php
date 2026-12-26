@@ -94,6 +94,7 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
                     <?php if ($archivado): ?>
                         <button type="button" class="fv-ibtn btn-desarchivar" data-id="<?= $id ?>" title="Sacar del archivo"><i class="bi bi-box-arrow-up"></i></button>
                     <?php endif; ?>
+                    <button type="button" class="fv-ibtn" data-hilo title="Tira del hilo: con qué conecta"><i class="bi bi-bezier2"></i></button>
                     <a class="fv-ibtn en-pagina" href="<?= site_url('enlaces/pagina/' . $id) ?>" title="Página de notas"><i class="bi bi-journal-text"></i></a>
                     <a class="fv-ibtn en-editar" href="<?= site_url('enlaces/editar/' . $id) ?>" title="Editar"><i class="bi bi-pencil"></i></a>
                     <a class="fv-ibtn en-borrar" href="<?= site_url('enlaces/borrar/' . $id) ?>" onclick="return confirm('¿Eliminar este enlace?');" title="Eliminar"><i class="bi bi-trash"></i></a>

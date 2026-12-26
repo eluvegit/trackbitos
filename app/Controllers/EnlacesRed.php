@@ -59,6 +59,16 @@ class EnlacesRed extends BaseController
         return $this->response->setBody(view('enlaces/red/_buscar', $this->red->buscar($q) + ['q' => $q]));
     }
 
+    /** AJAX: con qué conecta un enlace (panel «Tira del hilo»). */
+    public function hilo(int $id)
+    {
+        $hilo = $this->red->hilo($id);
+
+        return $hilo
+            ? $this->response->setBody(view('enlaces/red/_hilo', ['id' => $id, 'hilo' => $hilo]))
+            : $this->response->setStatusCode(404)->setBody('');
+    }
+
     public function temas()
     {
         return view('enlaces/red/temas', ['temas' => $this->red->temas(), 'sueltos' => count($this->red->sueltos())]);

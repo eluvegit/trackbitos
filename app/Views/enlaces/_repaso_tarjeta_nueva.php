@@ -69,6 +69,11 @@ $item = $tarjeta['item'];
         </div>
     </div>
 
+    <?php $hilo = (new \App\Libraries\RedEnlaces())->hilo((int) $item['id'], 3, 2); ?>
+    <?php if ($hilo && ($hilo['cerca'] || $hilo['angulo'])): ?>
+        <div class="en-hilo fijo en-rep-hilo" data-id="<?= (int) $item['id'] ?>"><?= view('enlaces/red/_hilo', ['id' => (int) $item['id'], 'hilo' => $hilo, 'corto' => true], ['saveData' => false]) ?></div>
+    <?php endif; ?>
+
     <?php if (!empty($tarjeta['siguientes'])): ?>
         <div class="en-rep-cola">
             <div class="en-rep-cola-h">Después, en esta tanda (<?= count($tarjeta['siguientes']) ?>)</div>

@@ -190,6 +190,154 @@ class RedEnlaces
         return array_slice(array_values(array_unique($sal)), 0, 8);
     }
 
+    // --------------------------------------------------------- tira del hilo
+
+    /** Dicen qué formato tiene un enlace, no de qué va: no cuentan para relacionar. */
+    private const SIN_SENTIDO = 'con para por del los las una unos unas que como sin mas muy sus este esta esto the and for with from desde sobre entre hacer hecho crear usar '
+        . 'tutorial truco tecnica recurso herramienta idea lista gratis video reel cuenta canal pagina web sitio enlace instagram youtube tiktok twitter facebook '
+        . 'interesante bueno buena mejor mejores util facil rapido rapida distinto varios varias cosa forma manera tipo trabajo referencia ejemplo consejo guia curso detras puesta';
+
+    /**
+     * Con qué conecta un enlace, sin IA: compara los conceptos de las fichas (y, con
+     * menos peso, el título), contando más las palabras raras. Prefiere enseñar
+     * menos a rellenar con parecidos flojos.
+     *
+     * @return array|null cerca (de lo suyo) y angulo (de otro tema), filas de items() con
+     *                    `comparten` y `tema`; grupos; cruce. null si el enlace no está.
+     */
+    public function hilo(int $id, int $nCerca = 3, int $nAngulo = 2): ?array
+    {
+        if (! $this->lista() || ! ($item = $this->items([$id])[$id] ?? null)) {
+            return null;
+        }
+        $todos = $this->db->query("SELECT e.id, e.titulo, f.conceptos FROM enlaces_items e
+              LEFT JOIN enlaces_fichas f ON f.item_id = e.id LEFT JOIN enlaces_marcas m ON m.item_id = e.id
+             WHERE e.archivado_at IS NULL AND (m.marca IS NULL OR m.marca != 'no' OR e.id = ?)", [$id])->getResultArray();
+        $huellas = $veces = [];
+        foreach ($todos as $f) {
+            $huellas[$f['id']] = $h = $this->huella((string) $f['titulo'], (string) $f['conceptos']);
+            foreach ($h as $raiz => $_) {
+                $veces[$raiz] = ($veces[$raiz] ?? 0) + 1;
+            }
+        }
+        $total = count($huellas);
+        $pesos = static function (array $h) use ($veces, $total): array {
+            foreach ($h as $raiz => $d) {
+                $h[$raiz] = $d[0] * log(($total + 1) / $veces[$raiz]);
+            }
+
+            return $h;
+        };
+        $norma = static fn (array $p): float => sqrt(array_sum(array_map(static fn ($x) => $x * $x, $p))) ?: 1.0;
+
+        $mio  = $pesos($huellas[$id]);
+        $nMio = $norma($mio);
+        $puntos = $une = [];
+        foreach ($huellas as $otro => $h) {
+            if ($otro === $id || ! ($comun = array_intersect_key($h, $mio))) {
+                continue;
+            }
+            $p = $pesos($h);
+            $s = 0.0;
+            $partes = [];
+            foreach ($comun as $raiz => $_) {
+                $s += $partes[$raiz] = $mio[$raiz] * $p[$raiz];
+            }
+            $puntos[$otro] = $s / $nMio / $norma($p);
+            arsort($partes);
+            $une[$otro] = $partes;
+        }
+
+        $temas = $grupos = [];
+        foreach ($this->db->table('enlaces_grupo_items gi')->select('gi.item_id, gi.grupo_id, g.tema_id, t.nombre')
+            ->join('enlaces_grupos g', 'g.id = gi.grupo_id')->join('enlaces_temas t', 't.id = g.tema_id')->get()->getResultArray() as $r) {
+            // «Blender: modelado» y «Blender: render» son la misma familia, no otro ángulo.
+            $temas[$r['item_id']][trim(explode(':', $r['nombre'])[0])] = $r['nombre'];
+            $grupos[$r['item_id']][$r['grupo_id']] = $r['grupo_id'];
+        }
+        $misTemas  = $temas[$id] ?? [];
+        $misGrupos = $grupos[$id] ?? [];
+        foreach ($puntos as $otro => $s) { // estar en su mismo grupo ayuda, pero no basta
+            $puntos[$otro] = $s + (array_intersect_key($grupos[$otro] ?? [], $misGrupos) ? 0.1 : 0);
+        }
+        arsort($puntos);
+
+        $cerca = $angulo = $usados = [];
+        foreach ($puntos as $otro => $s) {
+            if ($s < 0.2 || count($cerca) >= $nCerca) {
+                break;
+            }
+            if (! $misTemas || empty($temas[$otro]) || array_intersect_key($temas[$otro], $misTemas)) {
+                $cerca[] = $otro;
+            }
+        }
+        if (! $misTemas) { // sin colocar: su tema es el de lo que más se le parece
+            foreach ($cerca as $otro) {
+                $misTemas += $temas[$otro] ?? [];
+            }
+        }
+        foreach ($puntos as $otro => $s) {
+            if ($s < 0.15 || count($angulo) >= $nAngulo) {
+                break;
+            }
+            $t = $temas[$otro] ?? [];
+            // Una sola palabra en común tiene que pesar mucho; y cada ángulo, de un tema distinto.
+            if (in_array($otro, $cerca, true) || ! $t || array_intersect_key($t, $misTemas + $usados) || (count($une[$otro]) < 2 && $s < 0.3)) {
+                continue;
+            }
+            $angulo[] = $otro;
+            $usados += $t;
+        }
+
+        $filas  = $this->items(array_merge($cerca, $angulo));
+        $vestir = function (array $ids) use ($filas, $une, $huellas, $temas): array {
+            $sal = [];
+            foreach ($ids as $i) {
+                if (isset($filas[$i])) {
+                    $comparten = array_unique(array_map(static fn ($raiz) => $huellas[$i][$raiz][1], array_keys($une[$i])));
+                    $sal[$i]   = $filas[$i] + ['comparten' => array_slice(array_values($comparten), 0, 2), 'tema' => array_values($temas[$i] ?? [])[0] ?? ''];
+                }
+            }
+
+            return $sal;
+        };
+
+        $cruce = null;
+        foreach ($misGrupos as $g) {
+            if ($c = $this->cruces((int) $g, 1)[0] ?? null) {
+                $lado = (int) $c['grupo_a'] === (int) $g ? 'b' : 'a';
+                preg_match_all('/#(\d{1,6})\b/', (string) $c['idea'], $m);
+                $cruce = ['idea' => $c['idea'], 'otro_id' => (int) $c['grupo_' . $lado], 'otro' => $c['nombre_' . $lado], 'items' => $this->items($m[1])];
+                break;
+            }
+        }
+
+        return ['item' => $item, 'cerca' => $vestir($cerca), 'angulo' => $vestir($angulo), 'grupos' => $this->grupos(array_values($misGrupos)), 'cruce' => $cruce];
+    }
+
+    /** @return array<string, array{0: float, 1: string}> raíz => [peso, cómo se dice] */
+    private function huella(string $titulo, string $conceptos): array
+    {
+        static $fuera = null;
+        $fuera ??= array_flip(explode(' ', self::SIN_SENTIDO));
+        $sal = [];
+        foreach ([[1.0, explode(',', $conceptos)], [0.5, [preg_replace('~https?://\S+~i', ' ', $titulo) ?? '']]] as $n => [$peso, $frases]) {
+            foreach ($frases as $frase) {
+                $frase = trim(mb_strtolower($frase));
+                $llana = str_replace('inteligencia artificial', 'ia', strtr($frase, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u']));
+                foreach (preg_split('/[^\p{L}\p{N}]+/u', $llana, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $p) {
+                    $uno = mb_strlen($p) > 4 ? preg_replace('/(?<=[^aeiou])es$|s$/', '', $p) : $p;
+                    if (isset($fuera[$p]) || isset($fuera[$uno]) || is_numeric($p) || (mb_strlen($p) < 3 && ! in_array($p, ['ia', '3d'], true))) {
+                        continue;
+                    }
+                    $sal['_' . mb_substr($uno, 0, 8)] ??= [$peso, $n === 0 ? $frase : $p];
+                }
+            }
+        }
+
+        return $sal;
+    }
+
     // ---------------------------------------------------------- temas y grupos
 
     public function temas(): array
