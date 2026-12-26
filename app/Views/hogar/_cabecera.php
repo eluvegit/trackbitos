@@ -4,7 +4,7 @@
  * estilos de listas y formularios de recordatorios.css (prefijo rc-) y añade
  * los propios en hogar.css (prefijo hg-).
  *
- * @var string      $activa   inicio | pendientes | gestionar | '' (pestaña activa)
+ * @var string      $activa   inicio | ahora | pendientes | gestionar | '' (pestaña activa)
  * @var array       $migas    [texto => url|null] tras «Hogar» (opcional)
  * @var string|null $titulo   h1 (HTML)
  * @var string      $sub      HTML bajo el título (opcional)
@@ -21,7 +21,7 @@ $niveles = array_merge(
     [['<i class="bi bi-grid" style="font-size:12px"></i>', site_url('dashboard')], ['Hogar', $migas ? site_url('hogar') : null]],
     array_map(fn ($t, $u) => [esc($t), $u], array_keys($migas), array_values($migas))
 );
-$pestanas = ['inicio' => ['Habitaciones', 'hogar', 'bi-grid'], 'pendientes' => ['Qué toca', 'hogar/pendientes', 'bi-list-check'], 'gestionar' => ['Gestionar', 'hogar/gestionar', 'bi-sliders']];
+$pestanas = ['inicio' => ['Habitaciones', 'hogar', 'bi-grid'], 'ahora' => ['Ahora', 'hogar/ahora', 'bi-play-circle'], 'pendientes' => ['Qué toca', 'hogar/pendientes', 'bi-list-check'], 'gestionar' => ['Gestionar', 'hogar/gestionar', 'bi-sliders']];
 ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">

@@ -26,6 +26,8 @@
 .hg-t.hecha .hg-check { color: var(--fv-ok); cursor: default; }
 .hg-t .rc-txt .t { font-weight: 500; font-size: 14px; color: var(--fv-text); }
 .hg-t.hecha .rc-txt .t { color: var(--fv-text-3); text-decoration: line-through; text-decoration-color: var(--fv-text-3); }
+/* recordatorios.css recoloca .rc-btns en móvil para sus filas; aquí van en su columna */
+.hg-t .rc-btns { grid-column: auto; grid-row: auto; }
 .hg-t .rc-btns .fv-ibtn { width: 30px; height: 30px; }
 .hg-fantasma { opacity: .35; }
 .hg-nueva { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 8px; }
@@ -42,3 +44,31 @@
 .hg-cal span.vacio { background: none; }
 .hg-cal span.si { background: var(--fv-ok); color: #09090b; font-weight: 600; }
 .hg-cal span.hoy { box-shadow: inset 0 0 0 1.5px var(--fv-accent); }
+
+/* ---------- tiempos: pantalla «Ahora», chips y barra «¿cuánto has tardado?» ---------- */
+.hg-foco { justify-items: center; text-align: center; padding: 28px 18px !important; gap: 14px !important; }
+.hg-foco[hidden], .hg-caben[hidden], .hg-aviso[hidden], .hg-enlace[hidden], .rc-vacio[hidden] { display: none !important; }
+.hg-foco h2 { margin: 0; font-size: clamp(24px, 6vw, 32px); font-weight: 600; letter-spacing: -.03em; line-height: 1.15; overflow-wrap: anywhere; color: var(--fv-text); }
+.hg-foco form { margin: 0; width: 100%; max-width: 320px; }
+.hg-foco-hab { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--fv-text-3); }
+.hg-foco-est { font-size: 14px; color: var(--fv-text-2); }
+.hg-grande { width: 100%; height: 56px !important; justify-content: center; font-size: 18px !important; }
+.hg-reloj { font-family: var(--fv-mono); font-size: 52px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--fv-text); }
+.fv .hg-enlace { min-height: 40px; padding: 0 12px; font-size: 13px; color: var(--fv-text-3); text-decoration: underline; text-underline-offset: 3px; }
+.fv .hg-enlace:hover { color: var(--fv-text); }
+.fv-flash .hg-enlace { min-height: 0; margin-left: auto; }
+.hg-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hg-chip { min-width: 44px; height: 44px; padding: 0 14px; border: 1px solid var(--fv-border-2, #3f3f46) !important; border-radius: 99px; background: transparent; color: var(--fv-text, inherit); font-size: 14px; }
+.hg-chip:hover, .hg-chip.on { border-color: var(--fv-accent) !important; background: var(--fv-accent-weak); }
+.hg-chips-u { font-size: 12px; color: var(--fv-text-3); }
+.hg-caben summary { cursor: pointer; font-size: 13px; color: var(--fv-text-3); padding: 8px 0; }
+.hg-cabe { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 14px; text-align: left; font-size: 14px; color: var(--fv-text); border-top: 1px solid var(--fv-border) !important; }
+.hg-cabe:first-child { border-top: 0 !important; }
+.hg-cabe:hover { background: var(--fv-hover); }
+.hg-cabe small { flex: none; color: var(--fv-text-3); }
+.hg-t form { margin: 0; }
+.hg-t form[hidden] { display: none; }
+.hg-aviso { position: fixed; z-index: 1050; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--fv-border-2); border-radius: var(--fv-r-lg); background: var(--fv-panel); box-shadow: 0 16px 40px rgb(0 0 0 / .5); }
+.hg-aviso-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--fv-text); }
+.hg-aviso .hg-chips { gap: 6px; }
+@media (max-width: 480px) { .hg-t .hg-solo-ancho { display: none; } }

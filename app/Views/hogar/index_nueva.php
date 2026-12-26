@@ -17,7 +17,7 @@ if ($atrasadas) $sub[] = '<span class="e-warn">' . $atrasadas . ' ' . ($atrasada
         'activa'   => 'inicio',
         'titulo'   => 'Hogar',
         'sub'      => implode('<span class="fv-dot"></span>', $sub),
-        'acciones' => '<a class="fv-btn fv-btn-pri" href="' . site_url('hogar/pendientes') . '"><i class="bi bi-list-check"></i>Qué toca</a>',
+        'acciones' => '<a class="fv-btn fv-btn-pri" href="' . site_url('hogar/ahora') . '"><i class="bi bi-play-fill"></i>Tengo un rato</a>',
     ]) ?>
 
     <div class="hg-habs">

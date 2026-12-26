@@ -29,23 +29,26 @@ $plural = static fn (int $x, string $s, string $p) => $x . ' ' . ($x === 1 ? $s 
                 default                               => ['e-neu', ''],
             };
             ?>
-            <div class="hg-t<?= in_array($cls, ['e-bad', 'e-warn'], true) ? ' atrasada' : '' ?>" data-id="<?= (int) $t['id'] ?>" style="grid-template-columns:40px minmax(0,1fr) auto;padding-left:10px">
+            <div class="hg-t<?= in_array($cls, ['e-bad', 'e-warn'], true) ? ' atrasada' : '' ?>" data-id="<?= (int) $t['id'] ?>" style="grid-template-columns:40px minmax(0,1fr) auto auto;padding-left:10px">
                 <button type="button" class="hg-check" aria-label="Marcar como hecha"><i class="bi bi-circle"></i></button>
                 <div class="rc-txt">
                     <span class="t"><?= esc($t['nombre']) ?></span>
                     <div class="rc-meta">
                         <?php if ($t['habitacion']): ?><a href="<?= site_url('hogar/' . $t['habitacion']['id']) ?>"><i class="bi bi-<?= esc($t['habitacion']['icono'] ?: 'house') ?>"></i><?= esc($t['habitacion']['nombre']) ?></a><?php endif; ?>
+                        <?php if ($t['segundos_est'] !== null): ?><span title="<?= $t['medida'] ? 'Lo que suele llevar' : 'A ojo, sin medir' ?>"><i class="bi bi-stopwatch"></i><?= $t['medida'] ? '' : '~' ?><?= hogar_duracion($t['segundos_est']) ?></span><?php endif; ?>
                         <span><i class="bi bi-clock"></i><?= esc($t['tiempo_relativo']) ?></span>
                         <?php if ($f): ?><span><i class="bi bi-arrow-clockwise"></i>cada <?= $plural($f, 'día', 'días') ?></span><?php endif; ?>
                     </div>
                 </div>
                 <?php if ($txt !== ''): ?><span class="fv-estado <?= $cls ?>"><?= $txt ?></span><?php else: ?><span></span><?php endif; ?>
+                <form method="post" action="<?= site_url('hogar/tareas/' . $t['id'] . '/empezar') ?>"><?= csrf_field() ?><button type="submit" class="fv-ibtn" title="Empezar y cronometrar"><i class="bi bi-play-fill"></i></button></form>
             </div>
         <?php endforeach; ?>
     </div>
     <div class="fv-panel rc-vacio" id="hgVacio"<?= $n ? ' hidden' : '' ?>><i class="bi bi-emoji-sunglasses" style="font-size:28px"></i><div>¡Todo al día! No hay tareas pendientes.</div></div>
 </div>
 
+<?= view('hogar/_tiempo') ?>
 <script>
 (() => {
     const lista = document.getElementById('hgTareas');
@@ -58,6 +61,8 @@ $plural = static fn (int $x, string $s, string $p) => $x . ' ' . ($x === 1 ? $s 
             method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': '<?= csrf_hash() ?>' },
         });
         if (!r.ok) { b.disabled = false; return; }
+        const d = await r.json();
+        if (d.segundos === null) hgTiempo(d.log_id, fila.querySelector('.t').textContent);
         if (navigator.vibrate) navigator.vibrate(15);
         b.querySelector('i').className = 'bi bi-check-circle-fill';
         fila.classList.add('hecha');

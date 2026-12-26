@@ -27,6 +27,7 @@ $dias = static fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format((float
 
     <div class="rc-cifras">
         <div class="rc-cifra"><span class="k">Veces</span><span class="v"><?= $totalVeces ?></span><span class="s"><?= $primeraVez ? 'desde ' . rec_fecha($primeraVez) : 'Nunca hecha' ?></span></div>
+        <div class="rc-cifra"><span class="k">Suele llevar</span><span class="v" style="font-size:20px;line-height:1.5"><?= hogar_duracion($tarea['segundos_est']) ?></span><span class="s"><?= $tarea['medida'] ? 'según las últimas veces' : ($tarea['segundos_est'] !== null ? 'a ojo' : 'sin medir') ?></span></div>
         <div class="rc-cifra"><span class="k">Cada… de media</span><span class="v"><?= $dias($media) ?> <small>días</small></span><span class="s"><?= $media !== null ? 'entre ' . $dias($minIntervalo) . ' y ' . $dias($maxIntervalo) : 'Hace falta hacerla dos veces' ?></span></div>
         <div class="rc-cifra"><span class="k">Última vez</span><span class="v" style="font-size:18px;line-height:1.5"><?= $ultimaVez ? rec_hace($ultimaVez) : '—' ?></span><span class="s"><?= $ultimaVez ? rec_fecha($ultimaVez) : '' ?></span></div>
     </div>
@@ -56,10 +57,12 @@ $dias = static fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format((float
                         <span class="t"><?= rec_fecha($it['fecha']) ?> <small style="color:var(--fv-text-3);font-weight:400"><?= date('H:i', strtotime($it['fecha'])) ?></small></span>
                         <div class="rc-meta">
                             <span><?= rec_hace($it['fecha']) ?></span>
+                            <?php if ($it['segundos'] !== null): ?><span><i class="bi bi-stopwatch"></i><?= hogar_duracion($it['segundos']) ?></span><?php endif; ?>
                             <?php if ($it['intervalo'] !== null): ?><span class="<?= $f && $it['intervalo'] > $f ? 'e-warn' : '' ?>"><i class="bi bi-arrow-left-right"></i><?= $dias($it['intervalo']) ?> días desde la anterior</span><?php endif; ?>
                         </div>
                     </div>
                     <div class="rc-btns">
+                        <button type="button" class="fv-ibtn" title="<?= $it['segundos'] !== null ? 'Corregir tiempo' : 'Apuntar tiempo' ?>" onclick="hgTiempo(<?= (int) $it['id'] ?>, '<?= date('d/m/Y', strtotime($it['fecha'])) ?>', () => location.reload(), true)"><i class="bi bi-stopwatch"></i></button>
                         <form method="post" action="<?= site_url('hogar/tareas/logs/' . $it['id'] . '/borrar') ?>" onsubmit="return confirm('¿Borrar este registro?')" style="margin:0">
                             <?= csrf_field() ?><button type="submit" class="fv-ibtn" title="Borrar registro"><i class="bi bi-trash"></i></button>
                         </form>
@@ -71,4 +74,5 @@ $dias = static fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format((float
         <div class="fv-panel rc-vacio">Todavía no se ha hecho nunca.</div>
     <?php endif; ?>
 </div>
+<?= view('hogar/_tiempo') ?>
 <?= $this->endSection() ?>

@@ -62,7 +62,7 @@ class Hogar extends BaseController
     {
         $this->tareaModel->desmarcarVencidas();
 
-        $tareas = $this->tareaModel->where('estado', 0)->findAll();
+        $tareas = $this->tareaModel->conTiempos($this->tareaModel->where('estado', 0)->findAll());
 
         $habitaciones = [];
         foreach ($this->habitacionModel->findAll() as $h) {
@@ -109,7 +109,7 @@ class Hogar extends BaseController
 
         $this->tareaModel->desmarcarVencidas($id);
 
-        $tareas = $this->tareaModel->porHabitacion($id);
+        $tareas = $this->tareaModel->conTiempos($this->tareaModel->porHabitacion($id));
         foreach ($tareas as &$t) {
             $t['tiempo_relativo'] = hogar_tiempo_relativo($t['ultima_vez']);
             $t['atrasada'] = hogar_esta_atrasada($t['frecuencia_dias'] ? (int) $t['frecuencia_dias'] : null, $t['ultima_vez']);
@@ -257,6 +257,7 @@ class Hogar extends BaseController
             $timeline[] = [
                 'id'        => $logs[$i]['id'],
                 'fecha'     => $logs[$i]['completada_at'],
+                'segundos'  => $logs[$i]['segundos'] !== null ? (int) $logs[$i]['segundos'] : null,
                 'intervalo' => $i > 0 ? round(($timestamps[$i] - $timestamps[$i - 1]) / 86400, 1) : null,
             ];
         }
@@ -277,7 +278,7 @@ class Hogar extends BaseController
         ];
 
         return view(hogar_vista('hogar/tarea_historial'), [
-            'tarea'        => $tarea,
+            'tarea'        => $this->tareaModel->conTiempos([$tarea])[0],
             'habitacion'   => $habitacion,
             'timeline'     => $timeline,
             'calendario'   => $calendario,
@@ -370,10 +371,17 @@ class Hogar extends BaseController
 
         $frecuencia = $this->request->getPost('frecuencia_dias');
 
-        $this->tareaModel->update($id, [
+        $datos = [
             'nombre'          => $this->request->getPost('nombre'),
             'frecuencia_dias' => $frecuencia !== '' && $frecuencia !== null ? (int) $frecuencia : null,
-        ]);
+        ];
+        // La vista clásica no manda este campo: entonces no se toca.
+        $minutos = $this->request->getPost('minutos_estimados');
+        if ($minutos !== null) {
+            $datos['minutos_estimados'] = (int) $minutos > 0 ? min(600, (int) $minutos) : null;
+        }
+
+        $this->tareaModel->update($id, $datos);
 
         return redirect()->to(site_url('hogar/' . $tarea['habitacion_id']))->with('success', 'Tarea actualizada.');
     }
@@ -412,24 +420,157 @@ class Hogar extends BaseController
             return $this->response->setStatusCode(404)->setJSON(['ok' => false]);
         }
 
-        $ahora = date('Y-m-d H:i:s');
-
-        $this->tareaModel->skipValidation(true)->update($id, [
-            'estado'     => 1,
-            'ultima_vez' => $ahora,
-        ]);
-
-        $this->logModel->insert([
-            'tarea_id'      => $id,
-            'completada_at' => $ahora,
-        ]);
+        $log = $this->completar($tarea);
 
         return $this->response->setJSON([
             'ok'              => true,
             'estado'          => 1,
-            'tiempo_relativo' => hogar_tiempo_relativo($ahora),
+            'tiempo_relativo' => hogar_tiempo_relativo($log['completada_at']),
             'atrasada'        => false,
+            'log_id'          => $log['id'],
+            'segundos'        => $log['segundos'],
         ]);
+    }
+
+    /**
+     * Marca la tarea como hecha y la apunta en el historial. Si tenía el
+     * cronómetro en marcha guarda lo que ha llevado, salvo que no sea creíble
+     * (menos de 15 s: toque sin querer; más de 3 h: se quedó olvidado).
+     */
+    private function completar(array $tarea): array
+    {
+        $ahora = time();
+        $segundos = $tarea['empezada_at'] ? $ahora - strtotime($tarea['empezada_at']) : null;
+        if ($segundos !== null && ($segundos < 15 || $segundos > 3 * 3600)) {
+            $segundos = null;
+        }
+
+        $log = [
+            'tarea_id'      => (int) $tarea['id'],
+            'completada_at' => date('Y-m-d H:i:s', $ahora),
+            'segundos'      => $segundos,
+        ];
+
+        $this->tareaModel->skipValidation(true)->update($tarea['id'], [
+            'estado'      => 1,
+            'ultima_vez'  => $log['completada_at'],
+            'empezada_at' => null,
+        ]);
+
+        return $log + ['id' => (int) $this->logModel->insert($log)];
+    }
+
+    // ================= Tiempos =================
+
+    /**
+     * «Tengo un rato»: una sola tarea que cabe, o el cronómetro si hay una en marcha.
+     */
+    public function ahora()
+    {
+        $this->tareaModel->desmarcarVencidas();
+
+        $habitaciones = array_column($this->habitacionModel->findAll(), null, 'id');
+
+        $enMarcha = $this->tareaModel->where('empezada_at IS NOT NULL')->orderBy('empezada_at', 'DESC')->first();
+        if ($enMarcha) {
+            $enMarcha = $this->tareaModel->conTiempos([$enMarcha])[0];
+            $enMarcha['habitacion'] = $habitaciones[$enMarcha['habitacion_id']] ?? null;
+        }
+
+        $candidatas = [];
+        foreach ($enMarcha ? [] : $this->tareaModel->conTiempos($this->tareaModel->where('estado', 0)->findAll()) as $t) {
+            $frecuencia = (int) $t['frecuencia_dias'];
+            $dias = hogar_dias_desde($t['ultima_vez']);
+            if ($frecuencia && $dias !== null && $dias < $frecuencia) {
+                continue; // renovada hace poco: aún no toca
+            }
+            $candidatas[] = [
+                'id'     => (int) $t['id'],
+                'nombre' => $t['nombre'],
+                'hab'    => $habitaciones[$t['habitacion_id']]['nombre'] ?? '',
+                'icono'  => $habitaciones[$t['habitacion_id']]['icono'] ?? 'house',
+                'seg'    => $t['segundos_est'],
+                'medida' => $t['medida'],
+                'frec'   => $frecuencia ?: 9999,
+            ];
+        }
+
+        // Primero las de tiempo conocido, de corta a larga: empezar tiene que
+        // costar poco. Las sin medir, de más a menos frecuentes, que suelen
+        // ser las cortas (vaciar el lavavajillas antes que ordenar armarios).
+        usort($candidatas, fn ($a, $b) => [$a['seg'] === null, $a['seg'], $a['frec']] <=> [$b['seg'] === null, $b['seg'], $b['frec']]);
+
+        $hecha = null;
+        if ($logId = (int) $this->request->getGet('hecha')) {
+            $hecha = $this->logModel->find($logId);
+            if ($hecha) {
+                $hecha['nombre'] = $this->tareaModel->find($hecha['tarea_id'])['nombre'] ?? 'Tarea';
+            }
+        }
+
+        $hoy = $this->logModel->where('completada_at >=', date('Y-m-d 00:00:00'))->findAll();
+
+        return view('hogar/ahora', [
+            'enMarcha'   => $enMarcha,
+            'llevas'     => $enMarcha ? max(0, time() - strtotime($enMarcha['empezada_at'])) : 0,
+            'candidatas' => $candidatas,
+            'hecha'      => $hecha,
+            'hoy'        => [
+                'tareas'   => count(array_unique(array_column($hoy, 'tarea_id'))),
+                'segundos' => (int) array_sum(array_column($hoy, 'segundos')),
+            ],
+        ]);
+    }
+
+    public function empezarTarea(int $id)
+    {
+        $tarea = $this->tareaModel->find($id);
+        if (!$tarea) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Tarea no encontrada');
+        }
+
+        // Una cada vez: si ya hay otra, se enseña esa en lugar de perder su tiempo.
+        $otra = $this->tareaModel->where('empezada_at IS NOT NULL')->first();
+        if ($otra) {
+            $aviso = (int) $otra['id'] === $id ? null : 'Ya tenías esta en marcha. Termínala o déjala antes de empezar otra.';
+            $r = redirect()->to(site_url('hogar/ahora'));
+            return $aviso ? $r->with('error', $aviso) : $r;
+        }
+
+        $this->tareaModel->skipValidation(true)->update($id, ['empezada_at' => date('Y-m-d H:i:s')]);
+
+        return redirect()->to(site_url('hogar/ahora'));
+    }
+
+    public function terminarTarea(int $id)
+    {
+        $tarea = $this->tareaModel->find($id);
+        // Sin cronómetro: doble toque o ya terminada en otra pestaña, no se apunta dos veces.
+        if (!$tarea || !$tarea['empezada_at']) {
+            return redirect()->to(site_url('hogar/ahora'));
+        }
+
+        return redirect()->to(site_url('hogar/ahora') . '?hecha=' . $this->completar($tarea)['id']);
+    }
+
+    public function dejarTarea(int $id)
+    {
+        $this->tareaModel->skipValidation(true)->update($id, ['empezada_at' => null]);
+
+        return redirect()->to(site_url('hogar/ahora'));
+    }
+
+    /** Apunta o corrige a mano los minutos de un registro del historial. */
+    public function tiempoLog(int $logId)
+    {
+        $minutos = (int) $this->request->getPost('minutos');
+        if ($minutos < 1 || $minutos > 600 || !$this->logModel->find($logId)) {
+            return $this->response->setStatusCode(400)->setJSON(['ok' => false]);
+        }
+
+        $this->logModel->update($logId, ['segundos' => $minutos * 60]);
+
+        return $this->response->setJSON(['ok' => true]);
     }
 
     public function renovarTarea(int $id)

@@ -652,6 +652,7 @@ $routes->group('journal', ['filter' => 'admin'], static function ($routes) {
 // ---- Hogar: checklist rutinario de tareas por habitación ----
 $routes->group('hogar', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('/', 'Hogar::index');
+    $routes->GET('ahora', 'Hogar::ahora');
     $routes->GET('pendientes', 'Hogar::pendientes');
     $routes->GET('gestionar', 'Hogar::gestionar');
 
@@ -665,6 +666,10 @@ $routes->group('hogar', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('tareas/editar/(:num)', 'Hogar::editarTarea/$1');
     $routes->GET('tareas/(:num)/historial', 'Hogar::historialTarea/$1');
     $routes->POST('tareas/logs/(:num)/borrar', 'Hogar::borrarLog/$1');
+    $routes->POST('tareas/logs/(:num)/tiempo', 'Hogar::tiempoLog/$1');
+    $routes->POST('tareas/(:num)/empezar', 'Hogar::empezarTarea/$1');
+    $routes->POST('tareas/(:num)/terminar', 'Hogar::terminarTarea/$1');
+    $routes->POST('tareas/(:num)/dejar', 'Hogar::dejarTarea/$1');
     $routes->POST('tareas/actualizar/(:num)', 'Hogar::actualizarTarea/$1');
     $routes->POST('tareas/borrar/(:num)', 'Hogar::borrarTarea/$1');
     $routes->POST('tareas/crear', 'Hogar::crearTarea');

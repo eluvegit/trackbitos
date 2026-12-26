@@ -8,7 +8,7 @@ class HogarTareaModel extends Model
 {
     protected $table         = 'hogar_tareas';
     protected $primaryKey    = 'id';
-    protected $allowedFields = ['habitacion_id', 'nombre', 'orden', 'frecuencia_dias', 'estado', 'ultima_vez'];
+    protected $allowedFields = ['habitacion_id', 'nombre', 'orden', 'frecuencia_dias', 'estado', 'ultima_vez', 'minutos_estimados', 'empezada_at'];
     protected $useTimestamps = true;
 
     protected $validationRules = [
@@ -30,6 +30,45 @@ class HogarTareaModel extends Model
             ->orderBy('orden', 'ASC')
             ->orderBy('id', 'ASC')
             ->findAll();
+    }
+
+    /**
+     * Añade a cada tarea lo que suele llevar: segundos_est (null = no se sabe)
+     * y medida (true = cronometrada, false = a ojo). Es la mediana de las 5
+     * últimas veces medidas: una vez rara no descuadra la estimación.
+     */
+    public function conTiempos(array $tareas): array
+    {
+        if (!$tareas) {
+            return [];
+        }
+
+        $logs = $this->db->table('hogar_tareas_logs')
+            ->select('tarea_id, segundos')
+            ->whereIn('tarea_id', array_column($tareas, 'id'))
+            ->where('segundos IS NOT NULL')
+            ->orderBy('completada_at', 'DESC')->orderBy('id', 'DESC')
+            ->get()->getResultArray();
+
+        $medidas = [];
+        foreach ($logs as $l) {
+            if (count($medidas[$l['tarea_id']] ?? []) < 5) {
+                $medidas[$l['tarea_id']][] = (int) $l['segundos'];
+            }
+        }
+
+        foreach ($tareas as &$t) {
+            $m = $medidas[$t['id']] ?? [];
+            sort($m);
+            $n = count($m);
+            $t['medida'] = $n > 0;
+            $t['segundos_est'] = $n
+                ? (int) round(($m[intdiv($n - 1, 2)] + $m[intdiv($n, 2)]) / 2)
+                : ($t['minutos_estimados'] ? (int) $t['minutos_estimados'] * 60 : null);
+        }
+        unset($t);
+
+        return $tareas;
     }
 
     public function siguienteOrden(int $habitacionId): int

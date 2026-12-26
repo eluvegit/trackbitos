@@ -27,6 +27,10 @@ $hab = (new \App\Models\HogarHabitacionModel())->find($t['habitacion_id']);
                 <span>Cada cuántos días <small>(vacío = sin frecuencia)</small></span>
                 <input type="number" class="fv-input" name="frecuencia_dias" min="1" inputmode="numeric" value="<?= esc((string) old('frecuencia_dias', $t['frecuencia_dias'] ?? ''), 'attr') ?>">
             </label>
+            <label class="rc-campo" style="max-width:220px">
+                <span>Minutos a ojo <small>(opcional, hasta que la midas)</small></span>
+                <input type="number" class="fv-input" name="minutos_estimados" min="1" max="600" inputmode="numeric" value="<?= esc((string) old('minutos_estimados', $t['minutos_estimados'] ?? ''), 'attr') ?>">
+            </label>
         </div>
         <div class="rc-pie">
             <button type="submit" class="fv-btn fv-btn-peligro" formaction="<?= site_url('hogar/tareas/borrar/' . $t['id']) ?>" formnovalidate onclick="return confirm('¿Borrar esta tarea y su historial?')"><i class="bi bi-trash"></i>Borrar</button>

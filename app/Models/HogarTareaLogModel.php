@@ -8,6 +8,6 @@ class HogarTareaLogModel extends Model
 {
     protected $table         = 'hogar_tareas_logs';
     protected $primaryKey    = 'id';
-    protected $allowedFields = ['tarea_id', 'completada_at'];
+    protected $allowedFields = ['tarea_id', 'completada_at', 'segundos'];
     protected $useTimestamps = false;
 }

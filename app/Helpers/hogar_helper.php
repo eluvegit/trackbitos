@@ -104,3 +104,21 @@ if (!function_exists('hogar_iconos')) {
         ];
     }
 }
+
+if (!function_exists('hogar_duracion')) {
+    /** Segundos a texto corto: "<1 min", "12 min", "1 h 10 min". */
+    function hogar_duracion(?int $segundos): string
+    {
+        if ($segundos === null) {
+            return '—';
+        }
+        if ($segundos < 60) {
+            return '<1 min';
+        }
+        $min = (int) round($segundos / 60);
+        if ($min < 60) {
+            return $min . ' min';
+        }
+        return intdiv($min, 60) . ' h' . ($min % 60 ? ' ' . ($min % 60) . ' min' : '');
+    }
+}

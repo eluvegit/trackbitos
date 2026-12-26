@@ -35,14 +35,16 @@ ob_start(); ?>
                     <div class="rc-txt">
                         <span class="t"><?= esc($t['nombre']) ?></span>
                         <div class="rc-meta">
+                            <?php if ($t['segundos_est'] !== null): ?><span title="<?= $t['medida'] ? 'Lo que suele llevar' : 'A ojo, sin medir' ?>"><i class="bi bi-stopwatch"></i><?= $t['medida'] ? '' : '~' ?><?= hogar_duracion($t['segundos_est']) ?></span><?php endif; ?>
                             <span class="hg-tiempo"><i class="bi bi-clock"></i><?= esc($t['tiempo_relativo']) ?></span>
                             <?php if ($f): ?><span><i class="bi bi-arrow-clockwise"></i>cada <?= $f ?> <?= $f === 1 ? 'día' : 'días' ?></span><?php endif; ?>
                             <span class="e-warn hg-toca"<?= $t['atrasada'] ? '' : ' hidden' ?>><i class="bi bi-exclamation-circle"></i>Toca hacerla</span>
                         </div>
                     </div>
                     <div class="rc-btns">
+                        <form class="hg-play"<?= $hecha ? ' hidden' : '' ?> method="post" action="<?= site_url('hogar/tareas/' . $t['id'] . '/empezar') ?>"><?= csrf_field() ?><button type="submit" class="fv-ibtn" title="Empezar y cronometrar"><i class="bi bi-play-fill"></i></button></form>
                         <button type="button" class="fv-ibtn hg-renovar" title="Renovar (volver a pendiente)"<?= $hecha ? '' : ' hidden' ?>><i class="bi bi-arrow-clockwise"></i></button>
-                        <a class="fv-ibtn" href="<?= site_url('hogar/tareas/' . $t['id'] . '/historial') ?>" title="Historial"><i class="bi bi-clock-history"></i></a>
+                        <a class="fv-ibtn hg-solo-ancho" href="<?= site_url('hogar/tareas/' . $t['id'] . '/historial') ?>" title="Historial"><i class="bi bi-clock-history"></i></a>
                         <a class="fv-ibtn" href="<?= site_url('hogar/tareas/editar/' . $t['id']) ?>" title="Editar"><i class="bi bi-pencil"></i></a>
                     </div>
                 </div>
@@ -61,6 +63,7 @@ ob_start(); ?>
     </form>
 </div>
 
+<?= view('hogar/_tiempo') ?>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script>
 (() => {
@@ -85,6 +88,7 @@ ob_start(); ?>
         fila.querySelector('.hg-tiempo').lastChild.textContent = d.tiempo_relativo;
         fila.querySelector('.hg-toca').hidden = !d.atrasada;
         fila.querySelector('.hg-renovar').hidden = !hecha;
+        fila.querySelector('.hg-play').hidden = hecha;
         contar();
     }
 
@@ -95,7 +99,7 @@ ob_start(); ?>
         b.disabled = true;
         const r = await post('<?= site_url('hogar/tareas') ?>/' + fila.dataset.id + (b.classList.contains('hg-check') ? '/marcar' : '/renovar'));
         b.disabled = false;
-        if (r.ok) { if (navigator.vibrate) navigator.vibrate(15); aplicar(fila, await r.json()); }
+        if (r.ok) { if (navigator.vibrate) navigator.vibrate(15); const d = await r.json(); aplicar(fila, d); if (d.log_id && d.segundos === null) hgTiempo(d.log_id, fila.querySelector('.t').textContent); }
     });
 
     todo.addEventListener('click', async () => {
