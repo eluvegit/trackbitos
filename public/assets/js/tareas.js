@@ -36,7 +36,7 @@
         }
         (hoja.open ? hoja : opc.open ? opc : document.body).appendChild(toast); // un <dialog> tapa lo de fuera
         toast.hidden = false;
-        relojToast = setTimeout(function () { toast.hidden = true; }, deshacer ? 6000 : 3500);
+        relojToast = setTimeout(function () { toast.hidden = true; }, deshacer ? 6000 : Math.max(3500, texto.length * 90)); // los errores largos, tiempo para leerlos
     }
 
     // ------------------------------------------------------------ servidor
@@ -443,6 +443,15 @@
             });
         }).then(function (s) { return pedir('push/alta', { endpoint: s.endpoint, p256dh: b64(s.getKey('p256dh')), auth: b64(s.getKey('auth')) }); });
     }
+    /** Tira la suscripción de este dispositivo y hace una nueva: la vieja puede haber caducado. */
+    function renovar() {
+        return suscripcion().then(function (s) {
+            return s && pedir('push/baja', { endpoint: s.endpoint }).then(function () { return s.unsubscribe(); });
+        }).then(suscribir);
+    }
+    function probarPush() {
+        return suscripcion().then(function (s) { return pedir('push/probar', { endpoint: s ? s.endpoint : '' }); });
+    }
     function pintarPush() {
         var txt = document.getElementById('taPushTxt'), btn = document.getElementById('taPushBtns');
         return estadoPush().then(function (s) {
@@ -465,7 +474,7 @@
         if (b.dataset.push === 'alta') {
             p = Notification.requestPermission().then(function (r) { if (r === 'granted') return suscribir().then(function () { avisar('Notificaciones activadas'); }); });
         } else if (b.dataset.push === 'probar') {
-            p = pedir('push/probar', {}).then(function (j) { avisar(j.mensaje); });
+            p = suscribir().then(probarPush).catch(function () { return renovar().then(probarPush); }).then(function (j) { avisar(j.mensaje); });
         } else {
             p = suscripcion().then(function (s) { return s && pedir('push/baja', { endpoint: s.endpoint }).then(function () { return s.unsubscribe(); }); });
         }

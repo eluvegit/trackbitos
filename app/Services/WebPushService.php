@@ -18,6 +18,9 @@ class WebPushService
 
     private PushSuscripcionModel $suscripciones;
 
+    /** Por qué no ha llegado el último envío, un motivo por dispositivo. @var list<string> */
+    public array $fallos = [];
+
     public function __construct()
     {
         $this->suscripciones = new PushSuscripcionModel();
@@ -45,30 +48,42 @@ class WebPushService
         $this->suscripciones->where('endpoint_hash', hash('sha256', $endpoint))->delete();
     }
 
-    /** Manda el aviso a todos los dispositivos. Devuelve a cuántos ha llegado; nunca lanza. */
-    public function enviar(array $aviso): int
+    /** Manda el aviso a todos los dispositivos (o solo a uno). Devuelve a cuántos ha llegado; nunca lanza. */
+    public function enviar(array $aviso, ?string $soloEndpoint = null): int
     {
-        $enviados = 0;
-        foreach ($this->suscripciones->findAll() as $s) {
+        $enviados     = 0;
+        $this->fallos = [];
+        if ($soloEndpoint !== null) {
+            $this->suscripciones->where('endpoint_hash', hash('sha256', $soloEndpoint));
+        }
+        $destinos = $this->suscripciones->findAll();
+        if (! $destinos) {
+            $this->fallos[] = 'el servidor no tiene apuntado este dispositivo';
+        }
+        foreach ($destinos as $s) {
             try {
-                $codigo = $this->enviarA($s, json_encode($aviso, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+                [$codigo, $detalle] = $this->enviarA($s, json_encode($aviso, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
             } catch (\Throwable $e) {
-                log_message('error', 'WebPush: {e}', ['e' => $e->getMessage()]);
+                $this->fallos[] = $e->getMessage();
+                log_message('error', 'WebPush: {e}', ['e' => (string) $e]);
                 continue;
             }
             if ($codigo >= 200 && $codigo < 300) {
                 $enviados++;
             } elseif ($codigo === 404 || $codigo === 410) {
+                $this->fallos[] = "la suscripción ha caducado ({$codigo})";
                 $this->suscripciones->delete($s['id']); // la app se desinstaló o se quitó el permiso
             } else {
-                log_message('error', 'WebPush: el servicio de {d} respondió {c}', ['d' => $s['dispositivo'], 'c' => $codigo]);
+                $this->fallos[] = "el servicio de notificaciones responde {$codigo}: {$detalle}";
+                log_message('error', 'WebPush: el servicio de {d} respondió {c}: {t}', ['d' => $s['dispositivo'], 'c' => $codigo, 't' => $detalle]);
             }
         }
 
         return $enviados;
     }
 
-    private function enviarA(array $s, string $texto): int
+    /** @return array{0: int, 1: string} código y explicación del servicio de notificaciones */
+    private function enviarA(array $s, string $texto): array
     {
         $vapid = $this->vapid();
         $url   = parse_url($s['endpoint']);
@@ -79,7 +94,7 @@ class WebPushService
         ], $vapid['privada'], 'ES256');
 
         // http_errors=false: aquí el código decide si se borra la suscripción
-        return \Config\Services::curlrequest([], null, null, false)->post($s['endpoint'], [
+        $r = \Config\Services::curlrequest([], null, null, false)->post($s['endpoint'], [
             'headers' => [
                 'Authorization'    => 'vapid t=' . $jwt . ', k=' . $vapid['publica'],
                 'Content-Type'     => 'application/octet-stream',
@@ -90,7 +105,9 @@ class WebPushService
             'body'        => self::cifrar($texto, self::deB64($s['p256dh']), self::deB64($s['auth'])),
             'timeout'     => 10,
             'http_errors' => false,
-        ])->getStatusCode();
+        ]);
+
+        return [$r->getStatusCode(), mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags((string) $r->getBody()))), 0, 160)];
     }
 
     /** RFC 8291: un solo registro aes128gcm con la clave pública efímera en la cabecera. */

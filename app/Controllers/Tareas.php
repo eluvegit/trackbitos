@@ -123,14 +123,15 @@ class Tareas extends BaseController
 
     public function pushProbar()
     {
-        $n = (new WebPushService())->enviar([
+        $push = new WebPushService();
+        $n    = $push->enviar([
             'titulo' => '🔔 Funciona',
             'texto'  => 'Así te llegarán los avisos de tus tareas.',
             'url'    => site_url('tareas'),
             'tag'    => 'prueba',
-        ]);
+        ], (string) $this->request->getPost('endpoint'));
 
-        return $this->response->setStatusCode($n ? 200 : 502)->setJSON(['ok' => $n > 0, 'mensaje' => $n ? 'Enviada a ' . $n . ($n === 1 ? ' dispositivo.' : ' dispositivos.') : 'No se ha podido enviar a ningún dispositivo.']);
+        return $this->response->setStatusCode($n ? 200 : 502)->setJSON(['ok' => $n > 0, 'mensaje' => $n ? 'Enviada. Tiene que salir en unos segundos.' : 'No se ha podido enviar: ' . implode('; ', $push->fallos) . '.']);
     }
 
     private function hacer(callable $que)
