@@ -3,6 +3,7 @@
 <?php
 $css = static fn (string $f) => base_url('assets/css/' . $f) . '?v=' . (@filemtime(FCPATH . 'assets/css/' . $f) ?: 1);
 $enJournal = session('en_journal');
+$enTareas  = session('en_tareas');
 ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
@@ -19,6 +20,9 @@ $enJournal = session('en_journal');
     <div class="rc-h1"><h1><?= $sola ? 'Nota #' . $notas[0]['id'] : 'Notas' ?></h1></div>
 
     <?php if (session('error')): ?><div class="nt-aviso mal" role="alert"><?= esc(session('error')) ?></div><?php endif; ?>
+    <?php if ($enTareas): ?>
+        <div class="nt-aviso" role="status">Ya está en Tareas. <a href="<?= site_url('tareas/' . $enTareas) ?>">Abrir la tarea</a></div>
+    <?php endif; ?>
     <?php if ($enJournal): ?>
         <div class="nt-aviso" role="status">«<?= esc($enJournal['titulo']) ?>» ya está en Journal, en <?= esc($enJournal['categoria']) ?>. <a href="<?= site_url('journal/edit/' . $enJournal['id']) ?>">Abrir la tarea</a></div>
     <?php endif; ?>
@@ -57,6 +61,11 @@ $enJournal = session('en_journal');
             <div class="nt-texto"><?= esc($n['texto']) ?></div>
             <div class="nt-pie">
                 <span class="nt-fecha"><?= date('d/m/Y H:i', strtotime($n['created_at'])) ?><?php if ($n['chat_id']): ?> · <i class="bi bi-telegram" title="Desde el bot"></i><?php endif; ?></span>
+                <?php if ($n['tarea_id']): ?>
+                    <a class="fv-gbtn" href="<?= site_url('tareas/' . $n['tarea_id']) ?>"><i class="bi bi-check2-square"></i>En Tareas</a>
+                <?php else: ?>
+                    <button type="button" class="fv-gbtn" data-abre="tarea-<?= $n['id'] ?>" aria-expanded="false"><i class="bi bi-check2-square"></i>Pasar a tarea</button>
+                <?php endif; ?>
                 <?php if ($n['task_id']): ?>
                     <a class="fv-gbtn" href="<?= site_url('journal/edit/' . $n['task_id']) ?>"><i class="bi bi-journal-check"></i>En Journal</a>
                 <?php else: ?>
@@ -71,6 +80,17 @@ $enJournal = session('en_journal');
                 </form>
             </div>
 
+            <?php if (! $n['tarea_id']): ?>
+                <form class="nt-form" id="tarea-<?= $n['id'] ?>" method="post" action="<?= site_url("notas/{$n['id']}/tarea") ?>" hidden>
+                    <?= csrf_field() ?>
+                    <label>Título de la tarea<input class="fv-input" name="titulo" maxlength="255" required value="<?= esc($titulo, 'attr') ?>"></label>
+                    <div class="nt-listas" role="group" aria-label="¿En qué lista?">
+                        <button class="fv-btn fv-btn-pri" name="lista" value="1"><?= esc($niveles[1]) ?></button>
+                        <button class="fv-btn" name="lista" value="hoy"><i class="bi bi-sun"></i>Hoy</button>
+                        <?php foreach (array_slice($niveles, 1, null, true) as $nv => $nombre): ?><button class="fv-btn" name="lista" value="<?= $nv ?>"><?= esc($nombre) ?></button><?php endforeach; ?>
+                    </div>
+                </form>
+            <?php endif; ?>
             <?php if (! $n['task_id']): ?>
                 <form class="nt-form" id="journal-<?= $n['id'] ?>" method="post" action="<?= site_url("notas/{$n['id']}/journal") ?>" hidden>
                     <?= csrf_field() ?>

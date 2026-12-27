@@ -767,6 +767,7 @@ $routes->group('notas', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('(:num)/archivar', 'Notas::archivar/$1');
     $routes->POST('(:num)/borrar', 'Notas::borrar/$1');
     $routes->POST('(:num)/journal', 'Notas::journal/$1');
+    $routes->POST('(:num)/tarea', 'Notas::tarea/$1');
 });
 
 $routes->group('inspiracion', ['filter' => 'admin'], static function ($routes) {
@@ -791,6 +792,28 @@ $routes->group('inspiracion', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('tableros/(:num)/guardar', 'Inspiracion::tableroGuardar/$1');
     $routes->POST('tableros/(:num)/quitar', 'Inspiracion::tableroQuitar/$1');
     $routes->POST('tableros/(:num)/borrar', 'Inspiracion::tableroBorrar/$1');
+});
+
+// ---- Tareas por niveles (la pantalla es una sola; lo demás responde JSON) ----
+$routes->group('tareas', ['filter' => 'admin'], static function ($routes) {
+    $routes->GET('/', 'Tareas::index');
+    $routes->GET('estado', 'Tareas::estado');
+    $routes->GET('push/clave', 'Tareas::pushClave');
+    $routes->GET('(:num)', 'Tareas::index/$1'); // enlaces del bot y de las notificaciones
+    $routes->POST('crear', 'Tareas::crear');
+    $routes->POST('orden', 'Tareas::ordenar');
+    $routes->POST('niveles', 'Tareas::niveles');
+    $routes->POST('push/alta', 'Tareas::pushAlta');
+    $routes->POST('push/baja', 'Tareas::pushBaja');
+    $routes->POST('push/probar', 'Tareas::pushProbar');
+    $routes->POST('pasos/(:num)/cambiar', 'Tareas::pasoCambiar/$1');
+    $routes->POST('pasos/(:num)/borrar', 'Tareas::pasoBorrar/$1');
+    $routes->POST('(:num)/cambiar', 'Tareas::cambiar/$1');
+    $routes->POST('(:num)/posponer', 'Tareas::posponer/$1');
+    $routes->POST('(:num)/borrar', 'Tareas::borrar/$1');
+    $routes->POST('(:num)/restaurar', 'Tareas::restaurar/$1');
+    $routes->POST('(:num)/pasos', 'Tareas::pasoCrear/$1');
+    $routes->POST('(:num)/pasos/orden', 'Tareas::pasosOrdenar/$1');
 });
 
 // ---- Buscapp: API para la app Android + panel de gestión propio ----

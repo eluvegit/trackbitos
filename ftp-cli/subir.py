@@ -8,11 +8,14 @@ subir — sube a producción por FTP lo que hay en los commits de git.
     subir --dias 90     repasa todo lo cambiado en esos días (la primera vez, 60)
     subir --forzar      sube también lo que en el servidor tiene cambios que no están en git
 
-Git solo se LEE. Se sube el contenido del último commit, no lo que esté a medias.
-Servidor, usuario y contraseña salen del sitio «Trackbitos» de FileZilla en cada
-uso: aquí no se guarda ninguna clave.
+Sirve para trackbitos y sterclicks (PROYECTOS): sube el de la carpeta en la que
+estés. Fuera de los dos no hace nada.
 
-Lo ya subido se apunta en ~/.trackbitos/ftp-subido.json. Antes de pisar un fichero
+Git solo se LEE. Se sube el contenido del último commit, no lo que esté a medias.
+Servidor, usuario y contraseña salen del sitio de cada proyecto en FileZilla en
+cada uso: aquí no se guarda ninguna clave.
+
+Lo ya subido se apunta en ~/.trackbitos/, un fichero por proyecto. Antes de pisar un fichero
 se baja el del servidor: si no coincide con ninguna versión de git, alguien lo
 cambió allí y se deja como está.
 """
@@ -31,23 +34,48 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+WWW = Path(__file__).resolve().parent.parent.parent
 FILEZILLA = Path(os.environ.get('APPDATA', '')) / 'FileZilla'
-SITIO = 'Trackbitos'
-REMOTO = '/trackbitos'
-ESTADO = Path.home() / '.trackbitos' / 'ftp-subido.json'
+ESTADOS = Path.home() / '.trackbitos'
 DIAS_PRIMERA = 60
 CONEXIONES = 3  # a la vez, solo para comparar; más y el hosting puede cortar
 
 CARPETAS = ('app/', 'public/')
-# Propios de cada servidor, o subidos desde la web: nunca se pisan.
-NUNCA = ('public/index.php', 'public/.htaccess', 'public/images/', 'public/upload/', 'public/uploads/',
-         'public/piezas-img/', 'public/enlaces-img/', 'public/assets/silo/proxies/')
+# sitio: nombre en FileZilla. nunca: propios de cada servidor, o subidos desde la web; no se pisan ni se borran.
+PROYECTOS = {
+    'trackbitos': {
+        'sitio': 'Trackbitos', 'remoto': '/trackbitos', 'estado': 'ftp-subido.json',
+        'nunca': ('public/index.php', 'public/.htaccess', 'public/images/', 'public/upload/', 'public/uploads/',
+                  'public/piezas-img/', 'public/enlaces-img/', 'public/assets/silo/proxies/'),
+    },
+    'sterclicks': {
+        'sitio': 'Sterclicks.es', 'remoto': '/sterclicks_v2', 'estado': 'ftp-subido-sterclicks.json',
+        'nunca': ('public/index.php', 'public/.htaccess', 'public/assets/images/products/',
+                  'public/assets/images/email_attachments/', 'public/assets/images/piezas/',
+                  'public/assets/images/complementary_images/', 'public/assets/images/huerfanas/'),
+    },
+}
+# Los rellena elegir_proyecto()
+REPO = ESTADO = None
+PROYECTO = SITIO = REMOTO = ''
+NUNCA = ()
 MIGRACIONES = 'app/Database/Migrations/'
 
 
 class Aviso(Exception):
     """Error que se le cuenta al usuario tal cual, sin traza."""
+
+
+def elegir_proyecto(carpeta):
+    """El proyecto de esa carpeta (o de cualquiera de dentro)."""
+    global PROYECTO, REPO, SITIO, REMOTO, ESTADO, NUNCA
+    for nombre, p in PROYECTOS.items():
+        if carpeta.resolve().is_relative_to(WWW / nombre):
+            PROYECTO, REPO, SITIO, REMOTO = nombre, WWW / nombre, p['sitio'], p['remoto']
+            ESTADO, NUNCA = ESTADOS / p['estado'], p['nunca']
+            return
+    raise Aviso('Esta carpeta no es de ningún proyecto. Entra antes en una de estas:\n  '
+                + '\n  '.join(str(WWW / n) for n in PROYECTOS))
 
 
 # ------------------------------------------------------------------ git (solo lectura)
@@ -352,7 +380,7 @@ def pasada(op, solo=False):
     commit = head()
     todas = candidatos(commit, op.dias)
     rutas = [r for r in todas if se_sube(r)]
-    print(f'Commit {commit[:7]}: {len(rutas)} ficheros por comprobar.')
+    print(f'{PROYECTO.upper()} · commit {commit[:7]}: {len(rutas)} ficheros por comprobar.')
     if any(r in ('composer.json', 'composer.lock') for r in todas):
         print('Ojo: ha cambiado composer; vendor/ no se sube desde aquí.')
     if git('status', '--porcelain', '--', *CARPETAS).strip():
@@ -383,7 +411,7 @@ def pasada(op, solo=False):
     pendientes = set(plan['nuevo'] + plan['cambia'] + plan['ajeno'] + plan['borrar'])
     if subir or borrar:
         # Vigilando va solo, salvo si la web necesita algo a mano o se borra algo.
-        if (not solo or migraciones or borrar) and not pregunta(f'¿Subo {len(subir)}' + (f' y borro {len(borrar)}' if borrar else '') + ' en producción?'):
+        if (not solo or migraciones or borrar) and not pregunta(f'¿Subo {len(subir)}' + (f' y borro {len(borrar)}' if borrar else '') + f' en {PROYECTO}, en producción?'):
             print('No se ha subido nada.')
             return
         linea = Linea()
@@ -408,7 +436,7 @@ def pasada(op, solo=False):
 
 
 def vigilar(op):
-    print('Vigilando: subo cada commit nuevo. Ctrl+C para salir.\n')
+    print(f'Vigilando {PROYECTO}: subo cada commit nuevo. Ctrl+C para salir.\n')
     visto = None
     while True:
         try:
@@ -437,6 +465,7 @@ def main():
     if op.ver and op.vigilar:
         p.error('--ver y --vigilar no van juntos')
     try:
+        elegir_proyecto(Path.cwd())
         vigilar(op) if op.vigilar else pasada(op)
     except KeyboardInterrupt:
         print('\nHasta luego.')

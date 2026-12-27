@@ -175,6 +175,11 @@ class Dashboard extends BaseController
             $v['journal'] = ['t' => $n ? $plural($n, 'en foco', 'en foco') : 'Nada en foco', 'e' => null, 'n' => $n];
         }
 
+        $n = $uno(fn () => (new \App\Libraries\TareasServicio())->cuentas()['hoy']);
+        if ($n !== null) {
+            $v['tareas'] = ['t' => $n ? $n . ' para hoy' : 'Nada para hoy', 'e' => null, 'n' => $n];
+        }
+
         $f = $uno(fn () => $db->table('gimnasio_entrenamientos')->selectMax('fecha')->get()->getRow('fecha'));
         if ($f) {
             $d = (new \DateTime($f))->diff(new \DateTime('today'))->days;

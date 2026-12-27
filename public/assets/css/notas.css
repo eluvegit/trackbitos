@@ -12,6 +12,8 @@
 .nt-form label .fv-input { width: 100%; font-size: 16px; }
 .nt-form .fv-btn { justify-self: end; }
 .nt-form option { background: var(--bs-body-bg); color: var(--bs-body-color); }
+.nt-listas { display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-listas .fv-btn { height: 42px; }
 .nt-aviso { padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--fv-ok) 45%, transparent); border-radius: var(--fv-r-md); font-size: 13px; color: var(--fv-text); overflow-wrap: anywhere; }
 .nt-aviso.mal { border-color: color-mix(in srgb, var(--fv-bad) 55%, transparent); }
 .nt-aviso a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

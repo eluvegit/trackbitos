@@ -9,6 +9,7 @@ use App\Services\EnlacesEntrada;
 use App\Services\EnlacesPropuestas;
 use App\Services\InspiracionServicio;
 use App\Services\NotasBot;
+use App\Services\TareasBot;
 use App\Services\TelegramService;
 use App\Services\TranscripcionService;
 
@@ -35,11 +36,18 @@ class Braintogram extends BaseController
         «limpia la lista» · «borra la lista del Lidl»
         Si ya había cosas: «sí» añade · «de cero» deja solo lo nuevo · «no»
 
+        ☑️ *Tareas*
+        «tarea llamar al taller» → a Tareas
+        «tarea para hoy…» · «tarea nivel 3…»
+        «mis tareas» · «tareas de hoy» · «tareas de nivel 2»
+        «borra la tarea del taller» · «hecha la tarea…»
+        Respóndele: «hecha» · «para hoy» · «nivel 2» · «borra»
+
         📝 *Notas*
         «idea: un diorama con la mochila» → la guarda
         «nota llamar al del taller»
         «mis notas» → las últimas
-        Respóndele para añadir algo · «borra» la quita
+        Respóndele para añadir algo · «borra» la quita · «tarea» la convierte
 
         📦 *Salidas de piezas*
         «Esther se lleva 3 brazos» → albarán
@@ -151,6 +159,13 @@ class Braintogram extends BaseController
             return $this->response->setStatusCode(200)->setBody('OK');
         }
 
+        // Botón pulsado en un mensaje del bot
+        if ($parsed['tipo'] === 'callback_query') {
+            $this->atenderBoton($data['callback_query'], $chatId);
+
+            return $this->response->setStatusCode(200)->setBody('OK');
+        }
+
         $mensaje = is_array($data) ? ($data['message'] ?? $data['channel_post'] ?? null) : null;
         $urls    = is_array($mensaje) ? EnlacesEntrada::urlsDeMensaje($mensaje) : [];
 
@@ -194,6 +209,17 @@ class Braintogram extends BaseController
             $respuesta = $notas->atender((int) $chatId, $this->mensajeId, $cita, (string) $parsed['texto'], $this->editado, ! $deOtro);
             if ($respuesta !== null) {
                 $this->enviarMensajeTelegram((int) $chatId, $eco . $respuesta, false);
+
+                return $this->response->setStatusCode(200)->setBody('OK');
+            }
+        }
+
+        // Tareas: «tarea …», verlas, marcarlas o borrarlas. Antes que los enlaces
+        // (una tarea puede llevar uno); si se responde a un enlace o una foto, es una nota suya.
+        if ($chatId !== null && ! $this->editado && empty($deOtro) && $this->imagenDelUpdate($data) === null && ($tareas = new TareasBot())->disponible()) {
+            $respuesta = $tareas->atender((int) $chatId, is_array($mensaje['reply_to_message'] ?? null) ? $mensaje['reply_to_message'] : null, (string) $parsed['texto']);
+            if ($respuesta !== null) {
+                (new TelegramService())->enviarMensaje((int) $chatId, $eco . $respuesta['texto'], false, $respuesta['botones']);
 
                 return $this->response->setStatusCode(200)->setBody('OK');
             }
@@ -252,7 +278,9 @@ class Braintogram extends BaseController
             $mensajes = is_array($respuesta) ? $respuesta : [['texto' => $respuesta, 'foto' => null]];
             foreach ($mensajes as $i => $m) {
                 $texto = ($i === 0 && $confirmado === null ? $eco : '') . $m['texto'];
-                if ($m['foto'] === null || !(new TelegramService())->enviarFoto((int) $chatId, $m['foto'], $texto)) {
+                if (isset($m['botones'])) { // tareas: títulos ajenos al Markdown
+                    (new TelegramService())->enviarMensaje((int) $chatId, $texto, false, $m['botones']);
+                } elseif ($m['foto'] === null || !(new TelegramService())->enviarFoto((int) $chatId, $m['foto'], $texto)) {
                     $this->enviarMensajeTelegram((int) $chatId, $texto);
                 }
             }
@@ -577,13 +605,66 @@ class Braintogram extends BaseController
 
         return match (strtolower($m[1])) {
             'ayuda', 'start', 'help' => str_replace("\r", '', self::AYUDA),
-            'hoy'           => $this->consultarEventosYResponder(['fecha_desde' => $hoy, 'fecha_hasta' => $hoy]),
+            'hoy'           => $this->consultarHoy(['fecha_desde' => $hoy, 'fecha_hasta' => $hoy]),
             'compra'        => (new CompraBot())->texto(),
             'imprimir'      => (new \App\Services\PiezaQueImprimir())->responder(),
             'huecos'        => (new \App\Services\PiezaBuscador())->huecosLibres(),
             'recordatorios' => $this->consultarRecordatoriosYResponder([]),
             default         => null,
         };
+    }
+
+    /** El calendario y, si se pregunta justo por hoy, también las tareas de hoy. */
+    private function consultarHoy(array $params, ?int $chatId = null): string|array
+    {
+        $texto  = $this->consultarEventosYResponder($params);
+        $hoy    = date('Y-m-d');
+        $tareas = ($params['fecha_desde'] ?? '') === $hoy && ($params['fecha_hasta'] ?? '') === $hoy && ($bot = new TareasBot())->disponible()
+            ? $bot->hoy($chatId) : null;
+
+        return $tareas === null ? $texto : [['texto' => $texto, 'foto' => null], $tareas + ['foto' => null]];
+    }
+
+    /** Lo que se ha dicho de tareas sin una frase fija: la IA ya ha sacado los datos. */
+    private function tareaDesdeIA(array $accion, ?int $chatId): string|array
+    {
+        $bot = new TareasBot();
+        if (! $bot->disponible()) {
+            return self::NO_ENTENDIDO;
+        }
+        $in    = $accion['input'];
+        $lista = (string) ($in['lista'] ?? '');
+        $texto = trim((string) ($in['titulo'] ?? $in['busqueda'] ?? ''));
+        if ($texto === '' && $accion['tool'] !== 'consultar_tareas') {
+            return self::NO_ENTENDIDO;
+        }
+
+        $r = match ($accion['tool']) {
+            'crear_tarea'      => $bot->crear($texto, (int) $lista ?: 1, $lista === 'hoy'),
+            'consultar_tareas' => $lista === '' ? $bot->menu() : $bot->lista($chatId, $lista === 'hoy' ? 'hoy' : max(1, min(4, (int) $lista))),
+            'terminar_tarea'   => $bot->buscarY($chatId, $texto, 'hecha'),
+            default            => $bot->buscarY($chatId, $texto, 'borrar'),
+        };
+
+        return [$r + ['foto' => null]];
+    }
+
+    private function atenderBoton(array $callback, ?int $chatId): void
+    {
+        $mensajeId = (int) ($callback['message']['message_id'] ?? 0);
+        $bot       = new TareasBot();
+        if ($chatId === null || ! $mensajeId || ! $bot->disponible()) {
+            return;
+        }
+        try {
+            $r = $bot->boton($chatId, (string) ($callback['data'] ?? ''));
+        } catch (\Throwable $e) {
+            log_message('error', 'Braintogram, botón: {e}', ['e' => (string) $e]);
+            $r = ['texto' => '⚠️ Ha fallado algo por dentro y no se ha hecho.', 'botones' => []];
+        }
+        if ($r !== null) {
+            (new TelegramService())->responderBoton((string) ($callback['id'] ?? ''), $chatId, $mensajeId, $r['texto'], $r['botones']);
+        }
     }
 
     private function ordenConfirmada(?array $citado, string $nota): ?string
@@ -795,7 +876,7 @@ class Braintogram extends BaseController
 
         return match ($accion['tool']) {
             'crear_evento'            => $this->crearEventoYResponder($accion['input']),
-            'consultar_eventos'       => $this->consultarEventosYResponder($accion['input']),
+            'consultar_eventos'       => $this->consultarHoy($accion['input'], $chatId),
             'modificar_evento'        => $this->modificarEventoYResponder($accion['input']),
             'borrar_evento'           => $this->borrarEventoYResponder($accion['input']),
             'consultar_recordatorios' => $this->consultarRecordatoriosYResponder($accion['input']),
@@ -804,6 +885,7 @@ class Braintogram extends BaseController
             'que_imprimir'            => (new \App\Services\PiezaQueImprimir())->responder(),
             'huecos_libres'           => (new \App\Services\PiezaBuscador())->huecosLibres(),
             'buscar_piezas'           => $this->buscarPiezasYResponder($accion['input']),
+            'crear_tarea', 'consultar_tareas', 'terminar_tarea', 'borrar_tarea' => $this->tareaDesdeIA($accion, $chatId),
             'apuntar_compra'          => $this->cambiarCompra('apuntar', $texto, $chatId),
             'quitar_compra'           => $this->cambiarCompra('quitar', $texto, $chatId),
             'consultar_compra'        => (new CompraBot())->texto(trim((string) ($accion['input']['supermercado'] ?? ''))),

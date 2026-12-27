@@ -85,7 +85,7 @@ class NotasBot
         }
         $id = $this->notas->insert(['texto' => $texto, 'chat_id' => $chatId, 'message_id' => $messageId], true);
 
-        return "📝 Nota #{$id} guardada.\n" . site_url("notas/{$id}") . "\n\nResponde a este mensaje para añadir algo, o «borra» para quitarla.";
+        return "📝 Nota #{$id} guardada.\n" . site_url("notas/{$id}") . "\n\nResponde a este mensaje para añadir algo, «tarea» para convertirla en tarea o «borra» para quitarla.";
     }
 
     /** Nota a la que se responde: la confirmación del bot o el mensaje con el que se apuntó. */
@@ -114,6 +114,15 @@ class NotasBot
             $this->notas->delete($id);
 
             return "🗑 Borrada la nota #{$id}.";
+        }
+        // «tarea», «pásala a tareas», «tarea para hoy», «tarea nivel 2»
+        if (preg_match('/^\W*(?:(?:p[aá]sala|convi[eé]rtela|hazla)\s+)?(?:(?:a|en|una)\s+)?tareas?(?:\s+(.+?))?\W*$/iu', $texto, $m) === 1
+            && ($tareas = new \App\Libraries\TareasServicio())->disponible()
+            && ($lista = isset($m[1]) ? (new TareasBot())->nombreALista($m[1]) : 1) !== null) {
+            $tareaId = $tareas->desdeNota($nota, (int) $lista ?: 1, $lista === 'hoy');
+
+            return $tareaId === null ? "Esa nota ya es una tarea.\n" . site_url('tareas/' . $nota['tarea_id'])
+                : '☑️ La nota ya es una tarea' . ($lista === 'hoy' ? ' para hoy' : ($lista > 1 ? ', en ' . $tareas->niveles()[$lista] : '')) . ".\n" . site_url("tareas/{$tareaId}");
         }
         $anadido = self::sinPrefijo($texto) ?: $texto;
         $this->notas->update($id, ['texto' => $nota['texto'] . "\n" . $anadido]);

@@ -60,6 +60,9 @@ class ClaudeService
                 . "(S-12345), usa buscar_piezas. Si dice que le faltan o que hay que comprar alimentos o cosas de casa, o "
                 . 'solo enumera productos de supermercado, usa apuntar_compra; las piezas del taller nunca van a la compra. '
                 . "Si cuenta una idea o un pensamiento, o pide apuntar algo que no es una cita con fecha ni comida o productos de casa, usa guardar_nota. "
+                . "Las 'tareas' son la lista propia de cosas por hacer, sin hora: si nombra sus tareas, o pide apuntar algo 'para hoy' "
+                . "o en un nivel (1 a 4), usa las herramientas de tareas. Una cita con hora sigue siendo un evento, y borrar o mover "
+                . "algo del calendario también. "
                 . "Usa la herramienta que "
                 . 'corresponda a la petición; si el mensaje no tiene relación con ninguna de estas cosas, no uses '
                 . 'ninguna herramienta.'
@@ -456,6 +459,38 @@ class ClaudeService
                     . "'me falta leche, huevos y pan', 'apunta lejía en CashDian', 'hay que comprar papel higiénico'. NO es para piezas del "
                     . 'taller, ni para quitar cosas de la lista.',
                 'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'crear_tarea',
+                'description' => "Añade una tarea a la lista de cosas por hacer. Ej. 'ponme para hoy llamar al taller', 'añade a mis tareas "
+                    . "ordenar el armario', 'mete en nivel 3 lo de pintar la puerta'. NO es para citas con hora (crear_evento).",
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'titulo' => ['type' => 'string', 'description' => 'La tarea con sus palabras, sin la lista'],
+                        'lista'  => ['type' => 'string', 'enum' => ['hoy', '1', '2', '3', '4'], 'description' => "'hoy' solo si dice que es para hoy; el nivel, solo si lo dice"],
+                    ],
+                    'required' => ['titulo'],
+                ],
+            ],
+            [
+                'name'        => 'consultar_tareas',
+                'description' => "Enseña las tareas pendientes. Ej. 'qué tareas me quedan', 'enséñame lo de nivel 2', 'qué me había puesto para hoy'.",
+                'input_schema' => [
+                    'type'       => 'object',
+                    'properties' => ['lista' => ['type' => 'string', 'enum' => ['hoy', '1', '2', '3', '4'], 'description' => 'Solo si la dice']],
+                    'required'   => [],
+                ],
+            ],
+            [
+                'name'        => 'terminar_tarea',
+                'description' => "Marca una tarea como hecha. Ej. 'ya he hecho la tarea del taller', 'tacha de mis tareas lo del armario'.",
+                'input_schema' => ['type' => 'object', 'properties' => ['busqueda' => ['type' => 'string', 'description' => 'Palabras clave de su título']], 'required' => ['busqueda']],
+            ],
+            [
+                'name'        => 'borrar_tarea',
+                'description' => "Borra una tarea. Solo si dice que es una tarea. Ej. 'bórrame de las tareas lo de pintar'.",
+                'input_schema' => ['type' => 'object', 'properties' => ['busqueda' => ['type' => 'string', 'description' => 'Palabras clave de su título']], 'required' => ['busqueda']],
             ],
             [
                 'name'        => 'guardar_nota',

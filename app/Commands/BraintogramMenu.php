@@ -11,7 +11,7 @@ class BraintogramMenu extends BaseCommand
 {
     protected $group       = 'custom';
     protected $name        = 'braintogram:menu';
-    protected $description = 'Registra los comandos del botón «Menú» del bot en los chats autorizados.';
+    protected $description = 'Registra los comandos del botón «Menú» del bot y comprueba que lleguen los botones de los mensajes.';
 
     public function run(array $params)
     {
@@ -32,6 +32,8 @@ class BraintogramMenu extends BaseCommand
             }
         }
         CLI::write('Menú registrado en ' . (count($chats) - $fallos) . ' de ' . count($chats) . ' chat(s).', $fallos ? 'yellow' : 'green');
+
+        CLI::write($telegram->asegurarBotones());
 
         return $fallos ? 1 : 0;
     }

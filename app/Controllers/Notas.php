@@ -2,8 +2,10 @@
 
 namespace App\Controllers;
 
+use App\Libraries\TareasServicio;
 use App\Models\JournalCategoryModel;
 use App\Models\NotaModel;
+use App\Models\TareaModel;
 use App\Models\TaskModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
@@ -38,7 +40,10 @@ class Notas extends BaseController
         // Si la tarea se borró en Journal, la nota se puede volver a pasar
         $taskIds = array_filter(array_column($notas, 'task_id'));
         $vivas   = $taskIds ? array_column((new TaskModel())->select('id')->whereIn('id', $taskIds)->findAll(), 'id') : [];
+        $tareaIds = array_filter(array_column($notas, 'tarea_id'));
+        $tareas   = $tareaIds ? array_column((new TareaModel())->select('id')->whereIn('id', $tareaIds)->findAll(), 'id') : [];
         foreach ($notas as &$n) {
+            $n['tarea_id'] = in_array($n['tarea_id'] ?? null, $tareas) ? $n['tarea_id'] : null;
             $n['task_id'] = in_array($n['task_id'], $vivas) ? $n['task_id'] : null;
         }
         unset($n);
@@ -51,6 +56,7 @@ class Notas extends BaseController
             'q'          => $q,
             'nActivas'   => (new NotaModel())->where('archivada_at', null)->countAllResults(),
             'nArchivo'   => (new NotaModel())->where('archivada_at IS NOT NULL', null, false)->countAllResults(),
+            'niveles'    => (new TareasServicio())->niveles(),
             'categorias' => (new JournalCategoryModel())->getAll(),
         ]);
     }
@@ -122,6 +128,25 @@ class Notas extends BaseController
         }
 
         return $this->volver()->with('en_journal', ['id' => $taskId, 'titulo' => $titulo, 'categoria' => $categoria['name']]);
+    }
+
+    /** Crea la tarea en la lista elegida («hoy» o un nivel) y archiva la nota. */
+    public function tarea(int $id)
+    {
+        $nota  = $this->nota($id);
+        $lista = (string) $this->request->getPost('lista');
+        try {
+            $tareaId = (new TareasServicio())->desdeNota($nota, (int) $lista ?: 1, $lista === 'hoy', (string) $this->request->getPost('titulo'));
+        } catch (\Throwable $e) {
+            log_message('error', 'Notas::tarea: {e}', ['e' => (string) $e]);
+
+            return $this->volver($id)->with('error', 'No se ha podido crear la tarea. La nota sigue aquí.');
+        }
+        if ($tareaId === null) {
+            return $this->volver($id)->with('error', 'Esa nota ya está en Tareas.');
+        }
+
+        return $this->volver()->with('en_tareas', $tareaId);
     }
 
     private function texto(): string
