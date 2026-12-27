@@ -421,9 +421,17 @@
 
     // ------------------------------------------------------------ notificaciones y ajustes
     var hayPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    /** El registro con la última versión de sw.js ya funcionando: una vieja recibe los avisos y no los pinta. */
     function registro() {
-        return navigator.serviceWorker.getRegistration().then(function (r) { return r || navigator.serviceWorker.register((document.documentElement.dataset.base || '/').replace(/\/?$/, '/') + 'sw.js'); })
-            .then(function () { return navigator.serviceWorker.ready; });
+        return navigator.serviceWorker.register(document.documentElement.dataset.sw).then(function (r) {
+            var nuevo = r.installing || r.waiting;
+            if (!nuevo) return;
+            return new Promise(function (listo) {
+                nuevo.addEventListener('statechange', function () { if (nuevo.state === 'activated' || nuevo.state === 'redundant') listo(); });
+                if (nuevo.state === 'activated') listo();
+                setTimeout(listo, 5000);
+            });
+        }).then(function () { return navigator.serviceWorker.ready; });
     }
     function suscripcion() { return registro().then(function (r) { return r.pushManager.getSubscription(); }); }
     function estadoPush() {
@@ -452,6 +460,16 @@
     function probarPush() {
         return suscripcion().then(function (s) { return pedir('push/probar', { endpoint: s ? s.endpoint : '' }); });
     }
+    /** Lo que cuenta sw.js cuando le llega el de prueba; null si en 25 segundos no llega. */
+    function llegada() {
+        return new Promise(function (listo) {
+            function oir(e) { if (e.data && e.data.aviso === 'prueba') fin(e.data); }
+            function fin(r) { navigator.serviceWorker.removeEventListener('message', oir); listo(r); }
+            navigator.serviceWorker.addEventListener('message', oir);
+            navigator.serviceWorker.startMessages();
+            setTimeout(function () { fin(null); }, 25000);
+        });
+    }
     function pintarPush() {
         var txt = document.getElementById('taPushTxt'), btn = document.getElementById('taPushBtns');
         return estadoPush().then(function (s) {
@@ -474,7 +492,15 @@
         if (b.dataset.push === 'alta') {
             p = Notification.requestPermission().then(function (r) { if (r === 'granted') return suscribir().then(function () { avisar('Notificaciones activadas'); }); });
         } else if (b.dataset.push === 'probar') {
-            p = suscribir().then(probarPush).catch(function () { return renovar().then(probarPush); }).then(function (j) { avisar(j.mensaje); });
+            var llega = llegada();
+            p = suscribir().then(probarPush).catch(function () { return renovar().then(probarPush); }).then(function () {
+                document.getElementById('taPushTxt').textContent = 'Enviada. Esperando a que llegue…';
+                return llega;
+            }).then(function (r) {
+                avisar(!r ? 'Google la ha aceptado, pero no ha llegado a este móvil. Revisa la conexión y el ahorro de batería de Chrome.'
+                    : r.error ? 'Ha llegado, pero no se ha podido enseñar: ' + r.error
+                    : 'Ha llegado. Si no la ves, el móvil la está ocultando: mira las notificaciones de Chrome y de Trackbitos en Ajustes.');
+            });
         } else {
             p = suscripcion().then(function (s) { return s && pedir('push/baja', { endpoint: s.endpoint }).then(function () { return s.unsubscribe(); }); });
         }

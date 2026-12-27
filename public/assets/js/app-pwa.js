@@ -1,6 +1,6 @@
 (function () {
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register((document.documentElement.dataset.base || '/').replace(/\/?$/, '/') + 'sw.js').catch(function () {});
+        navigator.serviceWorker.register(document.documentElement.dataset.sw).catch(function () {});
     }
     var app = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (!app) return;

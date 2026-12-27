@@ -6,7 +6,7 @@ self.addEventListener('fetch', () => {});
 self.addEventListener('push', e => {
     let d = {};
     try { d = e.data.json(); } catch (err) {}
-    e.waitUntil(self.registration.showNotification(d.titulo || 'Trackbitos', {
+    const pintada = self.registration.showNotification(d.titulo || 'Trackbitos', {
         body: d.texto || '',
         tag: d.tag || undefined,
         renotify: !!d.tag,
@@ -14,7 +14,11 @@ self.addEventListener('push', e => {
         lang: 'es',
         data: { url: d.url || './tareas', botones: d.botones || [] },
         actions: (d.botones || []).map((b, i) => ({ action: String(i), title: b.texto }))
-    }));
+    });
+    // La app abierta lo usa al pulsar «Probar», para saber si de verdad ha llegado
+    const contar = async error => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+        .forEach(v => v.postMessage({ aviso: d.tag || '', error }));
+    e.waitUntil(pintada.then(() => contar(null), err => contar(String(err))));
 });
 
 async function abrir(url) {

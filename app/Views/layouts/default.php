@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="es" data-base="<?= base_url() ?>">
+<?php // sw.js va con versión: la caché de Hostinger guarda los .js 7 días y servía uno viejo que no pintaba las notificaciones ?>
+<html lang="es" data-base="<?= base_url() ?>" data-sw="<?= base_url('sw.js') ?>?v=<?= (int) @filemtime(FCPATH . 'sw.js') ?>">
 
 <head>
     <meta charset="UTF-8">
