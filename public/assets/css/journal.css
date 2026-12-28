@@ -233,3 +233,22 @@ body.j-reloj-on main, body.j-reloj-on .container { padding-bottom: 76px; }
 .jo-hit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 8px !important; border-radius: var(--fv-r-sm); text-align: left; }
 .jo-hit:hover { background: var(--fv-hover); }
 .jo-hit > .bi { color: var(--fv-ok); }
+
+/* Rayo: tareas y subtareas de poco esfuerzo */
+.jn-rayo { flex: none; width: 26px; height: 30px; display: grid; place-items: center; border-radius: var(--fv-r-sm); color: var(--fv-text-3); font-size: 13px; opacity: .4; }
+.jn-rayo.on, .jn-t.facil > .jn-rayo, .jn-s.facil > .jn-rayo, .jt-subtask-item.facil .jn-rayo { color: var(--fv-accent); opacity: 1; }
+.jn-ib.on .bi-lightning-charge { color: var(--fv-accent); }
+.jf .jt-star.jf-rayo[aria-pressed="true"] { color: var(--fv-accent); }
+/* «Fáciles primero»: solo cambia el orden a la vista; el arrastrado a mano se
+   conserva, y su asa se esconde mientras tanto para no soltar donde no es. */
+.jn.faciles-primero .jn-tareas { display: grid; grid-template-columns: minmax(0, 1fr); }
+.jn.faciles-primero .jn-t.facil:not(.hecha),
+.jn.faciles-primero .jn-t.facil:not(.hecha) + .jn-subs,
+.jn.faciles-primero .jn-t:not(.hecha):has(+ .jn-subs .jn-s.facil:not(.hecha)),
+.jn.faciles-primero .jn-t:not(.hecha) + .jn-subs:has(.jn-s.facil:not(.hecha)),
+.jn.faciles-primero .jn-s.facil:not(.hecha) { order: -1; }
+.jn.faciles-primero .jn-s-lista:has(.jn-s.facil:not(.hecha)) .jn-s-asa { visibility: hidden; }
+.jz-ic { font-size: 20px; color: var(--fv-accent); }
+.jz-est { font-size: 9px; color: var(--fv-warn); }
+.jz-fila.hecha .nm { text-decoration: line-through; color: var(--fv-text-3); }
+.jz-fila.hecha .jn-ck { color: var(--fv-ok); }

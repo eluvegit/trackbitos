@@ -647,6 +647,11 @@ $routes->group('journal', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('focalizar', 'Journal::focalizar');
     $routes->POST('focalizar/toggle/(:num)', 'Journal::toggleFocalizar/$1');
     $routes->POST('focalizar/orden', 'Journal::ordenarFocalizar');
+
+    // ---- "Fáciles": lo marcado con rayo, de todas las categorías ----
+    $routes->GET('faciles', 'Journal::faciles');
+    $routes->POST('facil/tarea/(:num)', 'Journal::toggleFacil/tarea/$1');
+    $routes->POST('facil/subtarea/(:num)', 'Journal::toggleFacil/subtarea/$1');
 });
 
 // ---- Hogar: checklist rutinario de tareas por habitación ----

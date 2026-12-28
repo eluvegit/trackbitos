@@ -8,7 +8,7 @@ class SubtaskModel extends Model
 {
     protected $table = 'subtasks';
     protected $primaryKey = 'id';
-    protected $allowedFields = ['task_id', 'title', 'color', 'is_done', 'orden', 'time_spent'];
+    protected $allowedFields = ['task_id', 'title', 'color', 'is_done', 'facil', 'orden', 'time_spent'];
     protected $useTimestamps = true;
 
     public function getForTask(int $taskId): array

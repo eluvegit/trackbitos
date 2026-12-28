@@ -27,7 +27,7 @@ $fmtH = function ($min) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=8">
+<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=10">
 
 
 <div class="fv jf" id="jf">
@@ -35,6 +35,9 @@ $fmtH = function ($min) {
     <a href="<?= site_url('journal') ?>" class="jf-volver"><i class="bi bi-chevron-left"></i>Journal</a>
     <?php if (!empty($task['category'])): ?><span class="jf-cat"><span class="jn-dot" style="background:<?= esc($task['color'] ?? '#666', 'attr') ?>"></span><?= esc($task['category']) ?></span><?php endif; ?>
     <span class="jf-estado" id="jfEstado"></span>
+    <button type="button" class="jt-star jf-rayo" id="rayoBtn" aria-pressed="<?= !empty($task['facil']) ? 'true' : 'false' ?>" title="Fácil / poco rato">
+        <i class="bi bi-lightning-charge-fill"></i>
+    </button>
     <button type="button" class="jt-star" id="starBtn" aria-pressed="<?= !empty($task['is_current']) ? 'true' : 'false' ?>" title="Estrella">
         <i class="bi <?= !empty($task['is_current']) ? 'bi-star-fill' : 'bi-star' ?>"></i>
     </button>
@@ -108,13 +111,14 @@ $fmtH = function ($min) {
                     $subLinks = array_values(array_filter($links, fn($l) => (int)($l['subtask_id'] ?? 0) === (int)$s['id']));
                     $attachCount = count($subFiles) + count($subLinks);
                 ?>
-                    <div class="jt-subtask-item <?= $isDone ? 'is-done' : '' ?>" data-id="<?= (int)$s['id'] ?>">
+                    <div class="jt-subtask-item <?= $isDone ? 'is-done' : '' ?> <?= !empty($s['facil']) ? 'facil' : '' ?>" data-id="<?= (int)$s['id'] ?>">
                         <div class="jt-subtask-row">
                             <span class="jt-subtask-handle" title="Arrastrar para reordenar"><i class="bi bi-grip-vertical"></i></span>
                             <button type="button" class="jt-subtask-check js-toggle-subtask" aria-label="Marcar como hecha">
                                 <i class="bi <?= $isDone ? 'bi-check-circle-fill' : 'bi-circle' ?>"></i>
                             </button>
                             <span class="jt-subtask-title"><?= esc($s['title']) ?></span>
+                            <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                             <?php if ($attachCount > 0): ?>
                                 <button type="button" class="jt-chip-btn" data-bs-toggle="collapse" data-bs-target="#subAttach<?= (int)$s['id'] ?>" title="Ver materiales/enlaces asociados">
                                     <i class="bi bi-paperclip"></i> <?= $attachCount ?>
@@ -1136,6 +1140,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="jt-subtask-handle" title="Arrastrar para reordenar"><i class="bi bi-grip-vertical"></i></span>
                 <button type="button" class="jt-subtask-check js-toggle-subtask" aria-label="Marcar como hecha"><i class="bi bi-circle"></i></button>
                 <span class="jt-subtask-title"></span>
+                <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                 <span class="jt-chip-btn jt-subtask-time subtask-time-trigger" data-subtask-id="${subtask.id}" title="Añadir tiempo">0.00 h</span>
                 <div class="dropdown">
                     <button type="button" class="jt-icon-btn" data-bs-toggle="dropdown" aria-expanded="false" title="Más acciones"><i class="bi bi-three-dots"></i></button>
@@ -1194,7 +1199,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+    const URL_FACIL = '<?= site_url('journal/facil') ?>/';
+    document.getElementById('rayoBtn').addEventListener('click', async function () {
+        const d = await postJSON(URL_FACIL + 'tarea/' + subtaskList.dataset.taskId);
+        if (d.success) this.setAttribute('aria-pressed', d.facil ? 'true' : 'false');
+    });
+
     subtaskList.addEventListener('click', async (e) => {
+        const rayo = e.target.closest('.js-rayo');
+        if (rayo) {
+            const item = rayo.closest('.jt-subtask-item');
+            const d = await postJSON(URL_FACIL + 'subtarea/' + item.dataset.id);
+            if (d.success) item.classList.toggle('facil', !!d.facil);
+            return;
+        }
+
         const timeTrigger = e.target.closest('.subtask-time-trigger');
         if (timeTrigger) {
             subtaskTimeItem = timeTrigger.closest('.jt-subtask-item');

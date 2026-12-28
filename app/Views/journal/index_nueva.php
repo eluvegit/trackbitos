@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=9">
+<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=10">
 <?php
 $horas = function ($min) {
     $h = (int) $min / 60;
@@ -35,6 +35,8 @@ unset($ts);
         <h1>Journal</h1>
         <a class="jn-ib" href="<?= site_url('journal/que-hacer') ?>" title="¿Qué hago ahora?"><i class="bi bi-shuffle"></i></a>
         <a class="jn-ib" href="<?= site_url('journal/focalizar') ?>" title="Focalizar"><i class="bi bi-bullseye"></i></a>
+        <a class="jn-ib" href="<?= site_url('journal/faciles') ?>" title="Todas las fáciles juntas"><i class="bi bi-lightning-charge-fill"></i></a>
+        <button type="button" class="jn-ib js-f" data-f="faciles-primero" title="Ordenar: fáciles primero"><i class="bi bi-sort-down"></i></button>
         <button type="button" class="jn-ib js-f" data-f="solo-estrella" title="Solo con estrella"><i class="bi bi-star-fill"></i></button>
         <button type="button" class="jn-ib js-f" data-f="sin-hechas" title="Ocultar hechas"><i class="bi bi-eye-slash"></i></button>
         <button type="button" class="jn-ib" id="jnVista" title="Cambiar a columnas"><i class="bi bi-grid"></i></button>
@@ -76,10 +78,11 @@ unset($ts);
                             $prog = $subs ? '' : ($amp === 100 ? (int) $t['completed'] . '%' : ($amp > 0 ? (int) $t['completed'] . '/' . $amp : ''));
                             $done = $hecha($t);
                             ?>
-                            <div class="jn-t <?= $done ? 'hecha' : '' ?> <?= !empty($t['is_current']) ? 'on' : '' ?>" data-id="<?= (int) $t['id'] ?>">
+                            <div class="jn-t <?= $done ? 'hecha' : '' ?> <?= !empty($t['is_current']) ? 'on' : '' ?> <?= !empty($t['facil']) ? 'facil' : '' ?>" data-id="<?= (int) $t['id'] ?>">
                                 <button type="button" class="jn-star js-star" title="Estrella"><i class="bi bi-star-fill"></i></button>
                                 <a class="nm" href="<?= site_url('journal/edit/' . $t['id']) ?>"><?= esc($t['title']) ?></a>
                                 <span class="p"><?= $prog ?></span>
+                                <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                                 <button type="button" class="jn-sb js-subs <?= $subs ? 'con' : '' ?>" title="Subtareas"><i class="bi bi-list-check"></i><span class="js-sc"><?= $subs ? $sd . '/' . count($subs) : '' ?></span></button>
                                 <button type="button" class="hh js-tiempo" title="Añadir tiempo"><?= $horas($t['time_spent'] ?? 0) ?></button>
                                 <button type="button" class="jn-ck js-completar" title="<?= $done ? 'Ver resumen / reabrir' : 'Marcar como terminada' ?>"
@@ -101,10 +104,11 @@ unset($ts);
                                 <div class="jn-s-lista">
                                     <?php foreach ($subs as $s): ?>
                                         <?php $sOk = !empty($s['is_done']); ?>
-                                        <div class="jn-s <?= $sOk ? 'hecha' : '' ?>" data-id="<?= (int) $s['id'] ?>">
+                                        <div class="jn-s <?= $sOk ? 'hecha' : '' ?> <?= !empty($s['facil']) ? 'facil' : '' ?>" data-id="<?= (int) $s['id'] ?>">
                                             <span class="jn-s-asa" title="Arrastrar para reordenar"><i class="bi bi-grip-vertical"></i></span>
                                             <button type="button" class="jn-s-ck js-s-ck" aria-label="Marcar como hecha"><i class="bi <?= $sOk ? 'bi-check-circle-fill' : 'bi-circle' ?>"></i></button>
                                             <span class="nm"><?= esc($s['title']) ?></span>
+                                            <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                                             <button type="button" class="hh js-s-tiempo" title="Añadir tiempo"><?= $horas($s['time_spent'] ?? 0) ?></button>
                                             <div class="dropdown">
                                                 <button type="button" class="jn-s-ib" data-bs-toggle="dropdown" aria-expanded="false" title="Más acciones"><i class="bi bi-three-dots"></i></button>
@@ -280,7 +284,8 @@ document.addEventListener('DOMContentLoaded', () => {
         body: body ? JSON.stringify(body) : null,
     }).then(r => r.json());
 
-    const filtros = { 'solo-estrella': lee('jnEstrella') !== '0', 'sin-hechas': lee('jnHechas') === '1' };
+    const filtros = { 'solo-estrella': lee('jnEstrella') !== '0', 'sin-hechas': lee('jnHechas') === '1', 'faciles-primero': lee('jnFaciles') === '1' };
+    const CLAVES = { 'solo-estrella': 'jnEstrella', 'sin-hechas': 'jnHechas', 'faciles-primero': 'jnFaciles' };
     let vista = lee('jnVista') === 'col' ? 'col' : 'lista';
     let abierta = lee('jnAbierta');
 
@@ -307,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
     jn.querySelectorAll('.js-f').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.f;
         filtros[k] = !filtros[k];
-        guarda(k === 'solo-estrella' ? 'jnEstrella' : 'jnHechas', filtros[k] ? '1' : '0');
+        guarda(CLAVES[k], filtros[k] ? '1' : '0');
         cromo();
     }));
     document.getElementById('jnVista').addEventListener('click', () => {
@@ -340,6 +345,13 @@ document.addEventListener('DOMContentLoaded', () => {
             abierta = abierta === id ? null : id;
             guarda('jnAbierta', abierta || '');
             cromo();
+            return;
+        }
+        const rayo = e.target.closest('.js-rayo');
+        if (rayo) {
+            const it = rayo.closest('.jn-s, .jn-t');
+            const d = await post(URL + '/facil/' + (it.matches('.jn-s') ? 'subtarea/' : 'tarea/') + it.dataset.id);
+            if (d.success) it.classList.toggle('facil', !!d.facil);
             return;
         }
         if (await clickSubtarea(e)) return;
@@ -486,6 +498,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="jn-s-asa" title="Arrastrar para reordenar"><i class="bi bi-grip-vertical"></i></span>
             <button type="button" class="jn-s-ck js-s-ck" aria-label="Marcar como hecha"><i class="bi bi-circle"></i></button>
             <span class="nm">${esc(s.title)}</span>
+            <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
             <button type="button" class="hh js-s-tiempo" title="Añadir tiempo">${horas(s.time_spent || 0)}</button>
             <div class="dropdown">
                 <button type="button" class="jn-s-ib" data-bs-toggle="dropdown" aria-expanded="false" title="Más acciones"><i class="bi bi-three-dots"></i></button>
@@ -792,6 +805,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <button type="button" class="jn-star js-star" title="Estrella"><i class="bi bi-star-fill"></i></button>
                     <a class="nm" href="${URL}/edit/${d.task.id}">${esc(d.task.title)}</a>
                     <span class="p">1%</span>
+                    <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                     <button type="button" class="jn-sb js-subs" title="Subtareas"><i class="bi bi-list-check"></i><span class="js-sc"></span></button>
                     <button type="button" class="hh js-tiempo" title="Añadir tiempo">0 h</button>
                     <button type="button" class="jn-ck js-completar" title="Marcar como terminada" data-title="${esc(d.task.title)}" data-start="" data-end="" data-time="0" data-note="" data-done="0"><i class="bi bi-circle"></i></button>

@@ -33,7 +33,8 @@ class TaskModel extends Model
         'image',
         'is_current',
         'en_foco',
-        'foco_orden'
+        'foco_orden',
+        'facil'
     ];
 
     protected $useTimestamps = true;

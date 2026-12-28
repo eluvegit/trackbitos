@@ -447,6 +447,66 @@ class Journal extends BaseController
     }
 
     /**
+     * "Fáciles": lista única con las tareas y subtareas pendientes marcadas
+     * con rayo, de todas las categorías. Primero las que están en foco, luego
+     * las de estrella y luego el resto; dentro de eso, orden del Journal.
+     */
+    public function faciles()
+    {
+        $tasksByCategory = $this->taskModel->getAllGroupedByCategory();
+
+        $subsPorTarea = [];
+        $subs = $this->subtaskModel->where('facil', 1)->where('is_done', 0)
+            ->orderBy('orden', 'ASC')->orderBy('id', 'ASC')->findAll();
+        foreach ($subs as $s) {
+            $subsPorTarea[$s['task_id']][] = $s;
+        }
+
+        $items = [];
+        foreach ($this->categoryModel->getAll() as $cat) {
+            foreach ($tasksByCategory[$cat['name']] ?? [] as $t) {
+                if (!empty($t['end_time']) && $t['end_time'] !== '0000-00-00 00:00:00') {
+                    continue;
+                }
+                $base = ['tarea' => $t, 'color' => $cat['color'] ?: '#666'];
+                if (!empty($t['facil'])) {
+                    $items[] = $base + ['sub' => null];
+                }
+                foreach ($subsPorTarea[$t['id']] ?? [] as $s) {
+                    $items[] = $base + ['sub' => $s];
+                }
+            }
+        }
+
+        $rango = fn($i) => !empty($i['tarea']['en_foco']) ? 0 : (!empty($i['tarea']['is_current']) ? 1 : 2);
+        usort($items, fn($a, $b) => $rango($a) <=> $rango($b));
+
+        return view('journal/faciles', ['items' => $items]);
+    }
+
+    /**
+     * Pone o quita el rayo de una tarea o subtarea (AJAX). No toca updated_at:
+     * marcar no es avanzar, y "¿Qué hago ahora?" lo contaría como actividad.
+     */
+    public function toggleFacil(string $tipo, int $id)
+    {
+        $model = $tipo === 'subtarea' ? $this->subtaskModel : $this->taskModel;
+        $row = $model->find($id);
+        if (!$row) {
+            return $this->response->setStatusCode(404)->setJSON(['success' => false]);
+        }
+
+        $facil = empty($row['facil']) ? 1 : 0;
+        db_connect()->table($model->getTable())
+            ->set('facil', $facil)
+            ->set('updated_at', 'updated_at', false)
+            ->where('id', $id)
+            ->update();
+
+        return $this->response->setJSON(['success' => true, 'facil' => $facil]);
+    }
+
+    /**
      * Ajusta el peso de una categoría en el reparto de "¿Qué hago ahora?"
      * (0 = excluida, 1-5 = cuánto peso tiene).
      */
