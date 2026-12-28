@@ -985,6 +985,8 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     // Guía paso a paso para cuadrar el stock (de la impresora al hueco).
     $routes->GET('ayuda/stock', 'Web::ayudaStock');
     $routes->GET('ayuda/bot', 'Web::ayudaBot');
+    // Cómo se hace una placa, de principio a fin (se va rellenando).
+    $routes->GET('ayuda/placa', 'Web::ayudaPlaca');
     $routes->GET('maquinas', 'Web::maquinas');
     $routes->POST('maquina/(:num)/renombrar', 'Web::renombrarMaquina/$1');
     $routes->GET('estadisticas', 'Web::estadisticas');

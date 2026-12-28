@@ -403,6 +403,7 @@
 <!-- ─────────── IMPRIMIR ─────────── -->
 <section class="pa-seccion" id="imprimir">
     <div class="pa-seccion-cab"><span class="pa-seccion-num">03</span><h2>Imprimir</h2><span>galería, placas y bitácora</span></div>
+    <p class="pa-corto"><i class="bi bi-signpost-2"></i> El proceso entero, fase por fase: <?= $pag('piezas/ayuda/placa', 'Cómo se hace una placa') ?>.</p>
     <div class="pa-rejilla">
         <article class="pa-ficha" id="como-placa" data-claves="placa montar crear carrito galeria añadir imprimir tanda nombre">
             <h3><i class="bi bi-printer"></i> Montar una placa <a class="pa-ancla" href="#como-placa">#</a></h3>

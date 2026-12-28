@@ -2359,6 +2359,12 @@ class Web extends BaseController
         return view('piezas/ayuda_stock');
     }
 
+    /** Cómo se hace una placa, de elegir las piezas al inventario. */
+    public function ayudaPlaca()
+    {
+        return view('piezas/ayuda_placa');
+    }
+
     public function ayudaBot()
     {
         return view('piezas/ayuda_bot');

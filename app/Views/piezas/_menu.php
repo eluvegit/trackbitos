@@ -19,6 +19,7 @@ $areas = [
         ['n' => 'Revisar', 'r' => 'revisar', 'i' => 'bi-clipboard-check'],
         ['n' => 'Cuaderno', 'r' => 'cuaderno', 'i' => 'bi-journal-bookmark'],
         ['n' => 'Informe de impresas', 'r' => 'informe-impresas', 'i' => 'bi-send'],
+        ['n' => 'Cómo se hace una placa', 'r' => 'ayuda/placa', 'i' => 'bi-signpost-2'],
     ]],
     'inventario' => ['n' => 'Inventario', 'c' => '#20c997', 'i' => 'bi-boxes', 'extra' => [], 'items' => [
         ['n' => 'Stock', 'r' => 'existencias', 'i' => 'bi-boxes'],
