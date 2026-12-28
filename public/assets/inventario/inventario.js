@@ -134,7 +134,24 @@
     var respuestaTexto = document.querySelector('[data-respuesta-texto]');
     var vacioTexto     = document.querySelector('[data-vacio-texto]');
     var preguntarVacio = document.querySelector('[data-preguntar-vacio]');
+    var recientes      = document.querySelector('[data-recientes]');
     var turnoIa        = 0;
+
+    // Registro de lo que se busca por nombre: se anota al parar de escribir, o
+    // antes si se pulsa Intro o se sale de la página. Las de la IA las anota el servidor.
+    var porAnotar   = false;
+    var relojAnotar = null;
+    var anotar = function () {
+        clearTimeout(relojAnotar);
+        var q = input.value.trim();
+        if (!porAnotar || modo !== 'nombre' || q.length < 3) return;
+        porAnotar = false;
+        var datos = new FormData();
+        datos.append('q', q);
+        fetch(buscador.dataset.anotarUrl, { method: 'POST', body: datos, keepalive: true, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .catch(function () {});
+    };
+    window.addEventListener('pagehide', anotar);
 
     var aplicar = function () {
         var conIa = modo === 'ia';
@@ -158,6 +175,7 @@
 
         limpiar.hidden = input.value === '';
         if (chips) chips.hidden = conIa;
+        if (recientes) recientes.hidden = conIa || input.value !== '';
         ejemplos.hidden = !conIa || !respuesta.hidden;
         // Con IA, si no hay piezas ya lo cuenta la respuesta; solo avisa si las esconde el filtro de stock
         vacio.hidden = visibles.length > 0 || (conIa && (!ia || !ia.length));
@@ -261,10 +279,34 @@
     document.querySelector('[data-respuesta-cerrar]').addEventListener('click', vaciar);
     limpiar.addEventListener('click', vaciar);
 
-    input.addEventListener('input', aplicar);
-    input.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') modo === 'ia' ? preguntar() : input.blur();
+    input.addEventListener('input', function () {
+        aplicar();
+        porAnotar = true;
+        clearTimeout(relojAnotar);
+        relojAnotar = setTimeout(anotar, 2500);
     });
+    input.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        if (modo === 'ia') {
+            preguntar();
+        } else {
+            anotar();
+            input.blur();
+        }
+    });
+
+    if (recientes) {
+        recientes.addEventListener('click', function (e) {
+            var chip = e.target.closest('[data-reciente]');
+            if (!chip) return;
+            input.value = chip.textContent.trim();
+            // Se busca en todas las categorías, como cuando se hizo
+            var todas = chips && chips.querySelector('[data-cat="0"]');
+            todas ? todas.click() : aplicar();
+            porAnotar = true;
+            anotar();
+        });
+    }
 
     if (chips) {
         chips.addEventListener('click', function (e) {

@@ -51,6 +51,7 @@
         <li><strong>Escribe</strong> parte del nombre en la caja de arriba. No hace falta escribirlo entero ni pulsar Intro: la lista se filtra mientras escribes.</li>
         <li><strong>Filtra</strong> por categoría tocando una de las pastillas. <span class="inv-chip activo ay-chip">Todas</span> vuelve a mostrar todas.</li>
         <li>Si no sabes cómo se llama, cambia arriba de <strong>Por nombre</strong> a <i class="bi bi-stars"></i> <strong>Con IA</strong>, cuenta qué necesitas (<em>necesito algo para la cabeza</em>) y pulsa <strong>Preguntar</strong>. Tarda unos segundos y puede equivocarse; el stock y el hueco de las fichas son siempre los reales.</li>
+        <li>En <strong>Buscado hace poco</strong> tienes las últimas búsquedas por nombre: toca una para repetirla. Se guarda lo que se busca, no quién lo busca.</li>
         <li>Debajo verás <strong>cuántas piezas</strong> coinciden. Para empezar de nuevo, borra el texto con la <i class="bi bi-x-circle-fill"></i>.</li>
     </ol>
     <p class="ay-nota"><i class="bi bi-lightbulb"></i> Puedes combinar las dos cosas: elige una categoría y luego escribe para afinar dentro de ella.</p>

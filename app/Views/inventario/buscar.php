@@ -3,7 +3,8 @@
 <?= $this->section('titulo') ?>Buscar<?= $this->endSection() ?>
 
 <?= $this->section('cabecera') ?>
-<div class="inv-buscador" data-buscador data-preguntar-url="<?= esc(inventario_url('preguntar'), 'attr') ?>">
+<div class="inv-buscador" data-buscador data-preguntar-url="<?= esc(inventario_url('preguntar'), 'attr') ?>"
+    data-anotar-url="<?= esc(inventario_url('busqueda'), 'attr') ?>">
     <i class="bi bi-search" data-buscador-icono></i>
     <input type="search" placeholder="Nombre, SK o hueco (E1H2)…" value="<?= esc($q, 'attr') ?>"
         maxlength="200" autocomplete="off" enterkeyhint="search" data-buscar>
@@ -20,6 +21,19 @@
 </div>
 
 <?= view('inventario/_chips', ['categorias' => $categorias, 'modo' => 'filtro', 'activa' => $cat]) ?>
+
+<?php if ($recientes !== [] || logged_in()): ?>
+    <div class="inv-recientes" data-recientes>
+        <p><i class="bi bi-clock-history"></i> Buscado hace poco
+            <?php if (logged_in()): ?><a href="<?= inventario_url('busquedas') ?>">Ver lo más buscado</a><?php endif; ?>
+        </p>
+        <div class="inv-chips">
+            <?php foreach ($recientes as $texto): ?>
+                <button type="button" class="inv-chip" data-reciente><?= esc($texto) ?></button>
+            <?php endforeach; ?>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="inv-ejemplos" data-ejemplos hidden>
     <p>Cuenta con tus palabras qué necesitas. Por ejemplo:</p>

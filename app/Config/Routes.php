@@ -7,7 +7,8 @@ use CodeIgniter\Router\RouteCollection;
  */
 
 // ---- Inventario: sección de solo lectura para el grupo 'inventario' ----
-// Aquí no se modifica nada: todo es GET salvo 'preguntar' (la IA del buscador). En el dominio principal
+// Aquí no se modifica nada: todo es GET salvo 'preguntar' (la IA del buscador)
+// y 'busqueda' (anota lo buscado). En el dominio principal
 // cuelga de /inventario (más abajo); en inventario.eluve.es (app.inventarioHost
 // en .env) va en la raíz y es lo ÚNICO que existe en ese host,
 // aparte del login/logout de Myth\Auth, que llega por auto-discovery.
@@ -16,6 +17,8 @@ $rutasInventario    = static function ($routes) {
     $routes->GET('/', 'Inventario::index');
     $routes->GET('buscar', 'Inventario::buscar');
     $routes->POST('preguntar', 'Inventario::preguntar');
+    $routes->POST('busqueda', 'Inventario::anotarBusqueda');
+    $routes->GET('busquedas', 'Inventario::busquedas');
     $routes->GET('categorias', 'Inventario::categorias');
     $routes->GET('estuches', 'Inventario::estuches');
     $routes->GET('estuches/(:num)', 'Inventario::estuche/$1');

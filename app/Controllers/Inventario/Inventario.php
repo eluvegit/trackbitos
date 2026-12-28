@@ -3,6 +3,7 @@
 namespace App\Controllers\Inventario;
 
 use App\Controllers\BaseController;
+use App\Models\InventarioBusquedaModel;
 use App\Models\PiezaEstucheModel;
 use App\Models\PiezaRenderModel;
 use App\Services\InventarioCatalogo;
@@ -38,7 +39,8 @@ class Inventario extends BaseController
 
     public function buscar()
     {
-        $cat = (int) $this->request->getGet('cat');
+        $cat       = (int) $this->request->getGet('cat');
+        $busquedas = new InventarioBusquedaModel();
 
         return $this->pintar('inventario/buscar', [
             'seccion'    => 'buscar',
@@ -47,6 +49,74 @@ class Inventario extends BaseController
             'cat'        => $cat > 0 ? $cat : null,
             'q'          => trim((string) $this->request->getGet('q')),
             'soloStock'  => $this->request->getGet('stock') === '1',
+            'recientes'  => $busquedas->disponible() ? $busquedas->recientes() : [],
+        ]);
+    }
+
+    /**
+     * Anota una búsqueda por nombre (las de la IA se anotan en preguntar()).
+     * Como se filtra al escribir, el navegador avisa al parar; si luego se
+     * sigue escribiendo lo mismo ("cas" → "casco"), se corrige la fila anterior.
+     */
+    public function anotarBusqueda()
+    {
+        $texto     = trim(preg_replace('/\s+/u', ' ', (string) $this->request->getPost('q')) ?? '');
+        $clave     = InventarioBusquedaModel::normalizar($texto);
+        $busquedas = new InventarioBusquedaModel();
+        $vacia     = $this->response->setStatusCode(204);
+
+        if (mb_strlen($clave) < 3 || mb_strlen($texto) > 200 || ! $busquedas->disponible()
+            || ! service('throttler')->check('inv_busq_' . md5($this->request->getIPAddress()), 30, MINUTE)) {
+            return $vacia;
+        }
+
+        $piezas     = $this->catalogo->piezas();
+        $resultados = InventarioBusquedaModel::contar($clave, $piezas);
+
+        // Un código de hueco (E1H2) es ir a un sitio, no buscar una pieza
+        if ($resultados === 0) {
+            $compacta = str_replace(' ', '', $clave);
+            foreach ($piezas as $p) {
+                if (str_starts_with(InventarioBusquedaModel::normalizar((string) $p['codigo']), $compacta)) {
+                    return $vacia;
+                }
+            }
+        }
+
+        $anterior = session('inv_busqueda');
+        $id       = null;
+        if (is_array($anterior) && time() - $anterior['hora'] < 120
+            && (str_starts_with($clave, $anterior['clave']) || str_starts_with($anterior['clave'], $clave))) {
+            $id = $anterior['id'];
+            if ($clave !== $anterior['clave']) {
+                $busquedas->update($id, ['texto' => $texto, 'clave' => $clave, 'resultados' => $resultados]);
+            }
+        }
+        session()->set('inv_busqueda', [
+            'id'    => $id ?? $busquedas->anotar($texto, $resultados),
+            'clave' => $clave,
+            'hora'  => time(),
+        ]);
+
+        return $vacia;
+    }
+
+    /** Registro de lo que se busca. Solo con sesión: incluye lo que la gente escribe a la IA. */
+    public function busquedas()
+    {
+        $busquedas = new InventarioBusquedaModel();
+        if (! logged_in() || ! $busquedas->disponible()) {
+            return redirect()->to(inventario_url('buscar'));
+        }
+
+        $dias = (int) $this->request->getGet('dias');
+        $dias = in_array($dias, [7, 30, 365], true) ? $dias : 30;
+
+        return $this->pintar('inventario/busquedas', [
+            'seccion' => 'buscar',
+            'dias'    => $dias,
+            'mas'     => $busquedas->masBuscadas($dias),
+            'ultimas' => $busquedas->ultimas(),
         ]);
     }
 
@@ -68,8 +138,15 @@ class Inventario extends BaseController
         session_write_close();
 
         try {
-            return $this->response->setJSON((new InventarioPreguntas($this->catalogo))
-                ->preguntar($pregunta, $this->request->getPost('stock') === '1'));
+            $respuesta = (new InventarioPreguntas($this->catalogo))
+                ->preguntar($pregunta, $this->request->getPost('stock') === '1');
+
+            $busquedas = new InventarioBusquedaModel();
+            if ($busquedas->disponible()) {
+                $busquedas->anotar($pregunta, count($respuesta['piezas']), true);
+            }
+
+            return $this->response->setJSON($respuesta);
         } catch (\RuntimeException $e) {
             return $this->response->setStatusCode(503)->setJSON(['error' => $e->getMessage()]);
         }
