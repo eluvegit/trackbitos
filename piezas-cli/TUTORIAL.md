@@ -87,7 +87,7 @@ Para retomar una pieza sin preparar nada a mano:
 trackbitos trabajar "pincel"
 ```
 
-Crea la carpeta con el nombre de la pieza (`pincel-de-pintura`) donde estés, baja dentro el `.blend`, abre la sesión y lanza Blender. Si ya estás dentro de esa carpeta, trabaja ahí en vez de anidar otra. Si el nombre encaja con varias piezas, te las lista y **no crea ninguna carpeta** hasta que concretes. `--no-abrir` hace todo menos lanzar el programa.
+Crea la carpeta con el nombre de la pieza (`pincel-de-pintura`) donde estés, baja dentro el `.blend`, abre la sesión y lanza Blender. Si ya estás dentro de esa carpeta, trabaja ahí en vez de anidar otra. Si estás dentro de la carpeta de **otra** pieza, la nueva se crea al lado, nunca dentro. Si el nombre encaja con varias piezas, te las lista y **no crea ninguna carpeta** hasta que concretes. `--no-abrir` hace todo menos lanzar el programa.
 
 ### Plantilla: no partir de un `.blend` en blanco
 

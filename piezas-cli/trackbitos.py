@@ -61,7 +61,7 @@ ULTIMO_DIRECTORIO_PATH = CONFIG_DIR / "ultimo_directorio"
 # allí era mayor, y eso se retiró: las dos máquinas se ponen al día con git,
 # así que el script se actualiza como cualquier otro fichero del repo. Súbela
 # cuando el cambio merezca distinguirse.
-VERSION = "1.14.1"
+VERSION = "1.14.2"
 
 
 def _mb(n: int) -> str:
@@ -1077,6 +1077,46 @@ def _recordar_directorio(ruta: Path) -> None:
         pass
 
 
+def _es_carpeta_de_pieza(directorio: Path) -> bool:
+    """
+    ¿Esta carpeta ya es de una pieza? Lo dice su .sesion.json (se mira que
+    exista, no que se lea bien: uno roto también la delata). `borrar` se lo
+    lleva pero deja la terminal dentro de la carpeta vacía: ese caso lo cubre
+    ULTIMO_DIRECTORIO_PATH, que siempre apunta a la carpeta de una pieza.
+    """
+    if (directorio / SENTINEL_NAME).exists():
+        return True
+    try:
+        ultimo = ULTIMO_DIRECTORIO_PATH.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return bool(ultimo) and Path(ultimo) == directorio
+
+
+def _carpeta_de_trabajo(base: Path, variante: dict) -> Path:
+    """
+    Dónde se trabaja una pieza llamando a `trabajar` desde `base`. Nunca
+    dentro de la carpeta de otra: se sube hasta salir de todas las que estén
+    anidadas y la nueva queda al lado.
+    """
+    def es_su_mesa(directorio: Path) -> bool:
+        sentinel = cargar_json(directorio / SENTINEL_NAME)
+        return bool(sentinel) and int(sentinel.get("variante_id") or 0) == int(variante["id"])
+
+    nombre = carpeta_para(variante)
+    while True:
+        # Si ya estás en la mesa de esa misma pieza, se trabaja aquí. Y si
+        # quedó anidada de antes, se respeta donde está: bajarla otra vez al
+        # lado dejaría dos copias, y la vieja puede tener cambios sin subir.
+        if es_su_mesa(base):
+            return base
+        if es_su_mesa(base / nombre):
+            return base / nombre
+        if base.parent == base or not _es_carpeta_de_pieza(base):
+            return base / nombre
+        base = base.parent
+
+
 def cmd_trabajar(args) -> int:
     """
     De "quiero seguir con el pincel" a tenerlo abierto en Blender, en un
@@ -1097,15 +1137,12 @@ def cmd_trabajar(args) -> int:
     variante = resolver_variante(config, args.variante)
     identidad = nombre_completo(variante)
 
-    # Si ya estás dentro de la mesa de esa misma pieza, se trabaja aquí: si
-    # no, cada vez que la retomaras acabarías con pincel/pincel/pincel.
-    sentinel = cargar_json(base / SENTINEL_NAME)
-    if sentinel and int(sentinel.get("variante_id") or 0) == int(variante["id"]):
-        carpeta = base
-    else:
-        carpeta = base / carpeta_para(variante)
+    carpeta = _carpeta_de_trabajo(base, variante)
+    if carpeta != base:
         creada = not carpeta.exists()
         carpeta.mkdir(parents=True, exist_ok=True)
+        if base not in carpeta.parents:
+            print(f"\n  · {base.name} es la carpeta de otra pieza: esta va aparte, no dentro.")
         print(f"\n  {'✓ carpeta creada' if creada else '· carpeta ya existente'}: {carpeta}")
 
     # Se guarda aquí, no al final: aunque "bajar" se niegue después (copia
