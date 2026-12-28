@@ -242,8 +242,41 @@ def _prefijo_entrega(hoja: dict, con_sku: bool = True) -> str:
     return f"{sku}{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-v"
 
 
-def _nombre_entrega(hoja: dict, stl: Path) -> str:
-    return f"{_prefijo_entrega(hoja)}{hoja['version']['numero']:03d}-{_slug(stl.stem)}.stl"
+def _hoja_de(v: dict) -> dict:
+    return {
+        "variante_id": v["id"],
+        "familia": v.get("familia_nombre"),
+        "variante": v["nombre"],
+        "sku": v.get("sku"),
+        "categoria": v.get("categoria_nombre"),
+        "version": v["version_para_imprimir"],
+    }
+
+
+def _nombrar_stls(carpeta: Path, hoja: dict) -> dict:
+    """
+    {trozo: ruta} de lo exportado en la biblioteca, con el nombre completo ya
+    puesto. Lo exportado antes de esto (completo.stl) o con otra referencia se
+    renombra aquí, sin volver a pasar por Blender.
+    """
+    manifest = _leer_json(carpeta / "manifest.json") or {}
+    previos = manifest.get("ficheros") or {}
+    ficheros, rutas = {}, {}
+    for trozo in manifest.get("collections", []):
+        base = f"{_prefijo_entrega(hoja)}{hoja['version']['numero']:03d}-{_slug(trozo)}"
+        nombre, n = f"{base}.stl", 2
+        while nombre.lower() in {f.lower() for f in ficheros.values()}:
+            nombre, n = f"{base}-{n}.stl", n + 1
+        for origen in (f"{trozo}.stl", previos.get(trozo)):
+            if origen and origen != nombre and (carpeta / origen).exists():
+                (carpeta / origen).replace(carpeta / nombre)
+                break
+        if (carpeta / nombre).exists():
+            ficheros[trozo] = nombre
+            rutas[trozo] = carpeta / nombre
+    if ficheros != previos:
+        _escribir_json(carpeta / "manifest.json", {**manifest, "ficheros": ficheros})
+    return rutas
 
 
 def carpeta_version(backup_dir: Path, categoria: Optional[str], familia: Optional[str], variante: str, numero: int) -> Path:
@@ -435,6 +468,7 @@ def cmd_biblioteca(args) -> int:
                 resultado = _procesar_compuesta(config, carpeta, version, componentes, args.sin_blend)
             else:
                 resultado = _procesar_simple(config, blender_exe, escala, carpeta, version, args.sin_blend)
+                _nombrar_stls(carpeta, _hoja_de(v))
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             errores.append(f"{etiqueta}: {e}")
             print(f" ERROR: {e}")
@@ -512,14 +546,7 @@ def cmd_generar(args) -> int:
 
     print(f"\n  {etiqueta}: v{version['numero']:03d} ({version['estado']}) es la versión vigente en el servidor ahora mismo.\n")
 
-    nodo = {
-        "variante_id": variante["id"],
-        "familia": variante.get("familia_nombre"),
-        "variante": variante["nombre"],
-        "sku": variante.get("sku"),
-        "categoria": variante.get("categoria_nombre"),
-        "version": version,
-    }
+    nodo = _hoja_de(variante)
     hojas, avisos = _expandir_placa(config, [nodo], como_anotado=False)
 
     # Purga lo apartado hace 30+ días y aparta ahora cualquier carpeta de
@@ -541,13 +568,12 @@ def cmd_generar(args) -> int:
     for i, hoja in enumerate(hojas, 1):
         print(f"  [{i}/{total}] {_etiqueta_nodo(hoja)}...", end="", flush=True)
         try:
-            carpeta_cache, resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja, sin_blend=args.sin_blend)
+            stls, resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja, sin_blend=args.sin_blend)
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             faltantes.append(f"{_etiqueta_nodo(hoja)}: {e}")
             print(f" ERROR: {e}")
             continue
 
-        stls = sorted(carpeta_cache.glob("*.stl"))
         if not stls:
             faltantes.append(f"{_etiqueta_nodo(hoja)}: sin ninguna collection \"STL\" en el .blend.")
             print(" sin STL")
@@ -559,14 +585,18 @@ def cmd_generar(args) -> int:
         else:
             print(f" {len(stls)} STL (exportado ahora)")
 
-        for stl in stls:
-            shutil.copy2(stl, carpeta_salida / _nombre_entrega(hoja, stl))
-            # El mismo STL con el nombre de antes: fuera, para no meter los dos en Chitubox.
-            antiguo = carpeta_salida / (f"{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-{stl.name}" if varias_hojas else stl.name)
-            if antiguo.exists():
-                papelera = base_dir / NOMBRE_PAPELERA_ENTREGAS / f"{datetime.now():%Y%m%d-%H%M%S}-{carpeta_salida.name}"
-                papelera.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(antiguo), str(papelera / antiguo.name))
+        for trozo, stl in stls.items():
+            shutil.copy2(stl, carpeta_salida / stl.name)
+            # El mismo STL con un nombre de antes: fuera, para no meter los dos en Chitubox.
+            sin_sku = _prefijo_entrega(hoja, con_sku=False)
+            for antiguo in {
+                f"{sin_sku[:-1]}{trozo}.stl" if varias_hojas else f"{trozo}.stl",
+                f"{sin_sku}{hoja['version']['numero']:03d}-{_slug(trozo)}.stl",
+            } - {stl.name}:
+                if (carpeta_salida / antiguo).exists():
+                    papelera = base_dir / NOMBRE_PAPELERA_ENTREGAS / f"{datetime.now():%Y%m%d-%H%M%S}-{carpeta_salida.name}"
+                    papelera.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(carpeta_salida / antiguo), str(papelera / antiguo))
             copiados += 1
 
     faltantes.extend(avisos)
@@ -718,12 +748,12 @@ def _asegurar_stl_en_biblioteca(config: dict, blender_exe: str, escala: float, b
     "placa nunca baja .blend"), pero `generar` puede pasar False si el
     usuario no puso `--sin-blend`.
 
-    Devuelve (carpeta, resultado) — resultado como en _procesar_simple():
+    Devuelve ({trozo: ruta}, resultado) — resultado como en _procesar_simple():
     "omitida" (ya estaba, se copia tal cual), "vacia" o "exportada".
     """
     carpeta = carpeta_version(backup_dir, hoja["categoria"], hoja["familia"], hoja["variante"], hoja["version"]["numero"])
     resultado = _procesar_simple(config, blender_exe, escala, carpeta, hoja["version"], sin_blend=sin_blend)
-    return carpeta, resultado
+    return _nombrar_stls(carpeta, hoja), resultado
 
 
 def cmd_placa(args) -> int:
@@ -769,14 +799,13 @@ def cmd_placa(args) -> int:
         prefijos = [_prefijo_entrega(hoja), _prefijo_entrega(hoja, con_sku=False)]
 
         try:
-            carpeta_cache, _resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja)
+            stls, _resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja)
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             faltantes.append(f"{_etiqueta_nodo(hoja)} v{hoja['version']['numero']:03d}: {e}")
             prefijos_fallidos.extend(prefijos)
             print(f" ERROR: {e}")
             continue
 
-        stls = sorted(carpeta_cache.glob("*.stl"))
         if not stls:
             faltantes.append(f"{_etiqueta_nodo(hoja)} v{hoja['version']['numero']:03d}: sin ninguna collection \"STL\" en el .blend.")
             prefijos_fallidos.extend(prefijos)
@@ -784,8 +813,8 @@ def cmd_placa(args) -> int:
             continue
 
         print(f" {len(stls)} STL")
-        for stl in stls:
-            nombre_final = _nombre_entrega(hoja, stl)
+        for stl in stls.values():
+            nombre_final = stl.name
             shutil.copy2(stl, carpeta_salida / nombre_final)
             generados.add(nombre_final)
             copiados += 1
@@ -873,13 +902,7 @@ def cmd_sin_imagen(args) -> int:
         print("\n  · todas las piezas con versión para imprimir ya tienen imagen.\n")
         return 0
 
-    nodos = [{
-        "variante_id": v["id"],
-        "familia": v.get("familia_nombre"),
-        "variante": v["nombre"],
-        "categoria": v.get("categoria_nombre"),
-        "version": v["version_para_imprimir"],
-    } for v in pendientes]
+    nodos = [_hoja_de(v) for v in pendientes]
     hojas, avisos = _expandir_placa(config, nodos, como_anotado=False)
 
     print(f"\n  {len(pendientes)} pieza(s) sin imagen ({len(hojas)} con geometría propia, compuestas ya expandidas).\n")
@@ -899,21 +922,20 @@ def cmd_sin_imagen(args) -> int:
         print(f"  [{i}/{total}] {etiqueta}...", end="", flush=True)
 
         try:
-            carpeta_cache, resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja)
+            stls, resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja)
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             faltantes.append(f"{etiqueta}: {e}")
             print(f" ERROR: {e}")
             continue
 
-        stls = sorted(carpeta_cache.glob("*.stl"))
         if not stls:
             faltantes.append(f"{etiqueta}: sin ninguna collection \"STL\" en el .blend.")
             print(" sin STL")
             continue
 
         print(f" {len(stls)} STL" + (" (de la biblioteca)" if resultado == "omitida" else ""))
-        for stl in stls:
-            nombre_final = f"{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-v{hoja['version']['numero']:03d}-{_slug(stl.stem)}.stl"
+        for stl in stls.values():
+            nombre_final = stl.name
             shutil.copy2(stl, carpeta_salida / nombre_final)
             copiados += 1
             lista.append(nombre_final)
@@ -986,6 +1008,7 @@ def cmd_sueltas(args) -> int:
         "variante_id": f["variante_id"],
         "familia": f["familia"],
         "variante": f["variante"],
+        "sku": f.get("sku"),
         "categoria": f["categoria"],
         "version": {"id": f["version_id"], "hash_blend": f["hash_blend"], "numero": f["numero"], "estado": f["estado"]},
     } for f in filas]
@@ -1008,21 +1031,20 @@ def cmd_sueltas(args) -> int:
         print(f"  [{i}/{total}] {etiqueta}...", end="", flush=True)
 
         try:
-            carpeta_cache, resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja)
+            stls, resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja)
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             faltantes.append(f"{etiqueta}: {e}")
             print(f" ERROR: {e}")
             continue
 
-        stls = sorted(carpeta_cache.glob("*.stl"))
         if not stls:
             faltantes.append(f"{etiqueta}: sin ninguna collection \"STL\" en el .blend.")
             print(" sin STL")
             continue
 
         print(f" {len(stls)} STL" + (" (de la biblioteca)" if resultado == "omitida" else ""))
-        for stl in stls:
-            nombre_final = f"{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-v{hoja['version']['numero']:03d}-{_slug(stl.stem)}.stl"
+        for stl in stls.values():
+            nombre_final = stl.name
             shutil.copy2(stl, carpeta_salida / nombre_final)
             copiados += 1
             bitacora.append(f"{nombre_final}\n    de: {etiqueta} ({hoja['version']['estado']})")
@@ -1119,12 +1141,13 @@ def cmd_revisar(args) -> int:
         carpeta = carpeta_version(backup_dir, v.get("categoria_nombre"), v.get("familia_nombre"), v["nombre"], version["numero"])
         try:
             _procesar_simple(config, blender_exe, escala, carpeta, version, sin_blend=True)
+            stls = _nombrar_stls(carpeta, _hoja_de(v))
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             errores.append(f"{etiqueta}: {e}")
             print(f" ERROR: {e}")
             continue
 
-        generados = {stl.stem: sha256_de(stl) for stl in carpeta.glob("*.stl")}
+        generados = {trozo: sha256_de(stl) for trozo, stl in stls.items()}
         if not generados:
             nota = f" (hay {len(subidos)} STL subido(s) sin nada que comparar)" if subidos else ""
             vacias.append(f"{etiqueta} v{version['numero']:03d}: sin collection \"STL\" en el .blend{nota}.")
