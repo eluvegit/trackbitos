@@ -35,21 +35,21 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 WWW = Path(__file__).resolve().parent.parent.parent
-FILEZILLA = Path(os.environ.get('APPDATA', '')) / 'FileZilla'
+FILEZILLA = Path(os.environ['APPDATA']) / 'FileZilla' if os.name == 'nt' else Path.home() / '.config/filezilla'
 ESTADOS = Path.home() / '.trackbitos'
 DIAS_PRIMERA = 60
 CONEXIONES = 3  # a la vez, solo para comparar; más y el hosting puede cortar
 
 CARPETAS = ('app/', 'public/')
-# sitio: nombre en FileZilla. nunca: propios de cada servidor, o subidos desde la web; no se pisan ni se borran.
+# sitios: nombres en FileZilla (Windows, Mac). nunca: propios de cada servidor, o subidos desde la web; no se pisan ni se borran.
 PROYECTOS = {
     'trackbitos': {
-        'sitio': 'Trackbitos', 'remoto': '/trackbitos', 'estado': 'ftp-subido.json',
+        'sitios': ('Trackbitos', 'eluve.es'), 'remoto': '/trackbitos', 'estado': 'ftp-subido.json',
         'nunca': ('public/index.php', 'public/.htaccess', 'public/images/', 'public/upload/', 'public/uploads/',
                   'public/piezas-img/', 'public/enlaces-img/', 'public/assets/silo/proxies/'),
     },
     'sterclicks': {
-        'sitio': 'Sterclicks.es', 'remoto': '/sterclicks_v2', 'estado': 'ftp-subido-sterclicks.json',
+        'sitios': ('Sterclicks.es', 'Sterclicks'), 'remoto': '/sterclicks_v2', 'estado': 'ftp-subido-sterclicks.json',
         'nunca': ('public/index.php', 'public/.htaccess', 'public/assets/images/products/',
                   'public/assets/images/email_attachments/', 'public/assets/images/piezas/',
                   'public/assets/images/complementary_images/', 'public/assets/images/huerfanas/'),
@@ -57,8 +57,8 @@ PROYECTOS = {
 }
 # Los rellena elegir_proyecto()
 REPO = ESTADO = None
-PROYECTO = SITIO = REMOTO = ''
-NUNCA = ()
+PROYECTO = REMOTO = ''
+SITIOS = NUNCA = ()
 MIGRACIONES = 'app/Database/Migrations/'
 
 
@@ -68,10 +68,10 @@ class Aviso(Exception):
 
 def elegir_proyecto(carpeta):
     """El proyecto de esa carpeta (o de cualquiera de dentro)."""
-    global PROYECTO, REPO, SITIO, REMOTO, ESTADO, NUNCA
+    global PROYECTO, REPO, SITIOS, REMOTO, ESTADO, NUNCA
     for nombre, p in PROYECTOS.items():
         if carpeta.resolve().is_relative_to(WWW / nombre):
-            PROYECTO, REPO, SITIO, REMOTO = nombre, WWW / nombre, p['sitio'], p['remoto']
+            PROYECTO, REPO, SITIOS, REMOTO = nombre, WWW / nombre, p['sitios'], p['remoto']
             ESTADO, NUNCA = ESTADOS / p['estado'], p['nunca']
             return
     raise Aviso('Esta carpeta no es de ningún proyecto. Entra antes en una de estas:\n  '
@@ -144,13 +144,14 @@ def sitio():
     except OSError:
         raise Aviso('No encuentro el gestor de sitios de FileZilla.')
     for s in raiz.iter('Server'):
-        if (s.findtext('Name') or '').strip() == SITIO:
+        nombre = (s.findtext('Name') or '').strip()
+        if nombre in SITIOS:
             clave = s.find('Pass')
             if clave is None or clave.get('encoding') != 'base64':
-                raise Aviso(f'El sitio «{SITIO}» de FileZilla no tiene la contraseña guardada (o usa contraseña maestra).')
+                raise Aviso(f'El sitio «{nombre}» de FileZilla no tiene la contraseña guardada (o usa contraseña maestra).')
             return (s.findtext('Host'), int(s.findtext('Port') or 21), s.findtext('User'),
                     base64.b64decode(clave.text or '').decode('utf-8'))
-    raise Aviso(f'No hay ningún sitio «{SITIO}» en FileZilla.')
+    raise Aviso(f'No hay ningún sitio «{"» ni «".join(SITIOS)}» en FileZilla.')
 
 
 def certificados_aceptados(host):

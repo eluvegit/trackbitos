@@ -390,6 +390,7 @@ class Api extends BaseController
             'variante_id' => (int) $version['variante_id'],
             'familia'     => $familia['nombre'] ?? null,
             'variante'    => $variante['nombre'] ?? null,
+            'sku'         => $variante['sku'] ?? null,
             'categoria'   => $categoriaId !== null ? ($categorias[(int) $categoriaId] ?? null) : null,
             'numero'      => (int) $version['numero'],
             'estado'      => $version['estado'],
@@ -497,6 +498,7 @@ class Api extends BaseController
             $lista[] = [
                 'variante_id'     => $componente ? (int) $componente['id'] : null,
                 'variante'        => $componente['nombre'] ?? null,
+                'sku'             => $componente['sku'] ?? null,
                 'familia'         => $familia['nombre'] ?? null,
                 'categoria'       => $categoriaId !== null ? ($categorias[(int) $categoriaId] ?? null) : null,
                 // Solo la nota histórica de "con qué versión se añadió" — la que
@@ -983,6 +985,7 @@ class Api extends BaseController
         return [
             'id'                    => (int) $variante['id'],
             'nombre'                => $variante['nombre'],
+            'sku'                   => $variante['sku'] ?? null,
             'familia_id'            => (int) $variante['familia_id'],
             'familia_nombre'        => $familia['nombre'] ?? null,
             'categoria_id'          => $familia['categoria_id'] ?? null,

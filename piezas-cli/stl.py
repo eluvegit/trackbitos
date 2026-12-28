@@ -237,6 +237,15 @@ def _slug(texto: Optional[str]) -> str:
     return plano or "sin-nombre"
 
 
+def _prefijo_entrega(hoja: dict, con_sku: bool = True) -> str:
+    sku = f"{_slug(hoja['sku'])}-" if con_sku and hoja.get("sku") else ""
+    return f"{sku}{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-v"
+
+
+def _nombre_entrega(hoja: dict, stl: Path) -> str:
+    return f"{_prefijo_entrega(hoja)}{hoja['version']['numero']:03d}-{_slug(stl.stem)}.stl"
+
+
 def carpeta_version(backup_dir: Path, categoria: Optional[str], familia: Optional[str], variante: str, numero: int) -> Path:
     """`backup_dir/<categoria>/<familia>/<variante>/vNNN` — decisión 10 del plan."""
     return backup_dir / _slug(categoria or "sin categoria") / _slug(familia) / _slug(variante) / f"v{numero:03d}"
@@ -507,6 +516,7 @@ def cmd_generar(args) -> int:
         "variante_id": variante["id"],
         "familia": variante.get("familia_nombre"),
         "variante": variante["nombre"],
+        "sku": variante.get("sku"),
         "categoria": variante.get("categoria_nombre"),
         "version": version,
     }
@@ -550,8 +560,13 @@ def cmd_generar(args) -> int:
             print(f" {len(stls)} STL (exportado ahora)")
 
         for stl in stls:
-            nombre_final = f"{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-{stl.name}" if varias_hojas else stl.name
-            shutil.copy2(stl, carpeta_salida / nombre_final)
+            shutil.copy2(stl, carpeta_salida / _nombre_entrega(hoja, stl))
+            # El mismo STL con el nombre de antes: fuera, para no meter los dos en Chitubox.
+            antiguo = carpeta_salida / (f"{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-{stl.name}" if varias_hojas else stl.name)
+            if antiguo.exists():
+                papelera = base_dir / NOMBRE_PAPELERA_ENTREGAS / f"{datetime.now():%Y%m%d-%H%M%S}-{carpeta_salida.name}"
+                papelera.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(antiguo), str(papelera / antiguo.name))
             copiados += 1
 
     faltantes.extend(avisos)
@@ -675,6 +690,7 @@ def _expandir_placa(config: dict, nodos: list, como_anotado: bool) -> tuple:
                 "variante_id": comp_vid,
                 "familia": c.get("familia"),
                 "variante": c.get("variante"),
+                "sku": c.get("sku"),
                 "categoria": c.get("categoria"),
                 "version": comp_version,
             }, cadena + [vid])
@@ -729,6 +745,7 @@ def cmd_placa(args) -> int:
         "variante_id": f["variante_id"],
         "familia": f["familia"],
         "variante": f["variante"],
+        "sku": f.get("sku"),
         "categoria": f["categoria"],
         "version": {"id": f["version_id"], "hash_blend": f["hash_blend"], "numero": f["numero"], "estado": f["estado"]},
     } for f in filas]
@@ -749,26 +766,26 @@ def cmd_placa(args) -> int:
     total = len(hojas)
     for i, hoja in enumerate(hojas, 1):
         print(f"  [{i}/{total}] {_etiqueta_nodo(hoja)}...", end="", flush=True)
-        prefijo = f"{_slug(hoja['familia'])}-{_slug(hoja['variante'])}-v"
+        prefijos = [_prefijo_entrega(hoja), _prefijo_entrega(hoja, con_sku=False)]
 
         try:
             carpeta_cache, _resultado = _asegurar_stl_en_biblioteca(config, blender_exe, escala, backup_dir, hoja)
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             faltantes.append(f"{_etiqueta_nodo(hoja)} v{hoja['version']['numero']:03d}: {e}")
-            prefijos_fallidos.append(prefijo)
+            prefijos_fallidos.extend(prefijos)
             print(f" ERROR: {e}")
             continue
 
         stls = sorted(carpeta_cache.glob("*.stl"))
         if not stls:
             faltantes.append(f"{_etiqueta_nodo(hoja)} v{hoja['version']['numero']:03d}: sin ninguna collection \"STL\" en el .blend.")
-            prefijos_fallidos.append(prefijo)
+            prefijos_fallidos.extend(prefijos)
             print(" sin STL")
             continue
 
         print(f" {len(stls)} STL")
         for stl in stls:
-            nombre_final = f"{prefijo}{hoja['version']['numero']:03d}-{_slug(stl.stem)}.stl"
+            nombre_final = _nombre_entrega(hoja, stl)
             shutil.copy2(stl, carpeta_salida / nombre_final)
             generados.add(nombre_final)
             copiados += 1
