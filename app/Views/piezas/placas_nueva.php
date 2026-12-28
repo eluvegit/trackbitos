@@ -156,6 +156,7 @@
     <div class="fv-top">
         <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><span>Placas</span></nav>
         <div class="fv-acciones">
+            <a href="<?= site_url('piezas/informe-impresas') ?>" class="fv-gbtn"><i class="bi bi-send"></i> Informe</a>
             <a href="<?= site_url('piezas/galeria') ?>" class="fv-gbtn"><i class="bi bi-grid-3x3-gap"></i> Galería</a>
             <a href="<?= site_url('piezas/pedidos') ?>" class="fv-gbtn"><i class="bi bi-cart-check"></i> Pedidos</a>
             <a href="<?= site_url('piezas/existencias') ?>" class="fv-gbtn"><i class="bi bi-boxes"></i> Stock</a>

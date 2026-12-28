@@ -1,0 +1,27 @@
+.inf { grid-template-columns: minmax(0, 1fr); }
+.inf-controles { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+.inf-controles form { display: flex; gap: 8px; align-items: center; min-width: 0; max-width: 100%; }
+.inf-controles select { height: 36px; min-width: 0; max-width: 100%; padding: 0 10px; border-radius: var(--fv-r-md); border: 1px solid var(--fv-border-2); background: var(--fv-raised); color: var(--fv-text); }
+.inf-check { display: inline-flex; gap: 8px; align-items: center; min-height: 36px; cursor: pointer; }
+.inf-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.inf-botones .fv-btn[hidden] { display: none; }
+.inf-botones .fv-btn:disabled { opacity: .45; cursor: default; }
+.inf-paginas { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; align-items: flex-start; }
+.inf-hoja { display: grid; gap: 10px; justify-items: center; width: 100%; max-width: 540px; }
+.inf-paginas img { width: 100%; max-width: 540px; height: auto; border-radius: var(--fv-r-md); }
+
+@media (max-width: 600px) {
+  .inf-controles form { width: 100%; }
+  .inf-controles select { flex: 1; }
+  .inf-botones { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin: 0; }
+}
+
+.inf-impresion { display: none; }
+@media print {
+  @page { size: A4; margin: 8mm; }
+  html, body { background: #fff !important; }
+  body > *:not(.inf-impresion) { display: none !important; }
+  body > .inf-impresion { display: block; }
+  .inf-impresion img { display: block; margin: 0 auto; max-width: 100%; max-height: 270mm; break-inside: avoid; }
+  .inf-impresion img + img { break-before: page; }
+}

@@ -22,6 +22,7 @@ $activa  = static fn (string $s) => ($ruta === 'piezas/' . $s || str_starts_with
                     <i class="bi bi-folder"></i> Categorías
                 </button>
             </li>
+            <li><a class="dropdown-item" href="<?= site_url('piezas/informe-impresas') ?>"><i class="bi bi-send"></i> Informe de impresas</a></li>
             <li><a class="dropdown-item" href="<?= site_url('piezas/maquinas') ?>"><i class="bi bi-pc-display"></i> Máquinas</a></li>
             <li><a class="dropdown-item" href="<?= site_url('piezas/estadisticas') ?>"><i class="bi bi-hdd-stack"></i> Estadísticas</a></li>
             <?php // Checklist recordatorio que aparece antes de promocionar una variante. ?>

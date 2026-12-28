@@ -16,6 +16,7 @@ $ver = static fn (string $f): int => (int) @filemtime(FCPATH . $f);
     <div class="fv-top">
         <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><span>Últimas impresas</span></nav>
         <div class="fv-acciones">
+            <a href="<?= site_url('piezas/informe-impresas') ?>" class="fv-gbtn"><i class="bi bi-send"></i> Informe</a>
             <a href="<?= site_url('piezas/ubicaciones/cajas') ?>" class="fv-gbtn"><i class="bi bi-box-seam"></i> Pendientes y pedido</a>
             <a href="<?= site_url('piezas/placas') ?>" class="fv-gbtn"><i class="bi bi-printer"></i> Placas</a>
             <a href="<?= site_url('piezas/ayuda/stock') ?>" class="fv-gbtn"><i class="bi bi-signpost-2"></i> Guía</a>

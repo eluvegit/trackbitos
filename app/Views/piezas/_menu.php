@@ -18,6 +18,7 @@ $areas = [
         ['n' => 'Galería', 'r' => 'galeria', 'i' => 'bi-grid-3x3-gap', 'carrito' => true],
         ['n' => 'Revisar', 'r' => 'revisar', 'i' => 'bi-clipboard-check'],
         ['n' => 'Cuaderno', 'r' => 'cuaderno', 'i' => 'bi-journal-bookmark'],
+        ['n' => 'Informe de impresas', 'r' => 'informe-impresas', 'i' => 'bi-send'],
     ]],
     'inventario' => ['n' => 'Inventario', 'c' => '#20c997', 'i' => 'bi-boxes', 'extra' => [], 'items' => [
         ['n' => 'Stock', 'r' => 'existencias', 'i' => 'bi-boxes'],
