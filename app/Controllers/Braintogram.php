@@ -55,6 +55,11 @@ class Braintogram extends BaseController
         «los brazos son 4» · «es para Pintura» · «la 1 es del hueco»
         «quita la lupa del albarán» · «añade una lupa al albarán 12»
 
+        🧾 *Pedidos de piezas*
+        «pedido para Marta: 3 brazos y un casco vikingo» → lo crea
+        «la 1 son 4» · «para el viernes» · «es urgente» · «borra»
+        «añade una lupa al pedido 12» · «quita… del pedido de Marta»
+
         🧩 *Piezas*
         «busca la mochila» · «qué hay en el E1H2»
         «qué imprimo» · «huecos libres»
@@ -267,6 +272,7 @@ class Braintogram extends BaseController
                     : $this->atenderComando($nota)
                         ?? (new CompraBot())->atender((int) $chatId, $citado !== null ? (string) ($citado['text'] ?? '') : null, $nota)
                         ?? $this->atenderSalida($citado, $nota, (int) $chatId)
+                        ?? $this->atenderPedido($citado, $nota, (int) $chatId)
                         ?? $this->generarRespuesta($parsed['texto'], $eco !== '', (int) $chatId);
             } catch (\Throwable $e) {
                 log_message('error', 'Braintogram: {e}', ['e' => (string) $e]);
@@ -758,6 +764,142 @@ class Braintogram extends BaseController
         if ($chatId !== null && $id !== null) {
             cache()->save('braintogram_salida_' . $chatId, $id, HOUR);
             cache()->save('braintogram_salida_ultima_' . $chatId, $id, DAY); // para «… del albarán»
+            cache()->delete('braintogram_pedido_' . $chatId);
+        }
+    }
+
+    /** Pedido de piezas que se enseñó en el mensaje anterior: se le puede contestar sin citarlo. */
+    private ?int $pedidoReciente = null;
+
+    /**
+     * Pedidos de piezas sin que haga falta la IA para saber que lo son: «pedido …»,
+     * «… al pedido 12», o contestar a uno (citándolo, o justo después). Null si no va de eso.
+     */
+    private function atenderPedido(?array $citado, string $nota, int $chatId): ?string
+    {
+        $clave    = 'braintogram_pedido_' . $chatId;
+        $reciente = cache($clave);
+        cache()->delete($clave);
+
+        $citadoId = null;
+        if ($citado !== null) {
+            if (empty($citado['from']['is_bot']) || preg_match('/🧾 Pedido #(\d+)/u', (string) ($citado['text'] ?? ''), $m) !== 1) {
+                return null;
+            }
+            $citadoId = (int) $m[1];
+        }
+
+        if (preg_match('/^\W*(?:b[oó]rra|elimina|cancela|descarta)(?:r|me)?\s+el\s+pedido(?:\s*(?:n[uú]mero\s*)?#?\s*(\d+))?\W*$/iu', $nota, $m) === 1) {
+            $id = (int) ($m[1] ?? 0) ?: ($citadoId ?? (int) cache('braintogram_pedido_ultimo_' . $chatId));
+
+            return $id > 0 ? $this->borrarPedido($id, $chatId) : '🤔 No sé qué pedido. Dime el número: «borra el pedido 12».';
+        }
+        // Un «borra» a secas solo vale para uno recién creado: tras un cambio podría querer decir una línea
+        $recienCreado = $citadoId !== null ? str_contains((string) $citado['text'], "Pedido #{$citadoId} apuntado") : ! empty($reciente['creado']);
+        if (preg_match('/^\W*(?:b[oó]rra(?:r|lo)?|cancela(?:r|lo)?|desc[aá]rta(?:r|lo)?)\W*$/iu', $nota) === 1 && ($citadoId !== null || $reciente)) {
+            $id = $citadoId ?? (int) $reciente['id'];
+            if ($recienCreado) {
+                return $this->borrarPedido($id, $chatId);
+            }
+            $this->recordarPedido($chatId, $id);
+
+            return "🤔 ¿Una línea o el pedido entero? Dime «quita la 2» o «borra el pedido {$id}».";
+        }
+        if ($citadoId !== null) {
+            return $this->corregirPedido($citadoId, $nota, $chatId);
+        }
+
+        $contenido = \App\Services\PiezaPedidoBot::sinPrefijo($nota);
+        if ($contenido !== null) {
+            return $contenido === ''
+                ? '🧾 ¿Qué lleva? Dímelo seguido: «pedido para Marta: 3 brazos desnudos y un casco vikingo».'
+                : $this->crearPedido($contenido, $chatId);
+        }
+        $id = (new \App\Services\PiezaPedidoBot())->citadoEn($nota);
+        if ($id !== null) {
+            $id = $id ?: (int) cache('braintogram_pedido_ultimo_' . $chatId);
+
+            return $id > 0 ? $this->corregirPedido($id, $nota, $chatId)
+                : '🤔 No sé de qué pedido hablas. Dime el número («añade una lupa al pedido 12») o responde citando su mensaje.';
+        }
+        // Lo que la propia respuesta propone contestar no se deja a la IA, que no ve el pedido
+        if ($reciente && preg_match('/^\W*(?:(?:es|son|est[aá])\s+(?:muy\s+)?(?:urgente|prioritari[oa])|urgente|(?:(?:es|son)\s+)?para\s+(?:el|la|este|esta|mañana|pasado)\b.*|(?:(?:qu[ií]ta|b[oó]rra|elimina|cambia)(?:me)?\s+)?(?:la|las)\s+(?:l[ií]nea\s+)?\d+\b.*)$/iu', $nota) === 1) {
+            return $this->corregirPedido((int) $reciente['id'], $nota, $chatId);
+        }
+        $this->pedidoReciente = $reciente ? (int) $reciente['id'] : null;
+
+        return null;
+    }
+
+    /** Lo que nadie ha entendido justo después de un pedido, por si era un cambio: null si tampoco. */
+    private function cambioDePedido(string $texto, ?int $chatId): ?string
+    {
+        if ($this->pedidoReciente === null || preg_match_all('/[\p{L}\p{N}]+/u', $texto) < 2) {
+            return null;
+        }
+        set_time_limit(180);
+        ignore_user_abort(true);
+        try {
+            $r = (new \App\Services\PiezaPedidoBot())->corregir($this->pedidoReciente, $texto);
+        } catch (\RuntimeException) {
+            return null;
+        }
+        if ($r !== null) {
+            $this->recordarPedido($chatId, $this->pedidoReciente);
+        }
+
+        return $r;
+    }
+
+    private function borrarPedido(int $id, int $chatId): string
+    {
+        $texto = (new \App\Services\PiezaPedidoBot())->borrar($id);
+        if (str_starts_with($texto, '🗑') && (int) cache('braintogram_pedido_ultimo_' . $chatId) === $id) {
+            cache()->delete('braintogram_pedido_ultimo_' . $chatId);
+        }
+
+        return $texto;
+    }
+
+    private function crearPedido(string $texto, ?int $chatId): string
+    {
+        if ($this->editado) {
+            return '✏️ Editar el mensaje no cambia el pedido ni crea otro. Responde al mensaje del pedido con el cambio.';
+        }
+        set_time_limit(180);
+        ignore_user_abort(true);
+        try {
+            $r = (new \App\Services\PiezaPedidoBot())->crear($texto);
+        } catch (\RuntimeException $e) {
+            return '⚠️ No he podido crear el pedido. ' . $e->getMessage();
+        }
+        $this->recordarPedido($chatId, $r['id'], true);
+
+        return $r['texto'];
+    }
+
+    private function corregirPedido(?int $id, string $texto, ?int $chatId): string
+    {
+        if ($id === null) {
+            return self::NO_ENTENDIDO;
+        }
+        set_time_limit(180);
+        ignore_user_abort(true);
+        $this->recordarPedido($chatId, $id);
+        try {
+            return (new \App\Services\PiezaPedidoBot())->corregir($id, $texto)
+                ?? "🤔 No he entendido qué cambio en el 🧾 Pedido #{$id}, sigue como estaba. Dímelo así: «la 1 son 4», «añade una lupa», «quita la 2», «para el viernes».";
+        } catch (\RuntimeException $e) {
+            return "⚠️ No he podido cambiar el 🧾 Pedido #{$id}, sigue como estaba. " . $e->getMessage();
+        }
+    }
+
+    private function recordarPedido(?int $chatId, ?int $id, bool $creado = false): void
+    {
+        if ($chatId !== null && $id !== null) {
+            cache()->save('braintogram_pedido_' . $chatId, ['id' => $id, 'creado' => $creado], HOUR);
+            cache()->save('braintogram_pedido_ultimo_' . $chatId, $id, DAY); // para «… del pedido»
+            cache()->delete('braintogram_salida_' . $chatId);
         }
     }
 
@@ -865,9 +1007,9 @@ class Braintogram extends BaseController
                 : '🤔 No sé de qué albarán hablas. Dime el número («quita la lupa del albarán 12») o responde citando su mensaje.';
         }
 
-        $accion = (new \App\Services\ClaudeService())->interpretar($texto, $this->salidaReciente !== null);
+        $accion = (new \App\Services\ClaudeService())->interpretar($texto, $this->salidaReciente !== null, $this->pedidoReciente !== null);
         if ($accion === null) {
-            return $this->guardarNota($texto, $chatId, true);
+            return $this->cambioDePedido($texto, $chatId) ?? $this->guardarNota($texto, $chatId, true);
         }
 
         if ($porVoz && in_array($accion['tool'], ['modificar_evento', 'borrar_evento'], true)) {
@@ -882,6 +1024,8 @@ class Braintogram extends BaseController
             'consultar_recordatorios' => $this->consultarRecordatoriosYResponder($accion['input']),
             'registrar_salida'        => $this->registrarSalida($texto, $chatId),
             'corregir_salida'         => $this->corregirSalida($this->salidaReciente, $texto, $chatId),
+            'crear_pedido'            => $this->crearPedido($texto, $chatId),
+            'corregir_pedido'         => $this->corregirPedido($this->pedidoReciente, $texto, $chatId),
             'que_imprimir'            => (new \App\Services\PiezaQueImprimir())->responder(),
             'huecos_libres'           => (new \App\Services\PiezaBuscador())->huecosLibres(),
             'buscar_piezas'           => $this->buscarPiezasYResponder($accion['input']),

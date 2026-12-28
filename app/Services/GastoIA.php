@@ -33,6 +33,7 @@ class GastoIA
         'PiezaBuscador'        => 'Piezas · buscador',
         'PiezaDescripcionIA'   => 'Piezas · descripciones',
         'PiezaSalidaBot'       => 'Bot · albaranes',
+        'PiezaPedidoBot'       => 'Bot · pedidos',
         'CompraBot'            => 'Bot · compra',
     ];
 

@@ -7,6 +7,15 @@
 
     // id => [título, icono, para qué, al momento (sin IA), frases, respuesta de ejemplo, detalles]
     $peticiones = [
+        'pedido' => ['Apuntar un pedido', 'bi-bag-plus', 'Dicta para quién es y qué lleva. Se crea al momento, en Nuevos, y no toca el stock.', false,
+            ['Pedido para Marta: 3 brazos desnudos y un casco vikingo', 'Pedido urgente para el viernes, 20 mochilas', 'Añade una lupa al pedido 12'],
+            "🧾 <b>Pedido #45 apuntado</b> · Marta · 4 unidades\n\n1. <b>3 ×</b> Brazos normales desnudos · hay 55\n2. ✏️ <b>1 ×</b> Casco vikingo",
+            [
+                '✏️ no está en el catálogo y queda como texto. ❓ encaja con varias: dile cuál es.',
+                'Para cambiarlo, justo después o citando el mensaje: «la 1 son 4», «quita la 2», «para el viernes», «es urgente».',
+                '«borra» justo después de crearlo lo quita.',
+                'Lo encuentras en ' . $a('piezas/pedidos', 'Pedidos') . '. Más casos en ' . $a('braintogram/ayuda#pedidos', 'la ayuda del bot') . '.',
+            ]],
         'buscar' => ['Buscar una pieza', 'bi-search', 'Cuántas hay y en qué hueco están, con su foto.', false,
             ['Búscame la mochila', '¿Cuántos bolígrafos me quedan?', '¿Qué hay en el E1H2?', 'S-84916'],
             "🧩 <b>Mochila</b>\nAccesorios de ropa · S-84916\n📦 3 unidades en stock\n📍 Hueco <b>E1H2</b> (estuche E1, hueco H2)",

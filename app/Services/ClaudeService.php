@@ -21,6 +21,12 @@ class ClaudeService
             . "lleva o aclarar cuál era. Ej. 'los brazos son 4', 'quita la 2', 'añade una mochila', 'la de manga corta', 'es para pintura'.",
         'input_schema' => ['type' => 'object', 'properties' => ['cambio' => ['type' => 'string']], 'required' => []],
     ];
+    private const CORREGIR_PEDIDO = [
+        'name'         => 'corregir_pedido',
+        'description'  => "Cambia el pedido de piezas que se le acaba de enseñar al usuario: cantidades, piezas, para quién es, fecha de "
+            . "entrega, urgencia o aclarar cuál era. Ej. 'la 1 son 4', 'quita la 2', 'añade una mochila', 'es para el viernes', 'es de Marta'.",
+        'input_schema' => ['type' => 'object', 'properties' => ['cambio' => ['type' => 'string']], 'required' => []],
+    ];
     private const MODEL_ETIQUETAS = 'claude-opus-5-5';
 
     /**
@@ -29,10 +35,11 @@ class ClaudeService
      * estructurados; si el mensaje no encaja con ninguna, devuelve null.
      *
      * $conSalida: acaba de enseñarse un albarán de salida y el mensaje puede ser un cambio sobre él.
+     * $conPedido: lo mismo con un pedido de piezas.
      *
      * @return array{tool: string, input: array}|null
      */
-    public function interpretar(string $texto, bool $conSalida = false): ?array
+    public function interpretar(string $texto, bool $conSalida = false, bool $conPedido = false): ?array
     {
         $apiKey = env('braintogram.anthropicApiKey');
         if (!$apiKey) {
@@ -59,6 +66,7 @@ class ClaudeService
                 . 'taller (cuántas quedan, en qué hueco está, si la hay) o solo escriben su nombre o su referencia '
                 . "(S-12345), usa buscar_piezas. Si dice que le faltan o que hay que comprar alimentos o cosas de casa, o "
                 . 'solo enumera productos de supermercado, usa apuntar_compra; las piezas del taller nunca van a la compra. '
+                . "Si alguien le ha pedido o encargado piezas o muñecos, usa crear_pedido; si se las lleva ya, registrar_salida. "
                 . "Si cuenta una idea o un pensamiento, o pide apuntar algo que no es una cita con fecha ni comida o productos de casa, usa guardar_nota. "
                 . "Las 'tareas' son la lista propia de cosas por hacer, sin hora: si nombra sus tareas, o pide apuntar algo 'para hoy' "
                 . "o en un nivel (1 a 4), usa las herramientas de tareas. Una cita con hora sigue siendo un evento, y borrar o mover "
@@ -69,10 +77,14 @@ class ClaudeService
                 . ($conSalida ? " IMPORTANTE: el usuario acaba de recibir un albarán de salida de piezas con líneas numeradas, y este "
                     . "mensaje suele ser su respuesta. Si quita, añade, cambia o aclara algo ('quita la 2', 'añade una lupa', 'la 1 es "
                     . "del hueco', 'es para pintura'), usa corregir_salida aunque no sepas a qué se refiere: tú no ves el albarán, así que "
-                    . 'no pidas aclaraciones. Las herramientas de la compra, solo si nombra comida o productos de casa.' : ''),
-            // Tras un albarán, «quita la lupa» va siempre por el albarán, no por la compra
-            'tools'    => $conSalida
-                ? [...array_values(array_filter($this->herramientas(), static fn (array $h) => $h['name'] !== 'quitar_compra')), self::CORREGIR_SALIDA]
+                    . 'no pidas aclaraciones. Las herramientas de la compra, solo si nombra comida o productos de casa.' : '')
+                . ($conPedido ? " IMPORTANTE: el usuario acaba de apuntar un pedido de piezas con líneas numeradas, y este mensaje puede ser "
+                    . "un cambio sobre él. Si quita, añade, cambia o aclara algo ('quita la 2', 'añade una lupa', 'la 3 es la de nazareno', "
+                    . "'para el viernes', 'es urgente'), usa corregir_pedido aunque no sepas a qué se refiere: tú no ves el pedido, así que no "
+                    . 'pidas aclaraciones. Las herramientas de la compra, solo si nombra comida o productos de casa.' : ''),
+            // Tras un albarán o un pedido, «quita la lupa» va siempre por él, no por la compra
+            'tools'    => $conSalida || $conPedido
+                ? [...array_values(array_filter($this->herramientas(), static fn (array $h) => $h['name'] !== 'quitar_compra')), $conSalida ? self::CORREGIR_SALIDA : self::CORREGIR_PEDIDO]
                 : $this->herramientas(),
             'messages' => [
                 ['role' => 'user', 'content' => $texto],
@@ -429,6 +441,13 @@ class ClaudeService
                 'description' => "Registra que alguien se lleva o se ha llevado una o varias piezas del taller, para restarlas del stock. "
                     . "Ej. 'Esther se lleva 3 brazos desnudos y un paño de cristo', 'me llevo dos mochilas', 'mando a pintura el torso XL'. "
                     . 'NO es para encargos o cosas que alguien quiere o pide, solo para piezas que salen de verdad.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
+            ],
+            [
+                'name'        => 'crear_pedido',
+                'description' => "Apunta un pedido nuevo: piezas o muñecos del taller que alguien ha encargado y hay que preparar. Ej. 'Marta "
+                    . "quiere 3 brazos desnudos y un casco vikingo', 'me han encargado 20 mochilas para el viernes'. NO es para piezas que ya se "
+                    . "llevan (registrar_salida), ni para comida o cosas de casa (apuntar_compra).",
                 'input_schema' => ['type' => 'object', 'properties' => new \stdClass(), 'required' => []],
             ],
             [
