@@ -15,7 +15,7 @@ Git solo se LEE. Se sube el contenido del último commit, no lo que esté a medi
 Servidor, usuario y contraseña salen del sitio de cada proyecto en FileZilla en
 cada uso: aquí no se guarda ninguna clave.
 
-Lo ya subido se apunta en ~/.trackbitos/, un fichero por proyecto. Antes de pisar un fichero
+Lo ya comparado y lo que falta por subir se apunta en ~/.trackbitos/, un fichero por proyecto. Antes de pisar un fichero
 se baja el del servidor: si no coincide con ninguna versión de git, alguien lo
 cambió allí y se deja como está.
 """
@@ -314,10 +314,18 @@ def leer_estado():
         return {}
 
 
-def guardar_estado(commit, pendientes):
+def confirmado():
+    estado = leer_estado()
+    return bool(estado.get('commit')) and not estado.get('sin_confirmar')
+
+
+def guardar_estado(commit, pendientes, sin_confirmar=False):
     ESTADO.parent.mkdir(parents=True, exist_ok=True)
     tmp = ESTADO.with_suffix('.tmp')
-    tmp.write_text(json.dumps({'commit': commit, 'pendientes': sorted(pendientes)}, indent=2, ensure_ascii=False), 'utf-8')
+    estado = {'commit': commit, 'pendientes': sorted(pendientes)}
+    if sin_confirmar:  # comparado, pero aún no se ha dicho que sí a ninguna subida
+        estado['sin_confirmar'] = True
+    tmp.write_text(json.dumps(estado, indent=2, ensure_ascii=False), 'utf-8')
     tmp.replace(ESTADO)
 
 
@@ -326,9 +334,9 @@ def guardar_estado(commit, pendientes):
 def candidatos(commit, dias):
     estado = leer_estado()
     rutas = set(estado.get('pendientes', []))
-    if estado.get('commit') and not dias:
+    if estado.get('commit'):
         rutas |= set(lineas('diff', '--name-only', '--no-renames', '-z', estado['commit'], commit))
-    else:
+    if dias or not estado.get('commit'):
         rutas |= {r.strip('\n') for r in lineas('log', commit, f'--since={dias or DIAS_PRIMERA} days ago',
                                                 '--no-renames', '--name-only', '--format=', '-z')}
     return sorted(rutas)
@@ -393,6 +401,9 @@ def pasada(op, solo=False):
         return
 
     plan, datos = planear(commit, rutas)
+    pendientes = set(plan['nuevo'] + plan['cambia'] + plan['ajeno'] + plan['borrar'])
+    # Ya comparado: aunque se diga que no o se corte, no hay que repasarlo todo otra vez.
+    guardar_estado(commit, pendientes, sin_confirmar=not confirmado())
 
     ensenar('Nuevos', plan['nuevo'])
     ensenar('Cambian', plan['cambia'])
@@ -409,7 +420,6 @@ def pasada(op, solo=False):
         print(f'\nSolo mirar: se subirían {len(subir)} y no se ha tocado nada.')
         return
 
-    pendientes = set(plan['nuevo'] + plan['cambia'] + plan['ajeno'] + plan['borrar'])
     if subir or borrar:
         # Vigilando va solo, salvo si la web necesita algo a mano o se borra algo.
         if (not solo or migraciones or borrar) and not pregunta(f'¿Subo {len(subir)}' + (f' y borro {len(borrar)}' if borrar else '') + f' en {PROYECTO}, en producción?'):
@@ -426,6 +436,7 @@ def pasada(op, solo=False):
                 pendientes.discard(ruta)
                 print(f'  borrado {ruta}')
         except BaseException:
+            guardar_estado(commit, pendientes, sin_confirmar=not confirmado())
             print(f'\nCortado: faltan {len(pendientes)}. Repite «subir» y sigue por donde iba.')
             raise
         finally:
@@ -443,7 +454,7 @@ def vigilar(op):
         try:
             actual = head()
             if actual != visto:
-                pasada(op, solo=bool(leer_estado().get('commit')))  # la primera vez, siempre pregunta
+                pasada(op, solo=confirmado())  # la primera vez, siempre pregunta
                 op.dias = None
                 visto = actual
                 print(f'\n[{time.strftime("%H:%M")}] Esperando al siguiente commit…')
