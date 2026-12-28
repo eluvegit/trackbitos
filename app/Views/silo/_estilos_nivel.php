@@ -112,6 +112,12 @@
         vertical-align: middle;
     }
 
+    @media (max-width: 575.98px) {
+        .silo-fila-v2 { flex-wrap: wrap; row-gap: .4rem !important; }
+        .silo-fila-v2-nombre { flex: 1 0 calc(100% - 3rem) !important; }
+        .silo-fila-v2 .silo-badge-id { margin-left: auto; }
+    }
+
     /* ── Dentro de un nivel (contenedor .silo-nivel.silo-nX): todo se tiñe ─── */
     .silo-nivel .silo-hdd { color: var(--silo-accent); }
 

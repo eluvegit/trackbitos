@@ -293,7 +293,7 @@ $colorStockFv = ['cero' => 'var(--fv-bad)', 'bajo' => 'var(--fv-warn)', 'ok' => 
 ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=19">
+<link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=21">
 
 <div class="fv" id="fv">
     <?php if (session('success')): ?>
@@ -899,11 +899,11 @@ $colorStockFv = ['cero' => 'var(--fv-bad)', 'bajo' => 'var(--fv-warn)', 'ok' => 
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
-                    <form method="post" action="<?= site_url('piezas/existencias/' . $vid . '/partes') ?>" style="display: flex; gap: .35rem; align-items: center">
+                    <form method="post" action="<?= site_url('piezas/existencias/' . $vid . '/partes') ?>" style="display: flex; flex-wrap: wrap; gap: .35rem; align-items: center">
                         <?= csrf_field() ?>
                         <input type="hidden" name="volver" value="ficha">
                         <input type="text" name="nombre" class="fv-input" maxlength="100" placeholder="+ Parte (cabeza, brazos…)" required style="flex: 1 1 8rem; min-width: 0">
-                        <input type="number" name="por_unidad" min="1" max="20" value="1" class="fv-input" title="Cuántas lleva cada unidad (brazos: 2)" style="width: 4.2rem">
+                        <input type="number" name="por_unidad" min="1" max="20" value="1" class="fv-input" title="Cuántas lleva cada unidad (brazos: 2)" style="flex: 0 0 4.2rem">
                         <button class="fv-btn fv-btn-sm">Añadir</button>
                     </form>
                 </div>

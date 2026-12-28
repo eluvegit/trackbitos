@@ -1129,6 +1129,7 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     $routes->POST('existencias/partes/(:num)', 'ExistenciasController::parteActualizar/$1');
     $routes->POST('existencias/partes/(:num)/movimiento', 'ExistenciasController::parteMovimiento/$1');
     $routes->POST('existencias/partes/movimiento/(:num)/borrar', 'ExistenciasController::parteMovimientoBorrar/$1');
+    $routes->GET('existencias/(:num)/movimientos', 'ExistenciasController::movimientosDe/$1');
     $routes->GET('existencias/(:num)', 'ExistenciasController::variante/$1');
 
     // Ubicaciones (fase 1 de "dónde está cada cosa"): a dos niveles, estuche

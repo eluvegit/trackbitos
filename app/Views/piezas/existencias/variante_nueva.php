@@ -224,7 +224,7 @@
 
     <div class="exv-listas">
             <section class="fv-panel">
-                <div class="fv-ph"><h3>Movimientos</h3><span class="cuenta"><?= count($historial) ?></span></div>
+                <div class="fv-ph"><h3>Movimientos</h3><span class="cuenta"><?= count($historial) ?></span><?php if (!empty($historial)): ?><a class="fv-link der" href="<?= site_url('piezas/existencias/' . $idVar . '/movimientos') ?>">Verlos paso a paso <i class="bi bi-chevron-right"></i></a><?php endif; ?></div>
                 <?php if (empty($historial)): ?>
                     <p class="fv-vacio">Sin movimientos todavía.</p>
                 <?php else: ?>

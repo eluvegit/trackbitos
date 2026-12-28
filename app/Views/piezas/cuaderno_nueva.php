@@ -3,9 +3,9 @@
 <?= $this->include('piezas/_nav') ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
+<link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=21">
 <link rel="stylesheet" href="<?= base_url('assets/css/piezas-index.css') ?>?v=7">
-<link rel="stylesheet" href="<?= base_url('assets/css/piezas-varias.css') ?>?v=9">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-varias.css') ?>?v=13">
 <?php
 use App\Models\PiezaPlacaModel;
 

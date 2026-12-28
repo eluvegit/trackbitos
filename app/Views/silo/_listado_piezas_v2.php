@@ -37,9 +37,9 @@
             foreach ($partes['otros'] as $lista)            { $meta[] = ['bi-tag', implode(', ', $lista)]; }
             ?>
             <a href="<?= site_url('silo/' . $p['id']) . $qsDesde ?>"
-               class="list-group-item list-group-item-action d-flex align-items-center gap-3<?= $coincidencias ? ' border-bottom-0' : '' ?>">
+               class="list-group-item list-group-item-action silo-fila-v2 d-flex align-items-center gap-3<?= $coincidencias ? ' border-bottom-0' : '' ?>">
                 <i class="bi bi-folder2 text-warning fs-5 flex-shrink-0"></i>
-                <span class="flex-grow-1" style="min-width:0;" title="<?= esc($p['nombre_carpeta']) ?>">
+                <span class="silo-fila-v2-nombre flex-grow-1" style="min-width:0;" title="<?= esc($p['nombre_carpeta']) ?>">
                     <span class="d-flex align-items-center gap-2" style="min-width:0;">
                         <span class="silo-lista-v2-titulo text-truncate" style="min-width:0;">
                             <?php if ($titulo !== ''): ?>

@@ -253,6 +253,102 @@ class ExistenciasController extends BaseController
         ]);
     }
 
+    public function movimientosDe(int $id)
+    {
+        $variante = $this->variantes->find($id);
+        if (!$variante) {
+            return redirect()->to(site_url('piezas/existencias'))->with('error', 'Esa variante no existe.');
+        }
+
+        $pasos = $this->pasosDe(array_reverse($this->inventario->historialDeVariante($id)));
+
+        $huecoId = $this->inventario->huecoDeVariante($id);
+        $hueco   = $huecoId !== null ? $this->huecos->find($huecoId) : null;
+        $estuche = $hueco ? $this->estuches->find($hueco['estuche_id']) : null;
+
+        return view('piezas/existencias/movimientos', [
+            'variante' => $variante,
+            'familia'  => $this->familias->find($variante['familia_id']),
+            'pasos'    => array_reverse($pasos),
+            'stock'    => $this->inventario->desglose([$id])[$id]['total'] ?? 0,
+            'codigo'   => $estuche ? PiezaHuecoModel::codigoCompleto($estuche, $hueco) : null,
+            'fotos'    => $this->fotosDePasos($pasos),
+        ]);
+    }
+
+    /**
+     * Los movimientos, del más viejo al más nuevo, con lo que quedaba en cada
+     * sitio después de cada uno. Los dos apuntes de un traslado van en un paso.
+     */
+    private function pasosDe(array $movimientos): array
+    {
+        $en    = ['hueco' => 0, 'ultimas' => 0, 'impresas' => 0, 'pedido' => 0];
+        $pasos = [];
+        for ($i = 0, $n = count($movimientos); $i < $n; $i++) {
+            $m     = $movimientos[$i];
+            $delta = (int) $m['delta'];
+            $sitio = $m['caja'] ?? 'hueco';
+            $antes = $en[$sitio];
+            $en[$sitio] += $delta;
+
+            $paso = [
+                'tipo'     => $delta > 0 ? 'entrada' : 'salida',
+                'delta'    => $delta,
+                'motivo'   => $m['motivo'],
+                'nota'     => trim((string) $m['nota']),
+                'fecha'    => $m['creado_en'],
+                'editado'  => $m['origen'] === 'placa' && $m['actualizado_en'] && $m['actualizado_en'] !== $m['creado_en'] ? $m['actualizado_en'] : null,
+                'placa_id' => (int) $m['placa_id'] ?: null,
+                'salida_id' => (int) $m['salida_id'] ?: null,
+                'sitio'    => $sitio,
+                'marcaba'  => $antes,
+                'habia'    => $en[$sitio],
+            ];
+
+            if (in_array($m['motivo'], ['guardado', 'cambio_caja'], true)) {
+                $paso['tipo'] = 'traslado';
+                $par = $movimientos[$i + 1] ?? null;
+                if ($par && $par['motivo'] === $m['motivo'] && $par['creado_en'] === $m['creado_en'] && (int) $par['delta'] === -$delta) {
+                    $otro = $par['caja'] ?? 'hueco';
+                    $en[$otro] += (int) $par['delta'];
+                    $paso['de'] = $delta < 0 ? $sitio : $otro;
+                    $paso['a']  = $delta < 0 ? $otro : $sitio;
+                    $i++;
+                }
+            } elseif (preg_match('/^recuento(?! de existencias inicial)/i', $paso['nota']) && $m['origen'] === 'manual') {
+                $paso['tipo'] = 'recuento';
+            }
+
+            $paso['en']    = $en;
+            $paso['total'] = array_sum($en);
+            $pasos[] = $paso;
+        }
+
+        return $pasos;
+    }
+
+    /** @return array{placa: array<int,array>, salida: array<int,array>} id => ['mini' => url, 'vista' => url] */
+    private function fotosDePasos(array $pasos): array
+    {
+        $fotos    = ['placa' => [], 'salida' => []];
+        $placas   = array_values(array_unique(array_filter(array_column($pasos, 'placa_id'))));
+        $albaranes = array_values(array_unique(array_filter(array_column($pasos, 'salida_id'))));
+        if ($placas !== []) {
+            foreach ((new \App\Models\PiezaPlacaImagenModel())->whereIn('placa_id', $placas)->orderBy('orden')->orderBy('id')->findAll() as $f) {
+                $fotos['placa'][(int) $f['placa_id']] ??= ['mini' => imagen_pieza($f, 'placa-imagen'), 'vista' => imagen_pieza($f, 'placa-imagen', 'v')];
+            }
+        }
+        if ($albaranes !== []) {
+            foreach ((new \App\Models\PiezaSalidaModel())->whereIn('id', $albaranes)->findAll() as $s) {
+                if (!empty($s['ruta_imagen']) || !empty($s['hash_imagen'])) {
+                    $fotos['salida'][(int) $s['id']] = ['mini' => imagen_pieza($s, 'salidas'), 'vista' => imagen_pieza($s, 'salidas', 'v')];
+                }
+            }
+        }
+
+        return $fotos;
+    }
+
     public function parteCrear(int $id)
     {
         // Se añaden desde el stock de la variante o desde su ficha (volver=ficha).
