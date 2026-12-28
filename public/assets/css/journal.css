@@ -252,3 +252,8 @@ body.j-reloj-on main, body.j-reloj-on .container { padding-bottom: 76px; }
 .jz-est { font-size: 9px; color: var(--fv-warn); }
 .jz-fila.hecha .nm { text-decoration: line-through; color: var(--fv-text-3); }
 .jz-fila.hecha .jn-ck { color: var(--fv-ok); }
+
+/* Tiempos de un toque en las ventanas de añadir tiempo */
+.jn-tiempos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.jn-tiempos .btn { min-height: 44px; padding: 0 4px; font-size: 14px; }
+@media (max-width: 575.98px) { .jf-tiempo { flex-wrap: wrap; } }

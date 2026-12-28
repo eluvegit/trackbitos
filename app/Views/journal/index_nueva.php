@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=10">
+<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=11">
 <?php
 $horas = function ($min) {
     $h = (int) $min / 60;
@@ -183,8 +183,9 @@ unset($ts);
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <input type="number" id="timeMinutes" class="form-control mb-2" placeholder="Minutos" min="1">
                 <input type="date" id="taskDate" class="form-control mb-2" value="<?= date('Y-m-d') ?>">
+                <?= view('journal/_tiempos', ['campo' => 'timeMinutes', 'boton' => 'saveTimeBtn']) ?>
+                <input type="number" id="timeMinutes" class="form-control mb-2" placeholder="Otros minutos" min="1">
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -395,7 +396,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    document.getElementById('timeModal').addEventListener('shown.bs.modal', () => document.getElementById('timeMinutes').focus());
+    document.getElementById('timeModal').addEventListener('shown.bs.modal', () => { if (matchMedia('(hover: hover)').matches) document.getElementById('timeMinutes').focus(); }); // en móvil el teclado taparía los tiempos
     document.getElementById('timeMinutes').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('saveTimeBtn').click(); });
     document.getElementById('saveTimeBtn').addEventListener('click', async function () {
         if (this.disabled || !tareaId) return;

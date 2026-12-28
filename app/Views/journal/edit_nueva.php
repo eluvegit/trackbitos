@@ -27,7 +27,7 @@ $fmtH = function ($min) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=10">
+<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=11">
 
 
 <div class="fv jf" id="jf">
@@ -59,8 +59,10 @@ $fmtH = function ($min) {
 
 <div class="jf-tiempo">
     <button type="button" class="jf-empezar" id="jfEmpezar"><i class="bi bi-play-fill"></i><span>Empezar</span></button>
+    <button type="button" class="jf-chip" data-sumar="10">+10</button>
     <button type="button" class="jf-chip" data-sumar="15">+15</button>
     <button type="button" class="jf-chip" data-sumar="30">+30</button>
+    <button type="button" class="jf-chip" data-sumar="45">+45</button>
     <button type="button" class="jf-chip" data-sumar="60">+1 h</button>
     <button type="button" class="jf-chip" data-sumar="120">+2 h</button>
 </div>
@@ -417,7 +419,8 @@ $fmtH = function ($min) {
             </div>
             <div class="modal-body">
                 <input type="date" id="jfOtroFecha" class="form-control mb-2" value="<?= date('Y-m-d') ?>">
-                <input type="number" id="jfOtroMin" class="form-control" placeholder="Minutos" min="1">
+                <?= view('journal/_tiempos', ['campo' => 'jfOtroMin', 'boton' => 'jfOtroGuardar']) ?>
+                <input type="number" id="jfOtroMin" class="form-control" placeholder="Otros minutos" min="1">
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -504,7 +507,8 @@ $fmtH = function ($min) {
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <input type="number" id="subtaskTimeMinutes" class="form-control" placeholder="Minutos" min="1">
+                <?= view('journal/_tiempos', ['campo' => 'subtaskTimeMinutes', 'boton' => 'subtaskTimeSaveBtn']) ?>
+                <input type="number" id="subtaskTimeMinutes" class="form-control" placeholder="Otros minutos" min="1">
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -2092,7 +2096,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('[data-sumar]').forEach(b => b.addEventListener('click', () => sumar(parseInt(b.dataset.sumar, 10), hoyStr, b)));
     const otroModal = new bootstrap.Modal(document.getElementById('jfOtroModal'));
     document.getElementById('jfOtroDia').addEventListener('click', () => { document.getElementById('jfOtroMin').value = ''; otroModal.show(); });
-    document.getElementById('jfOtroModal').addEventListener('shown.bs.modal', () => document.getElementById('jfOtroMin').focus());
+    document.getElementById('jfOtroModal').addEventListener('shown.bs.modal', () => { if (matchMedia('(hover: hover)').matches) document.getElementById('jfOtroMin').focus(); });
     document.getElementById('jfOtroGuardar').addEventListener('click', async function () {
         const m = parseInt(document.getElementById('jfOtroMin').value, 10) || 0;
         if (m <= 0) return;
