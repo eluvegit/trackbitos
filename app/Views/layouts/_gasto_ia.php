@@ -5,15 +5,13 @@ use App\Services\GastoIA;
 if (! logged_in() || ! in_groups('admin')) {
     return;
 }
-// El menú C pinta cabecera de escritorio y de móvil: una sola consulta para las dos.
-static $g = false, $vez = 0;
-if ($g === false) {
-    $g = GastoIA::resumen();
-}
+// El menú C pinta cabecera de escritorio y de móvil: una sola consulta para las dos y un id distinto
+// para cada detalle. La cuenta va en la clase: un `static` aquí se reinicia en cada include.
+[$g, $vez] = GastoIA::paraCabecera();
 if ($g === null) {
     return;
 }
-$id     = 'gastoIa' . (++$vez);
+$id     = 'gastoIa' . $vez;
 $meses  = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 $fecha  = static fn (string $f) => (int) substr($f, 8, 2) . ' ' . $meses[(int) substr($f, 5, 2) - 1];
 $dinero = static fn (float $v) => GastoIA::dinero($v);

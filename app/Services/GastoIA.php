@@ -92,6 +92,17 @@ class GastoIA
         }
     }
 
+    /** Resumen (consultado una vez por página) y qué número de cabecera es: [?array, int]. */
+    public static function paraCabecera(): array
+    {
+        static $resumen = false, $vez = 0;
+        if ($resumen === false) {
+            $resumen = self::resumen();
+        }
+
+        return [$resumen, ++$vez];
+    }
+
     /**
      * Todo lo que pinta la cabecera, en una consulta.
      *
