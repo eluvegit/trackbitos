@@ -913,6 +913,7 @@ $routes->group('piezas/sterclicks-api', ['filter' => 'sterclicksApi', 'namespace
     $routes->GET('render/(:num)/imagen', 'SterclicksApi::imagenRender/$1');
     $routes->GET('referencia/(:num)/imagen', 'SterclicksApi::imagenReferencia/$1');
     $routes->POST('pedidos', 'SterclicksApi::pedidos');
+    $routes->POST('gasto-ia', 'SterclicksApi::gastoIa');
 });
 
 // Interfaz web (fase 6). Los ficheros NO se bajan desde aquí: quien toca el

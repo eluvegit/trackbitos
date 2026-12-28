@@ -92,6 +92,7 @@ class ClaudeService
             ]);
 
             $data = json_decode($response->getBody(), true);
+            GastoIA::registrar($data, 'Bot · entender mensajes');
         } catch (\Throwable $e) {
             log_message('error', 'ClaudeService: fallo al llamar a la API: {msg}', ['msg' => $e->getMessage()]);
 
@@ -180,6 +181,7 @@ class ClaudeService
             ]);
 
             $data = json_decode($response->getBody(), true);
+            GastoIA::registrar($data, 'Journal · subtareas');
         } catch (\Throwable $e) {
             log_message('error', 'ClaudeService: fallo al llamar a la API: {msg}', ['msg' => $e->getMessage()]);
 
@@ -301,6 +303,7 @@ class ClaudeService
             ]);
 
             $data = json_decode($response->getBody(), true);
+            GastoIA::registrar($data, 'Enlaces · etiquetas');
         } catch (\Throwable $e) {
             log_message('error', 'ClaudeService: fallo al llamar a la API: {msg}', ['msg' => $e->getMessage()]);
 

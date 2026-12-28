@@ -1,0 +1,41 @@
+/* Gasto de la API de Claude junto al logo (layouts/_gasto_ia.php). Autónomo: la cabecera clásica no carga tb-menu.css */
+.gia, .gia-pop { --gia-acc: #ff6a3d; --gia-apagado: rgb(255 255 255 / .45); --gia-linea: rgb(255 255 255 / .1); --gia-t2: rgb(255 255 255 / .62); font-variant-numeric: tabular-nums; }
+.gia { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 9px; border: 1px solid var(--gia-linea); border-radius: 9px; background: rgb(0 0 0 / .18); color: var(--gia-t2); font-size: 12px; line-height: 1; white-space: nowrap; flex: none; cursor: pointer; }
+.gia:hover, .gia:focus-visible { border-color: var(--gia-acc); color: #fff; }
+.navbar > .gia { margin-right: auto; }
+.gia-mini { display: flex; align-items: flex-end; gap: 1px; height: 16px; }
+.gia-mini i { width: 3px; height: max(2px, var(--h)); border-radius: 1.5px 1.5px 0 0; background: var(--gia-apagado); transform-origin: bottom; animation: gia-sube .45s calc(var(--i) * 22ms) cubic-bezier(.2, .8, .3, 1) backwards; }
+.gia-mini .hoy { background: var(--gia-acc); }
+@keyframes gia-sube { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .gia-mini i { animation: none; } }
+
+/* En el riel no hay ancho: cifra encima y las últimas 10 barras debajo */
+.tb-riel .gia { flex-direction: column; justify-content: center; gap: 3px; height: 34px; padding: 0 5px; font-size: 10px; }
+.tb-riel .gia-mini { height: 13px; order: 2; }
+.tb-riel .gia-mini i:nth-child(-n+4) { display: none; }
+.tb-riel.plegado .gia { padding: 0; width: 42px; border-color: transparent; background: none; }
+body.tb-modo-c:has(.pzm-c) .tb-riel .tb-riel-cab { flex-direction: column; }
+
+.gia-pop { position: fixed; inset: auto; margin: 0; width: min(330px, calc(100vw - 16px)); max-height: calc(100vh - 70px); overflow-y: auto; padding: 16px; border: 1px solid rgb(255 255 255 / .14); border-radius: 14px; background: #1e2125; color: #fff; box-shadow: 0 16px 44px rgb(0 0 0 / .5); font-size: 12.5px; }
+.gia-cab { display: flex; justify-content: space-between; gap: 14px; }
+.gia-cab small { display: block; color: var(--gia-t2); font-size: 12px; }
+.gia-cab strong { font-size: 27px; font-weight: 600; letter-spacing: -.03em; line-height: 1.25; }
+.gia-cab dl { margin: 0; display: grid; gap: 2px; align-content: center; }
+.gia-cab dl div { display: flex; justify-content: space-between; gap: 12px; }
+.gia-cab dt { font-weight: 400; color: var(--gia-t2); }
+.gia-cab dd { margin: 0; }
+.gia-lee { margin-top: 14px; color: var(--gia-t2); }
+.gia-graf { display: flex; height: 84px; margin-top: 6px; border-bottom: 1px solid var(--gia-linea); }
+.gia-graf span { flex: 1; display: flex; align-items: flex-end; padding: 0 1px; }
+.gia-graf i { flex: 1; height: var(--h); border-radius: 3px 3px 0 0; background: var(--gia-apagado); }
+.gia-graf .hoy i { background: var(--gia-acc); }
+.gia-graf span:hover { background: rgb(255 255 255 / .06); }
+.gia-graf span:hover i { background: #fff; }
+.gia-eje { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--gia-t2); }
+.gia-pop h6 { display: flex; justify-content: space-between; margin: 16px 0 8px; font-size: 12.5px; font-weight: 600; }
+.gia-pop h6 span { font-weight: 400; color: var(--gia-t2); }
+.gia-pop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gia-pop li { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; }
+.gia-pop li b { font-weight: 500; }
+.gia-pop li i { grid-column: 1 / -1; width: var(--w); height: 3px; border-radius: 2px; background: var(--gia-acc); }
+.gia-pop p { margin: 14px 0 0; color: var(--gia-t2); }

@@ -10,6 +10,7 @@ use App\Models\PiezaReferenciaModel;
 use App\Models\PiezaRenderModel;
 use App\Models\PiezaVarianteModel;
 use App\Models\PiezaVersionModel;
+use App\Services\GastoIA;
 use App\Services\PiezaAlmacen;
 use App\Services\PiezaImagenesPublicas;
 
@@ -21,6 +22,23 @@ use App\Services\PiezaImagenesPublicas;
  */
 class SterclicksApi extends BaseController
 {
+    /**
+     * Una llamada de sterclicks a la API de Claude, para el gráfico de gasto de
+     * la cabecera: {uso, model, usage}, los dos últimos tal cual los da Claude.
+     */
+    public function gastoIa()
+    {
+        $body = $this->request->getJSON(true);
+        if (!is_array($body) || !is_string($body['model'] ?? null) || !is_array($body['usage'] ?? null)) {
+            return $this->response->setJSON(['error' => 'Faltan model y usage.'])->setStatusCode(422);
+        }
+
+        $uso = is_string($body['uso'] ?? null) ? trim($body['uso']) : '';
+        GastoIA::registrar($body, 'Sterclicks · ' . ($uso !== '' ? $uso : 'otros'));
+
+        return $this->response->setJSON(['ok' => true]);
+    }
+
     /**
      * Catálogo de piezas con versión validada: sku, nombre, familia,
      * imagen (última render de esa versión, si existe) y notas. Solo

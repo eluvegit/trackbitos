@@ -262,6 +262,8 @@ class RedEnlacesIA
         \Config\Database::connect()->reconnect();
 
         $d = json_decode((string) $r->getBody(), true);
+        // Quién ha llamado, para el desglose del gasto (la IA cobra también lo cortado o rechazado)
+        GastoIA::registrar($d, GastoIA::nombreUso(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0]['file'] ?? 'Otros'));
         if ($r->getStatusCode() >= 400 || ($d['stop_reason'] ?? '') !== 'end_turn') {
             log_message('error', 'RedEnlacesIA: HTTP {c} {b}', ['c' => $r->getStatusCode(), 'b' => mb_substr((string) $r->getBody(), 0, 500)]);
             throw new \RuntimeException('La IA no ha podido responder. Prueba otra vez.');

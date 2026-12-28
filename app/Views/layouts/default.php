@@ -62,6 +62,7 @@
             <img src="<?= base_url('assets/images/logo-trackbitos-icon.png') ?>" alt="Trackbitos" class="img-fluid d-inline-block" style="height:13px;">
             <span style="font-size: .85rem;">Trackbitos</span>
         </a>
+        <?= view('layouts/_gasto_ia') ?>
 
         <!-- Botón toggle para móviles -->
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
