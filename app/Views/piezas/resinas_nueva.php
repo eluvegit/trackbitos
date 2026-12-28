@@ -4,16 +4,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/piezas-varias.css') ?>?v=9">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-varias.css') ?>?v=10">
 <?php
     $activas    = array_values(array_filter($resinas, static fn ($r) => !$r['archivada']));
     $archivadas = array_values(array_filter($resinas, static fn ($r) => (bool) $r['archivada']));
     $enUso = 0;
     foreach ($enMaquina as $imps) { $enUso += count($imps); }
 
-    $fila = static function (array $r) use ($usos, $enMaquina): string {
+    $fila = static function (array $r) use ($usos, $enMaquina, $modelo): string {
         $id = (int) $r['id'];
         $uso = $usos[$id] ?? null;
+        $receta = \App\Services\PiezaReceta::de($r);
         ob_start(); ?>
         <div class="rs-fila<?= $r['archivada'] ? ' archivada' : '' ?>">
             <form method="post" action="<?= site_url('piezas/resinas/' . $id . '/actualizar') ?>" class="rs-form" data-rs-form>
@@ -21,6 +22,13 @@
                 <input type="text" name="nombre" class="fv-input nom" maxlength="120" required value="<?= esc($r['nombre'], 'attr') ?>" title="Nombre">
                 <input type="text" name="notas" class="fv-input notas" placeholder="Notas (proporciones, lote, exposición…)" value="<?= esc((string) $r['notas'], 'attr') ?>">
                 <button class="fv-ibtn guardar" title="Guardar cambios"><i class="bi bi-check-lg"></i></button>
+                <div class="rs-receta">
+                    <?php foreach (\App\Services\PiezaReceta::CAMPOS as $campo => $c): ?>
+                        <label title="<?= esc($c['ayuda'], 'attr') ?>"><span><?= esc($c['etiqueta']) ?> <?= esc($c['unidad']) ?></span>
+                            <input type="text" inputmode="decimal" name="<?= $campo ?>" class="fv-input" placeholder="—" value="<?= esc(str_replace('.', ',', (string) $receta[$campo]), 'attr') ?>"></label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="rs-cuenta" data-rs-cuenta></div>
             </form>
             <div class="rs-pie">
                 <?php foreach ($enMaquina[$id] ?? [] as $imp): ?>
@@ -76,7 +84,7 @@
     <details class="fv-mas pv-ayuda">
         <summary><i class="bi bi-chevron-right ch"></i> ¿Para qué sirve?</summary>
         <div class="fv-cuerpo">
-            <span>Define cada resina (o mezcla) <b>una vez</b> y elígela en la bitácora de cada placa. Una placa nueva hereda la de la anterior; en el selector se marca cuál sigue en la cubeta de cada impresora.</span>
+            <span>Define cada resina (o mezcla) <b>una vez</b> y elígela en la bitácora de cada placa. Su <b>receta</b> (exposición y esperas) entra sola al elegirla, y con ella se calcula cuánto tarda. Una placa nueva hereda la de la anterior; en el selector se marca cuál sigue en la cubeta de cada impresora.</span>
         </div>
     </details>
 
@@ -114,9 +122,20 @@
     <?php endif; ?>
 </div>
 
+<script src="<?= base_url('assets/js/piezas-tiempos.js') ?>?v=2"></script>
 <script>
+var RS_MODELO = <?= json_encode((object) $modelo) ?>;
 document.querySelectorAll('[data-rs-form]').forEach(function (f) {
-    f.addEventListener('input', function () { f.classList.add('cambiada'); });
+    function cuenta() {
+        var r = {};
+        f.querySelectorAll('.rs-receta input').forEach(function (i) { r[i.name] = i.value; });
+        var t = window.piezasTiempo(1000, r, RS_MODELO);
+        f.querySelector('[data-rs-cuenta]').textContent = t
+            ? t.segCapa.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' s por capa · 1000 capas ≈ ' + Math.floor(t.minutos / 60) + ' h ' + (t.minutos % 60) + ' min'
+            : 'Sin receta: pon la exposición y las esperas';
+    }
+    cuenta();
+    f.addEventListener('input', function () { f.classList.add('cambiada'); cuenta(); });
 });
 </script>
 

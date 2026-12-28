@@ -13,7 +13,10 @@ class PiezaResinaModel extends Model
     protected $createdField  = 'creado_en';
     protected $updatedField  = '';
 
-    protected $allowedFields = ['nombre', 'notas', 'archivada'];
+    protected $allowedFields = [
+        'nombre', 'notas', 'archivada',
+        'exp_capa', 'exp_base', 'altura_capa', 'espera_antes', 'espera_subir', 'espera_bajar',
+    ];
 
     protected $validationRules = [
         'nombre' => 'required|max_length[120]',

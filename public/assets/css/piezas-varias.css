@@ -374,3 +374,10 @@ a.pv-nom:hover, .pv-nom a:hover { color: var(--fv-accent-hover); }
 .al-foto { position: relative; }
 .al-foto img { position: absolute; inset: 0; }
 @media (max-width: 420px) { .exv-cab { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } .exv .fv-stock .grande { font-size: 44px; } }
+
+.rs-receta { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding-left: 10px; }
+.rs-receta label { display: grid; gap: 3px; min-width: 0; font-size: 11px; color: var(--fv-text-3); }
+.rs-receta label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-receta .fv-input { width: 100%; min-width: 0; height: 30px; font-size: 12.5px; background: var(--fv-inset) !important; border-color: var(--fv-border) !important; }
+.rs-cuenta { grid-column: 1 / -1; font-size: 12px; color: var(--fv-text-2); padding: 2px 0 0 10px; }
+@media (max-width: 640px) { .rs-receta { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

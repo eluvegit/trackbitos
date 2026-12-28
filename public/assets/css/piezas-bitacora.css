@@ -318,3 +318,11 @@ html.bt-visor-abierto { overflow: hidden; }
   .bt-chi-t { grid-template-columns: 56px 32px 54px minmax(0, 1fr); }
   .bt-chi-t .bt-pz-th { width: 56px; height: 56px; }
 }
+
+.bt-banda-f.dos { grid-template-columns: minmax(0, 1fr) minmax(130px, .3fr); }
+.bt-banda-f.receta { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-top: 12px; }
+.bt-receta-pie { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 12px; }
+@media (max-width: 760px) {
+  .bt-banda-f.dos { grid-template-columns: minmax(0, 1fr); }
+  .bt-banda-f.receta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

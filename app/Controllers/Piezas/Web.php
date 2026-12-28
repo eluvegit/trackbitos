@@ -28,6 +28,7 @@ use App\Models\PiezaSubidaModel;
 use App\Models\PiezaVarianteModel;
 use App\Models\PiezaVersionModel;
 use App\Models\SubtaskModel;
+use App\Services\PiezaReceta;
 use App\Services\PiezaAlmacen;
 use App\Services\PiezaEmpaquetadoService;
 use App\Services\PiezaImagenesPublicas;
@@ -2299,7 +2300,7 @@ class Web extends BaseController
             'resina'          => $modelo['resina'],
             'resina_id'       => $modelo['resina_id'],
             'temperatura'     => $modelo['temperatura'],
-        ], static fn($v) => $v !== null);
+        ] + PiezaReceta::de($modelo), static fn($v) => $v !== null);
     }
 
     /**
@@ -2890,7 +2891,7 @@ class Web extends BaseController
                     'resina'          => $placa['resina'],
                     'resina_id'       => $placa['resina_id'],
                     'temperatura'     => $placa['temperatura'],
-                ], true);
+                ] + PiezaReceta::de($placa), true);
                 if ($nuevaId) {
                     $this->placaModel->update($nuevaId, ['nombre' => $this->nombreDePlaca((int) $nuevaId, $placa['nombre'] . ' (parte)')]);
                     $placaPedidos = new \App\Models\PiezaPlacaPedidoModel();
@@ -2984,7 +2985,7 @@ class Web extends BaseController
             'numero_capas'      => $placa['numero_capas'],
             'minutos_estimados' => $placa['minutos_estimados'],
             'resina_estimada'   => $placa['resina_estimada'],
-        ], static fn($v) => $v !== null), true);
+        ] + PiezaReceta::de($placa), static fn($v) => $v !== null), true);
 
         if ($nuevaId) {
             $this->placaModel->update($nuevaId, ['nombre' => $this->nombreDePlaca($nuevaId, $base)]);
@@ -3240,7 +3241,6 @@ class Web extends BaseController
             'envios'     => $envios,
             'con'        => $otra ? (int) $otra['id'] : 0,
             'destino'    => (string) env('PIEZAS_PLACA_EMAIL', ''),
-            'calc'       => $this->calcTiempoPlaca(),
             'desfase'    => (new PiezaConfigModel())->desfaseImpresoras(),
             'vecinas'    => $this->vecinasDePlaca($placa),
             'candidatas' => $this->placaModel->select('id, nombre, impresora, poner_en')
@@ -3293,14 +3293,29 @@ class Web extends BaseController
     }
 
     /**
-     * Calculadora de tiempo + `porCapaReal`: el min/capa ajustado sobre los
-     * minutos REALES de las placas (regla «Real» del modal, solo impresión,
-     * sin preparación). Si aún no hay placas con tiempo real y capas, cae al
-     * min/capa de la referencia manual.
+     * Calculadora de tiempo + `porCapaReal` y `fijo`: minutos por capa y
+     * minutos fijos según la receta de ESTA placa (exposición y esperas) y lo
+     * que la máquina tarda de verdad en moverse. Sin receta cae a la media de
+     * las placas con tiempo real, y sin ellas a la referencia manual.
      */
-    private function calcTiempoPlaca(): array
+    private function calcTiempoPlaca(array $placa): array
     {
         $calc = (new PiezaConfigModel())->calculadoraTiempo();
+        $calc['modelo'] = (new PiezaReceta())->modelo();
+        $receta = PiezaReceta::de($placa);
+        $t = PiezaReceta::calcular(null, $receta, $calc['modelo'], $placa['impresora']);
+        $calc['porMaquina'] = [];
+        $calc['fijo'] = $t['fijo'];
+        if ($t['segCapa'] !== null) {
+            $calc['porCapaReal'] = $t['segCapa'] / 60;
+            // Al enviar se elige la impresora en la propia pantalla.
+            foreach (PiezaPlacaModel::IMPRESORAS as $imp) {
+                $calc['porMaquina'][$imp] = PiezaReceta::calcular(null, $receta, $calc['modelo'], $imp)['segCapa'] / 60;
+            }
+
+            return $calc;
+        }
+
         $real = $this->placaModel->reglasTiempo()['minutos_reales']['porCapa'] ?? null;
         $calc['porCapaReal'] = $real !== null && $real > 0 ? (float) $real : (float) $calc['minutosPorCapa'];
 
@@ -3310,7 +3325,7 @@ class Web extends BaseController
     private function datosEnvio(array $placa): array
     {
         $id   = (int) $placa['id'];
-        $calc = $this->calcTiempoPlaca();
+        $calc = $this->calcTiempoPlaca($placa);
 
         // Lo guardado con "Guardar" manda sobre lo calculado.
         if ($placa['poner_en']) {
@@ -3330,7 +3345,7 @@ class Web extends BaseController
         } else {
             $ahora = time();
             $ponerEn = $ahora + (15 - (int) date('i', $ahora) % 15) * 60;
-            $minutos = $placa['numero_capas'] ? (int) round($placa['numero_capas'] * $calc['porCapaReal']) : null;
+            $minutos = $placa['numero_capas'] ? (int) round($placa['numero_capas'] * $calc['porCapaReal'] + $calc['fijo']) : null;
         }
 
         $enlaces = $this->placaEnlaceModel->where('placa_id', $id)->orderBy('orden')->orderBy('id')->findAll();
@@ -3344,6 +3359,7 @@ class Web extends BaseController
 
         return [
             'placa'     => $placa,
+            'calc'      => $calc,
             'imagenes'  => $this->placaImagenModel->where('placa_id', $id)->orderBy('orden')->orderBy('id')->findAll(),
             'minutos'   => $minutos,
             'enlace'    => $enlace ?: ($enlaces[0]['url'] ?? ''),
@@ -3672,7 +3688,7 @@ class Web extends BaseController
             // Los tres números de la calculadora de tiempo del índice, para
             // estimar en vivo la duración de la placa a partir de su número
             // de capas — mismo criterio que el botón "stopwatch" del índice.
-            'calcTiempo' => $this->calcTiempoPlaca(),
+            'calcTiempo' => $this->calcTiempoPlaca($placa),
             'pruebas'  => $this->placaPruebaModel->where('placa_id', $id)->orderBy('orden')->orderBy('id')->findAll(),
             'enlaces'  => $this->placaEnlaceModel->where('placa_id', $id)->orderBy('orden')->orderBy('id')->findAll(),
             'imagenes' => $this->placaImagenModel->where('placa_id', $id)->orderBy('orden')->orderBy('id')->findAll(),
@@ -3837,6 +3853,18 @@ class Web extends BaseController
             'minutos_previstos' => $tieneCampo('minutos_previstos') ? $this->aMinutos($this->request->getPost('minutos_previstos')) : $placa['minutos_previstos'],
         ];
 
+        // La vista nueva manda la receta por campos; la clásica, el texto. En
+        // los dos casos se guardan ambas cosas, y el texto escrito a mano
+        // (con sus rangos o apuntes) solo se rehace si cambia algún número.
+        if ($tieneCampo('exp_capa')) {
+            $receta = PiezaReceta::normalizar((array) $this->request->getPost());
+            if ($receta != PiezaReceta::de($placa)) {
+                $datos = array_merge($datos, $receta, ['exposicion' => PiezaReceta::aTexto($receta)]);
+            }
+        } elseif ($datos['exposicion'] !== $placa['exposicion']) {
+            $datos = array_merge($datos, PiezaReceta::desdeTexto($datos['exposicion']));
+        }
+
         if ($tieneCampo('resina_id')) {
             $resinaModel = new \App\Models\PiezaResinaModel();
             $resinaId = $this->request->getPost('resina_id') === 'nueva'
@@ -3845,6 +3873,10 @@ class Web extends BaseController
             $resina = $resinaId ? $resinaModel->find($resinaId) : null;
             $datos['resina_id'] = $resina ? (int) $resina['id'] : null;
             $datos['resina']    = $resina['nombre'] ?? null;
+            // Una resina recién creada desde la placa estrena su receta.
+            if ($resina && $this->request->getPost('resina_id') === 'nueva' && $resina['exp_capa'] === null) {
+                $resinaModel->update($resina['id'], PiezaReceta::de($datos + $placa));
+            }
         }
 
         if (!$this->placaModel->update($id, $datos)) {

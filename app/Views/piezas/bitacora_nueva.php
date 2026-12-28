@@ -15,7 +15,7 @@ if (window.top !== window.self) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/piezas-bitacora.css') ?>?v=11">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-bitacora.css') ?>?v=12">
 <?php
     $idPlaca  = (int) $placa['id'];
     $idForm   = 'bitacora-form-' . $idPlaca;
@@ -52,11 +52,10 @@ if (window.top !== window.self) {
     $respondidas = count(array_filter($preguntas, static fn($p) => trim((string) $p['respuesta']) !== ''));
     $bins = $reparto['bins'] ?? [];
     $cabe = count($bins) <= 1;
-    // Solo impresión: capas × min/capa ajustado sobre los tiempos reales
-    // de las placas (regla «Real»), sin sumar preparación.
+    // Solo impresión, con la receta de esta placa (ver PiezaReceta).
     $porCapaReal = (float) ($calc['porCapaReal'] ?? 0);
     $porCapas = ($placa['numero_capas'] && $porCapaReal > 0)
-        ? (int) round($placa['numero_capas'] * $porCapaReal)
+        ? (int) round($placa['numero_capas'] * $porCapaReal + (float) ($calc['fijo'] ?? 0))
         : null;
 
     $ahoraTs = time();
@@ -108,6 +107,7 @@ if (window.top !== window.self) {
 <div class="fv bt" id="bt" data-vista-momento="<?= $momento ?>" data-placa="<?= $idPlaca ?>">
     <form id="<?= $idForm ?>" method="post" action="<?= site_url('piezas/placa/' . $idPlaca . '/bitacora') ?>" class="d-none"
         data-por-capa-real="<?= esc((string) $porCapaReal, 'attr') ?>"
+        data-modelo="<?= esc(json_encode($calc['modelo'] ?? []), 'attr') ?>"
         data-csrf-name="<?= csrf_token() ?>" data-csrf-hash="<?= csrf_hash() ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="veredicto" value="<?= esc((string) $placa['veredicto'], 'attr') ?>" data-veredicto-input>
@@ -223,16 +223,26 @@ if (window.top !== window.self) {
                     <option value="">— sin resina —</option>
                     <?php foreach ($resinas ?? [] as $r): ?>
                         <?php $en = $resinasEnMaquina[(int) $r['id']] ?? []; ?>
-                        <option value="<?= (int) $r['id'] ?>" <?= (int) $r['id'] === $resinaActual ? 'selected' : '' ?>><?= esc($r['nombre']) ?><?= $en ? ' · en ' . esc(implode(' y ', $en)) : '' ?></option>
+                        <option value="<?= (int) $r['id'] ?>" data-receta="<?= esc(json_encode(\App\Services\PiezaReceta::de($r)), 'attr') ?>" <?= (int) $r['id'] === $resinaActual ? 'selected' : '' ?>><?= esc($r['nombre']) ?><?= $en ? ' · en ' . esc(implode(' y ', $en)) : '' ?></option>
                     <?php endforeach; ?>
                     <option value="nueva">+ Nueva resina…</option>
                 </select>
                 <input type="text" name="resina_nueva" form="<?= $idForm ?>" class="bt-ed d-none" maxlength="120" placeholder="Nombre de la resina o mezcla" data-resina-nueva>
             </label>
-            <label class="bt-campo"><span class="bt-lbl">Tiempos de exposición</span>
-                <input type="text" name="exposicion" form="<?= $idForm ?>" class="bt-ed fv-mono" maxlength="255" placeholder="3.2s capa / 30s base, 0.05mm" value="<?= esc((string) $placa['exposicion'], 'attr') ?>"></label>
             <label class="bt-campo"><span class="bt-lbl">Tiempo real <span class="t3" data-calculado></span></span>
                 <input type="text" name="minutos_reales" form="<?= $idForm ?>" class="bt-ed" data-tiempo placeholder="1h 44" value="<?= esc($duracion($placa['minutos_reales']), 'attr') ?>"></label>
+        </div>
+
+        <?php $recetaPlaca = \App\Services\PiezaReceta::de($placa); ?>
+        <div class="bt-banda-f receta" data-receta>
+            <?php foreach (\App\Services\PiezaReceta::CAMPOS as $campoR => $cr): ?>
+                <label class="bt-campo" title="<?= esc($cr['ayuda'], 'attr') ?>"><span class="bt-lbl"><?= esc($cr['etiqueta']) ?> <span class="t3"><?= esc($cr['unidad']) ?></span></span>
+                    <input type="text" inputmode="decimal" name="<?= $campoR ?>" form="<?= $idForm ?>" class="bt-ed" placeholder="—" value="<?= esc(str_replace('.', ',', (string) $recetaPlaca[$campoR]), 'attr') ?>"></label>
+            <?php endforeach; ?>
+            <div class="bt-receta-pie">
+                <span class="t3" data-receta-cuenta></span>
+                <button type="button" class="fv-link d-none" data-receta-guardar><i class="bi bi-droplet-half"></i> <span>Guardar como receta de la resina</span></button>
+            </div>
         </div>
 
         <div class="bt-enlaces d-none" data-enlaces-panel>

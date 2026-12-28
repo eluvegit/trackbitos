@@ -1,5 +1,6 @@
 <?php
 $placa = $e['placa'];
+$calc = $e['calc'];
 $imagenes = $e['imagenes'];
 $guardada = $e['guardada'];
 $enviadas = $e['enviadas'];
@@ -61,7 +62,7 @@ $elegida = (int) $old('imagen_id', (string) $ultimaImagen);
                 <label class="bt-campo"><span class="bt-lbl">Número de capas</span>
                     <input type="number" min="1" step="1" inputmode="numeric" name="numero_capas" id="<?= $p ?>envCapas" class="bt-ed" placeholder="1240"
                         value="<?= esc($old('numero_capas', (string) ($placa['numero_capas'] ?? '')), 'attr') ?>">
-                    <span class="en-nota t3" id="<?= $p ?>envEstimado" data-por-capa="<?= esc((string) ($calc['porCapaReal'] ?? $calc['minutosPorCapa']), 'attr') ?>"></span>
+                    <span class="en-nota t3" id="<?= $p ?>envEstimado" data-por-capa="<?= esc((string) $calc['porCapaReal'], 'attr') ?>" data-fijo="<?= esc((string) $calc['fijo'], 'attr') ?>" data-por-maquina="<?= esc(json_encode((object) $calc['porMaquina']), 'attr') ?>"></span>
                 </label>
 
                 <div class="en-cuatro">
@@ -166,6 +167,8 @@ $elegida = (int) $old('imagen_id', (string) $ultimaImagen);
     var f = function (id) { return document.getElementById(<?= json_encode($p) ?> + id); };
     var form = f('form');
     var porCapa = parseFloat(f('envEstimado').getAttribute('data-por-capa')) || 0;
+    var fijo = parseFloat(f('envEstimado').getAttribute('data-fijo')) || 0;
+    var porMaquina = JSON.parse(f('envEstimado').getAttribute('data-por-maquina'));
     var manual = <?= $old('duracion') || $guardada ? 'true' : 'false' ?>;
 
     function aMinutos(texto) {
@@ -223,11 +226,12 @@ $elegida = (int) $old('imagen_id', (string) $ultimaImagen);
     }
 
     function estimar() {
+        porCapa = porMaquina[impresora()] || porCapa;
         var capas = parseInt(f('envCapas').value, 10);
-        var t = capas > 0 ? Math.round(capas * porCapa) : null;
+        var t = capas > 0 ? Math.round(capas * porCapa + fijo) : null;
         f('envEstimado').textContent = t
             ? '≈ ' + Math.floor(t / 60) + ' h ' + (t % 60) + ' min de impresión (' + capas + ' capas × '
-                + porCapa.toLocaleString('es-ES', { maximumFractionDigits: 4 }) + ' min/capa)'
+                + (porCapa * 60).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' s' + (fijo ? ' + ' + fijo + ' min fijos' : '') + ')'
             : '';
         if (t && !manual) f('envDuracion').value = Math.floor(t / 60) + ':' + dos(t % 60);
         actualizarFin();
@@ -291,7 +295,7 @@ $elegida = (int) $old('imagen_id', (string) $ultimaImagen);
     var yo = {
         id: <?= $idPlaca ?>, enviada: <?= $enviada ? 'true' : 'false' ?>, guardada: <?= $guardada ? 'true' : 'false' ?>,
         imp: impresora, poner: poner, fin: fin, setPoner: function (d) { setPoner(d); guardar(); },
-        porCapa: porCapa, pareja: pareja
+        get porCapa() { return porCapa; }, pareja: pareja
     };
     window.enPlacas = window.enPlacas || [];
     window.enPlacas.push(yo);
@@ -329,6 +333,7 @@ $elegida = (int) $old('imagen_id', (string) $ultimaImagen);
     f('envFichero').addEventListener('input', pintarImpresora);
     form.querySelectorAll('[name="imagen_id"]').forEach(function (r) { r.addEventListener('change', previa); });
     form.querySelectorAll('[name="impresora"]').forEach(function (r) {
+        r.addEventListener('change', estimar);
         r.addEventListener('change', function () {
             f('envFichero').value = ficheroCon(r.value);
             actualizarFin();

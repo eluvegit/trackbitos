@@ -471,7 +471,7 @@
         <article class="pa-ficha" id="como-calcular" data-claves="calculadora tiempo capas minutos estimado resina precio litro densidad coste">
             <h3><i class="bi bi-stopwatch"></i> Calculadoras: tiempo y resina <a class="pa-ancla" href="#como-calcular">#</a></h3>
             <ul>
-                <li><i class="bi bi-stopwatch"></i> <b>Tiempo</b>: con el número de capas calcula cuánto tarda. Sus ajustes (capas/minutos de referencia y preparación) se editan en el mismo modal.</li>
+                <li><i class="bi bi-stopwatch"></i> <b>Tiempo</b>: con el número de capas y la resina calcula cuánto tarda: exposición + esperas de su receta (se ponen en Resinas o en la bitácora) + lo que tarda la máquina en moverse, sacado de los tiempos reales de tus placas. Sus ajustes (capas/minutos de referencia y preparación) se editan en el mismo modal.</li>
                 <li><i class="bi bi-droplet"></i> <b>Resina</b> (menú <i class="bi bi-three-dots"></i>): precio por litro y densidad. Con eso y el volumen de cada trozo sale el coste por pieza.</li>
             </ul>
         </article>

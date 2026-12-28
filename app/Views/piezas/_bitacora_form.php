@@ -45,7 +45,7 @@ $colorVeredictoActual = $colorVeredicto[$veredictoActual] ?? 'secondary';
 
 <form id="<?= $idForm ?>" method="post" action="<?= site_url('piezas/placa/' . $idPlaca . '/bitacora') ?>"
     data-bitacora-form data-placa="<?= $idPlaca ?>"
-    data-por-capa-real="<?= esc((string) ($calc['porCapaReal'] ?? 0), 'attr') ?>"
+    data-por-capa-real="<?= esc((string) ($calc['porCapaReal'] ?? 0), 'attr') ?>" data-fijo="<?= esc((string) ($calc['fijo'] ?? 0), 'attr') ?>"
     data-csrf-name="<?= csrf_token() ?>" data-csrf-hash="<?= csrf_hash() ?>">
     <?= csrf_field() ?>
 
@@ -145,7 +145,7 @@ $colorVeredictoActual = $colorVeredicto[$veredictoActual] ?? 'secondary';
                 <div class="col-md-6">
                     <label class="form-label small mb-1">Exposición</label>
                     <input type="text" name="exposicion" class="form-control form-control-sm" maxlength="255"
-                        placeholder="3.2s capa / 30s base, 0.05mm"
+                        placeholder="2s 36s 0.05mm TD 2-1.5-3s"
                         value="<?= esc(old('exposicion', (string) $placa['exposicion']), 'attr') ?>">
                 </div>
                 <div class="col-md-9">

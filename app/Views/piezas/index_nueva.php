@@ -862,8 +862,10 @@ $calcPorCapa = $calcTiempo['minutosPorCapa'];
                     </tbody>
                 </table>
 
+                <?= view('piezas/_calc_receta') ?>
+
                 <div class="mt-3">
-                    <div class="small fw-semibold mb-1">Según tus placas <span class="text-muted fw-normal">(solo impresión)</span></div>
+                    <div class="small fw-semibold mb-1">Según tus placas <span class="text-muted fw-normal">(solo impresión, media de las que llevan las esperas de ahora)</span></div>
                     <table class="table table-sm align-middle small mb-0">
                         <thead>
                             <tr class="text-muted">

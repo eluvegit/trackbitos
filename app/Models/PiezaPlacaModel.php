@@ -35,6 +35,7 @@ class PiezaPlacaModel extends Model
 
     protected $allowedFields = [
         'nombre', 'impresa_en', 'exposicion', 'peso_antes', 'peso_despues',
+        'exp_capa', 'exp_base', 'altura_capa', 'espera_antes', 'espera_subir', 'espera_bajar',
         'notas', 'conclusiones',
         'resina', 'resina_id', 'temperatura', 'veredicto',
         'minutos_estimados', 'minutos_previstos', 'minutos_reales', 'numero_capas', 'resina_estimada',
@@ -92,9 +93,18 @@ class PiezaPlacaModel extends Model
         'minutos_reales'    => 'Real',
     ];
 
-    // minutos = porCapa · capas, por mínimos cuadrados sobre las placas con capas.
+    // minutos = porCapa · capas, por mínimos cuadrados sobre las placas con
+    // capas que llevaban la misma espera total que la última: mezclar placas
+    // con y sin esperas da una media que no vale para ninguna.
     public function reglasTiempo(): array
     {
+        $espera = 'COALESCE(espera_antes, 0) + COALESCE(espera_subir, 0) + COALESCE(espera_bajar, 0)';
+        $ultima = $this->select($espera . ' AS espera', false)->where('exp_capa IS NOT NULL')
+            ->orderBy('creado_en', 'DESC')->orderBy('id', 'DESC')->first();
+        if ($ultima) {
+            $this->where('(' . $espera . ') = ' . (float) $ultima['espera'], null, false);
+        }
+
         $filas = $this->select('numero_capas, ' . implode(', ', array_keys(self::FUENTES_TIEMPO)))
             ->where('numero_capas >', 0)
             ->findAll();

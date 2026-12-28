@@ -975,6 +975,7 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     $routes->GET('resinas', 'ResinasController::index');
     $routes->POST('resinas/crear', 'ResinasController::crear');
     $routes->POST('resinas/(:num)/actualizar', 'ResinasController::actualizar/$1');
+    $routes->POST('resinas/(:num)/receta', 'ResinasController::receta/$1');
     $routes->POST('resinas/(:num)/archivar', 'ResinasController::archivar/$1');
     $routes->POST('resinas/(:num)/borrar', 'ResinasController::borrar/$1');
 

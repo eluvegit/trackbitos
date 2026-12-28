@@ -4,6 +4,7 @@ namespace App\Controllers\Piezas;
 
 use App\Controllers\BaseController;
 use App\Models\PiezaResinaModel;
+use App\Services\PiezaReceta;
 
 class ResinasController extends BaseController
 {
@@ -30,6 +31,7 @@ class ResinasController extends BaseController
             'resinas' => $this->resinas->orderBy('archivada')->orderBy('nombre')->findAll(),
             'usos'    => $usos,
             'enMaquina' => $this->resinas->enCadaImpresora(),
+            'modelo'    => (new PiezaReceta())->modelo(),
         ]);
     }
 
@@ -54,15 +56,30 @@ class ResinasController extends BaseController
         if ($nombre === '') {
             return $this->volver('El nombre no puede quedar vacío.', 'error');
         }
+        // La vista clásica no manda la receta: no la toca.
+        $receta = $this->request->getPost('exp_capa') !== null
+            ? PiezaReceta::normalizar((array) $this->request->getPost()) : [];
         $this->resinas->update($id, [
             'nombre' => $nombre,
             'notas'  => trim((string) $this->request->getPost('notas')) ?: null,
-        ]);
+        ] + $receta);
         if ($nombre !== $resina['nombre']) {
             db_connect()->table('piezas_placas')->where('resina_id', $id)->update(['resina' => $nombre]);
         }
 
         return $this->volver('Resina guardada.');
+    }
+
+    /** Desde la bitácora: lo que se usó en esta placa pasa a ser la receta de la resina. */
+    public function receta(int $id)
+    {
+        $receta = PiezaReceta::normalizar((array) $this->request->getPost());
+        if (!$this->resinas->find($id) || PiezaReceta::vacia($receta)) {
+            return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'mensaje' => 'No hay receta que guardar.']);
+        }
+        $this->resinas->update($id, $receta);
+
+        return $this->response->setJSON(['ok' => true, 'receta' => $receta]);
     }
 
     public function archivar(int $id)

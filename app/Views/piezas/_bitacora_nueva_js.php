@@ -1,3 +1,4 @@
+<script src="<?= base_url('assets/js/piezas-tiempos.js') ?>?v=2"></script>
 <script>
 (function () {
     var raiz = document.getElementById('bt');
@@ -60,7 +61,10 @@
     function esDelFormulario(el) { return el && el.form === form; }
     document.addEventListener('change', function (e) {
         if (!esDelFormulario(e.target)) return;
-        if (e.target.matches('[data-resina-select]') && e.target.value === 'nueva') return;
+        if (e.target.matches('[data-resina-select]')) {
+            if (e.target.value === 'nueva') { recalcularTodo(); return; }
+            ponerReceta(recetaDeResina());
+        }
         guardar();
     });
     document.addEventListener('input', function (e) {
@@ -100,16 +104,55 @@
         });
     }
 
+    var CAMPOS_RECETA = <?= json_encode(array_keys(\App\Services\PiezaReceta::CAMPOS)) ?>;
+    var MODELO = JSON.parse(form.dataset.modelo || '{}');
+    function numero(v) { v = parseFloat(String(v === null ? '' : v).replace(',', '.')); return isFinite(v) ? v : null; }
+    function opcionResina() { var s = raiz.querySelector('[data-resina-select]'); return s && s.selectedOptions[0]; }
+    function recetaDeResina() { var o = opcionResina(); return o && o.dataset.receta ? JSON.parse(o.dataset.receta) : null; }
+    function recetaPlaca() { var r = {}; CAMPOS_RECETA.forEach(function (c) { r[c] = numero(valor(c)); }); return r; }
+    // Al elegir otra resina entra su receta; si no tiene, se queda lo puesto.
+    function ponerReceta(r) {
+        if (!r || r.exp_capa === null) return;
+        CAMPOS_RECETA.forEach(function (c) { campo(c).value = r[c] === null ? '' : String(r[c]).replace('.', ','); });
+        recalcularTodo();
+    }
+    var btnReceta = raiz.querySelector('[data-receta-guardar]');
+    function pintarReceta() {
+        var r = recetaPlaca(), t = window.piezasTiempo(0, r, MODELO, valor('impresora')), de = recetaDeResina();
+        function es(n) { return n.toLocaleString('es-ES', { maximumFractionDigits: 1 }); }
+        raiz.querySelector('[data-receta-cuenta]').textContent = t
+            ? es(t.segCapa) + ' s por capa: ' + es(t.exp) + ' de luz + ' + es(t.espera) + ' de espera + ' + es(t.mov) + ' de movimiento' + (valor('impresora') ? ' en ' + valor('impresora') : '')
+                + (t.fijo ? ', más ' + es(t.fijo) + ' min fijos' : '')
+            : 'Pon la exposición y las esperas para calcular el tiempo.';
+        var distinta = de && r.exp_capa !== null && CAMPOS_RECETA.some(function (c) { return (r[c] || 0) !== (de[c] || 0); });
+        btnReceta.classList.toggle('d-none', !distinta);
+    }
+    btnReceta.addEventListener('click', function () {
+        var o = opcionResina();
+        btnReceta.disabled = true;
+        fetch('<?= site_url('piezas/resinas') ?>/' + o.value + '/receta', {
+            method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', body: new FormData(form)
+        }).then(function (r) { return r.json(); }).then(function (d) {
+            if (!d.ok) { pintarIndicador('error', d.mensaje); return; }
+            o.dataset.receta = JSON.stringify(d.receta);
+            pintarIndicador('ok', 'Receta guardada en la resina');
+            pintarReceta();
+        }).catch(function () { pintarIndicador('error', 'No se pudo guardar la receta'); })
+            .finally(function () { btnReceta.disabled = false; });
+    });
+
     function estimarPorCapas() {
+        pintarReceta();
         var salida = raiz.querySelector('[data-estimado-capas]');
         if (!salida) return null;
         var capas = parseInt((valor('numero_capas') || '').replace(/[^\d]/g, ''), 10);
-        var porCapa = parseFloat(form.dataset.porCapaReal);
+        var t = window.piezasTiempo(capas, recetaPlaca(), MODELO, valor('impresora'));
+        var porCapa = t ? t.segCapa / 60 : parseFloat(form.dataset.porCapaReal);
         if (!(capas > 0) || !(porCapa > 0)) { salida.textContent = ''; return null; }
-        var total = Math.round(capas * porCapa);
+        var total = t ? t.minutos : Math.round(capas * porCapa);
         salida.textContent = '· ≈ ' + duracion(total);
-        salida.title = 'Solo impresión: capas × ' + porCapa.toLocaleString('es-ES', { maximumFractionDigits: 4 })
-            + ' min/capa (ajuste sobre los tiempos reales de tus placas)';
+        salida.title = t ? 'Solo impresión, con la receta de esta placa (' + t.n + ' placas con tiempo real)'
+            : 'Solo impresión: media de tus placas, porque esta no tiene exposición puesta';
         return total;
     }
 

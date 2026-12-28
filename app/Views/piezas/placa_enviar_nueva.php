@@ -77,12 +77,12 @@ $estado = $placa['enviada_en'] ? ['e-ok', 'Enviada'] : ($placa['poner_en'] ? ['e
                         <span class="fv-mono t3">#<?= (int) $e['placa']['id'] ?></span>
                         <a href="<?= site_url('piezas/placa/' . (int) $e['placa']['id'] . '/bitacora/editar') ?>" class="text-truncate"><?= esc($e['placa']['nombre']) ?></a>
                     </div>
-                    <?= view('piezas/_placa_enviar_form_nuevo', compact('e', 'paralelo', 'destino', 'calc', 'desfase', 'volver')) ?>
+                    <?= view('piezas/_placa_enviar_form_nuevo', compact('e', 'paralelo', 'destino', 'desfase', 'volver')) ?>
                 </div>
             <?php endforeach; ?>
         </div>
     <?php else: ?>
-        <?= view('piezas/_placa_enviar_form_nuevo', ['e' => $envios[0]] + compact('paralelo', 'destino', 'calc', 'desfase', 'volver')) ?>
+        <?= view('piezas/_placa_enviar_form_nuevo', ['e' => $envios[0]] + compact('paralelo', 'destino', 'desfase', 'volver')) ?>
     <?php endif; ?>
 </div>
 

@@ -5,6 +5,9 @@
 <script src="<?= base_url('assets/js/piezas-hueco-picker.js') ?>?v=3" defer></script>
 <?php // Arrastrar para ordenar en el modal «Categorías» (esté donde esté). ?>
 <script src="<?= base_url('assets/js/piezas-categorias-orden.js') ?>?v=1" defer></script>
+<?php // Tiempo de impresión según la receta de cada resina (modal calculadora). ?>
+<script src="<?= base_url('assets/js/piezas-tiempos.js') ?>?v=2" defer></script>
+<script src="<?= base_url('assets/js/piezas-calc-receta.js') ?>?v=2" defer></script>
 <?php if (!$enIndex): ?>
 <script src="<?= base_url('assets/js/piezas-modales.js') ?>?v=1"></script>
 <script>

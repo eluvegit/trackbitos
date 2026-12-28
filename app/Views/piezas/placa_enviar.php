@@ -69,13 +69,13 @@ $volver = (string) current_url(true);
                     <h6 class="mb-2 text-truncate">
                         <a href="<?= site_url('piezas/placa/' . (int) $e['placa']['id'] . '/bitacora/editar') ?>" class="text-decoration-none"><?= esc($e['placa']['nombre']) ?></a>
                     </h6>
-                    <?= view('piezas/_placa_enviar_form', compact('e', 'paralelo', 'destino', 'calc', 'desfase', 'volver')) ?>
+                    <?= view('piezas/_placa_enviar_form', compact('e', 'paralelo', 'destino', 'desfase', 'volver')) ?>
                 </div>
             </div>
         <?php endforeach; ?>
     </div>
 <?php else: ?>
-    <?= view('piezas/_placa_enviar_form', ['e' => $envios[0]] + compact('paralelo', 'destino', 'calc', 'desfase', 'volver')) ?>
+    <?= view('piezas/_placa_enviar_form', ['e' => $envios[0]] + compact('paralelo', 'destino', 'desfase', 'volver')) ?>
 <?php endif; ?>
 
 <?= $this->endSection() ?>

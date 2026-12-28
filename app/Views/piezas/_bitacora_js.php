@@ -82,10 +82,10 @@
             return;
         }
 
-        var impresion = capas * porCapa;
+        var impresion = capas * porCapa + (parseFloat(form.dataset.fijo) || 0);
 
         var ayuda = 'El laminador muestra el número de capas al abrir el archivo de la placa. '
-            + 'Solo impresión: capas × minutos por capa ajustados sobre los tiempos reales de tus placas.';
+            + 'Solo impresión: con la exposición y las esperas guardadas en esta placa.';
 
         salida.innerHTML = '<i class="bi bi-stopwatch"></i> Estimado por capas: ≈ <strong>'
             + duracion(Math.round(impresion)) + '</strong> de impresión '
