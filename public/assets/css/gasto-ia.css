@@ -32,6 +32,10 @@ body.tb-modo-c:has(.pzm-c) .tb-riel .tb-riel-cab { flex-direction: column; }
 .gia-graf span:hover { background: rgb(255 255 255 / .06); }
 .gia-graf span:hover i { background: #fff; }
 .gia-eje { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; color: var(--gia-t2); }
+.gia-webs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.gia-webs div { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; background: rgb(255 255 255 / .06); }
+.gia-webs span { color: var(--gia-t2); }
+.gia-webs b { font-weight: 600; white-space: nowrap; }
 .gia-pop h6 { display: flex; justify-content: space-between; margin: 16px 0 8px; font-size: 12.5px; font-weight: 600; }
 .gia-pop h6 span { font-weight: 400; color: var(--gia-t2); }
 .gia-pop ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

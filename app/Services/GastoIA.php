@@ -36,6 +36,9 @@ class GastoIA
         'CompraBot'            => 'Bot · compra',
     ];
 
+    /** Lo que llega de la otra web se apunta con esto delante; así se separa el total de cada una. */
+    public const PREFIJO_STERCLICKS = 'Sterclicks · ';
+
     public static function nombreUso(string $fichero): string
     {
         $clase = basename(str_replace('\\', '/', $fichero), '.php');
@@ -91,7 +94,7 @@ class GastoIA
     /**
      * Todo lo que pinta la cabecera, en una consulta.
      *
-     * @return array{dias: list<array{fecha: string, coste: float, n: int}>, hoy: float, mes: float, anterior: float, prevision: float|null, llamadas: int, usos: array<string, float>}|null
+     * @return array{dias: list<array{fecha: string, coste: float, n: int}>, hoy: float, mes: float, anterior: float, prevision: float|null, llamadas: int, usos: array<string, float>, webs: array<string, float>}|null
      */
     public static function resumen(int $dias = 30): ?array
     {
@@ -118,6 +121,7 @@ class GastoIA
         $total = $anterior = 0.0;
         $llamadas = 0;
         $usos = [];
+        $webs = ['Trackbitos' => 0.0, 'Sterclicks' => 0.0];
         foreach ($filas as $r) {
             $c = (float) $r['coste'];
             if (isset($porDia[$r['fecha']])) {
@@ -128,6 +132,7 @@ class GastoIA
                 $total += $c;
                 $llamadas += (int) $r['n'];
                 $usos[$r['uso']] = ($usos[$r['uso']] ?? 0) + $c;
+                $webs[str_starts_with($r['uso'], self::PREFIJO_STERCLICKS) ? 'Sterclicks' : 'Trackbitos'] += $c;
             } elseif (str_starts_with($r['fecha'], $mesAntes->format('Y-m'))) {
                 $anterior += $c;
             }
@@ -144,6 +149,7 @@ class GastoIA
             'prevision' => $dia >= 5 ? $total / $dia * (int) $hoy->format('t') : null,
             'llamadas'  => $llamadas,
             'usos'      => $usos,
+            'webs'      => $webs,
         ];
     }
 

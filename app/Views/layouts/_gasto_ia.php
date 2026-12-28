@@ -55,6 +55,9 @@ $ver       = (int) @filemtime(FCPATH . 'assets/css/gasto-ia.css');
         <?php foreach ($g['dias'] as $i => $d): ?><span data-gia-dia="<?= $fecha($d['fecha']) . ' · ' . $dinero($d['coste']) . ' · ' . $d['n'] . ($d['n'] === 1 ? ' llamada' : ' llamadas') ?>"<?= $i === $ultimo ? ' class="hoy"' : '' ?>><i style="--h:<?= $altos[$i] ?>%"></i></span><?php endforeach; ?>
     </div>
     <div class="gia-eje"><span><?= $fecha($g['dias'][0]['fecha']) ?></span><span>hoy</span></div>
+    <div class="gia-webs">
+        <?php foreach ($g['webs'] as $n => $c): ?><div><span><?= $n ?></span><b><?= $dinero($c) ?></b></div><?php endforeach; ?>
+    </div>
     <?php if ($usos): ?>
         <h6>En qué se va <span><?= $g['llamadas'] ?> <?= $g['llamadas'] === 1 ? 'llamada' : 'llamadas' ?></span></h6>
         <ul>

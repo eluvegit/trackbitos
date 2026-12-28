@@ -34,7 +34,7 @@ class SterclicksApi extends BaseController
         }
 
         $uso = is_string($body['uso'] ?? null) ? trim($body['uso']) : '';
-        GastoIA::registrar($body, 'Sterclicks · ' . ($uso !== '' ? $uso : 'otros'));
+        GastoIA::registrar($body, GastoIA::PREFIJO_STERCLICKS . ($uso !== '' ? $uso : 'otros'));
 
         return $this->response->setJSON(['ok' => true]);
     }
