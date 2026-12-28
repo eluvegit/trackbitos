@@ -83,6 +83,7 @@ class EnlacesPropuestas extends BaseController
     /**
      * AJAX: acepta una fila. Sin más datos, tal cual está; con `titulo` (modal de
      * título) o con `editar=1` (modal completo: título, categorías, etiquetas).
+     * Los modales mandan también `estrellas` (0–5).
      */
     public function aceptar(int $id)
     {
@@ -94,6 +95,11 @@ class EnlacesPropuestas extends BaseController
         }
         if (! $this->prop->aceptar($id, $titulo === null ? null : (string) $titulo, $cats, $tags)) {
             return $this->response->setStatusCode(422)->setJSON(['error' => 'Ponle un título de al menos 2 letras.']);
+        }
+        $estrellas = $this->request->getPost('estrellas');
+        if ($estrellas !== null && $estrellas !== '') {
+            \Config\Database::connect()->table('enlaces_items')->where('id', $id)
+                ->update(['relevancia' => max(0, min(5, (int) $estrellas))]);
         }
         \App\Services\RedEnlacesIA::colocarAlTerminar($id);
 

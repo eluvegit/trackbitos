@@ -105,6 +105,14 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
         <h3>Cambiar el título</h3>
         <a class="t3 en-dlg-url" target="_blank" rel="noopener"></a>
         <input class="fv-input rc-grande" name="titulo" autocomplete="off" required>
+        <div class="rc-campo">
+            <span>Estrellas <small>(la misma otra vez = quitar)</small></span>
+            <div class="en-estrellas en-dlg-est" data-rel="0">
+                <?php for ($i = 1; $i <= 5; $i++): ?>
+                    <button type="button" class="en-estrella" data-v="<?= $i ?>" aria-label="<?= $i ?> estrellas">★</button>
+                <?php endfor; ?>
+            </div>
+        </div>
         <div class="rc-dialogo-pie">
             <button class="fv-btn" value="no" formnovalidate>Cancelar</button>
             <button type="submit" class="fv-btn fv-btn-pri" value="ok"><i class="bi bi-check-lg"></i>Guardar y aceptar</button>
@@ -126,6 +134,14 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
             </div>
         </div>
         <label class="rc-campo"><span>Etiquetas <small>(separadas por comas)</small></span><input class="fv-input" name="etiquetas" autocomplete="off"></label>
+        <div class="rc-campo">
+            <span>Estrellas <small>(la misma otra vez = quitar)</small></span>
+            <div class="en-estrellas en-dlg-est" data-rel="0">
+                <?php for ($i = 1; $i <= 5; $i++): ?>
+                    <button type="button" class="en-estrella" data-v="<?= $i ?>" aria-label="<?= $i ?> estrellas">★</button>
+                <?php endfor; ?>
+            </div>
+        </div>
         <div class="rc-dialogo-pie">
             <a class="fv-btn" data-enf-ficha style="margin-right:auto" title="Abrir en la revisión de uno en uno (notas, fecha, estrellas…)"><i class="bi bi-box-arrow-up-right"></i>Ficha completa</a>
             <button class="fv-btn" value="no" formnovalidate>Cancelar</button>
@@ -186,11 +202,23 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
     // --- modales
     const dlgT = document.getElementById('enfDlgTitulo'), dlgE = document.getElementById('enfDlgEditar');
     let filaModal = null;
+    const pintar = (est, v) => {
+        est.dataset.rel = v;
+        est.querySelectorAll('.en-estrella').forEach(s => s.classList.toggle('on', Number(s.dataset.v) <= v));
+    };
+    const relTocada = s => Number(s.dataset.v) === Number(s.parentElement.dataset.rel || 0) ? 0 : Number(s.dataset.v);
+    // En los modales las estrellas viajan con «Guardar y aceptar»; Cancelar no las toca
+    const estDe = el => el.querySelector('.en-estrellas');
+    [dlgT, dlgE].forEach(d => estDe(d).addEventListener('click', e => {
+        const s = e.target.closest('.en-estrella');
+        if (s) pintar(estDe(d), relTocada(s));
+    }));
     const urlDe = f => f.querySelector('.en-fila-t').href;
     function abrirTitulo(f) {
         filaModal = f;
         const a = dlgT.querySelector('.en-dlg-url'); a.href = a.textContent = urlDe(f);
         const i = dlgT.querySelector('[name=titulo]'); i.value = f.dataset.titulo;
+        pintar(estDe(dlgT), Number(estDe(f).dataset.rel));
         dlgT.showModal(); i.select();
     }
     function abrirEditar(f) {
@@ -198,6 +226,7 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
         const a = dlgE.querySelector('.en-dlg-url'); a.href = a.textContent = urlDe(f);
         dlgE.querySelector('[name=titulo]').value = f.dataset.titulo;
         dlgE.querySelector('[name=etiquetas]').value = f.dataset.tags;
+        pintar(estDe(dlgE), Number(estDe(f).dataset.rel));
         const cats = JSON.parse(f.dataset.cats || '[]').map(String);
         dlgE.querySelectorAll('[name="categorias[]"]').forEach(c => c.checked = cats.includes(c.value));
         dlgE.querySelector('[data-enf-ficha]').href = base + '/item/' + f.dataset.id;
@@ -205,7 +234,7 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
     }
     dlgT.addEventListener('close', () => {
         if (dlgT.returnValue !== 'ok' || !filaModal) return;
-        aceptar(filaModal, { titulo: dlgT.querySelector('[name=titulo]').value });
+        aceptar(filaModal, { titulo: dlgT.querySelector('[name=titulo]').value, estrellas: estDe(dlgT).dataset.rel });
     });
     dlgE.addEventListener('close', () => {
         if (dlgE.returnValue !== 'ok' || !filaModal) return;
@@ -213,21 +242,18 @@ $certezas = ['alta' => 'Claras', 'media' => 'Se intuyen', 'baja' => 'Dudosas'];
             editar: 1,
             titulo: dlgE.querySelector('[name=titulo]').value,
             etiquetas: dlgE.querySelector('[name=etiquetas]').value,
+            estrellas: estDe(dlgE).dataset.rel,
             'categorias[]': [...dlgE.querySelectorAll('[name="categorias[]"]:checked')].map(c => c.value),
         });
     });
 
-    // --- estrellas: se guardan al momento; tocar la que ya está marcada las quita
-    const pintar = (est, v) => {
-        est.dataset.rel = v;
-        est.querySelectorAll('.en-estrella').forEach(s => s.classList.toggle('on', Number(s.dataset.v) <= v));
-    };
+    // --- estrellas de la fila: se guardan al momento; tocar la que ya está marcada las quita
     lista?.addEventListener('click', async e => {
         const s = e.target.closest('.en-fila-est .en-estrella');
         if (!s) return;
         const est = s.parentElement, fila = s.closest('.en-fila');
         const antes = Number(est.dataset.rel || 0);
-        const v = Number(s.dataset.v) === antes ? 0 : Number(s.dataset.v);
+        const v = relTocada(s);
         pintar(est, v);
         try {
             await post('/estrellas/' + fila.dataset.id, fd({ v }));
