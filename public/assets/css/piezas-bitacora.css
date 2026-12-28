@@ -289,3 +289,32 @@ html.bt-visor-abierto { overflow: hidden; }
 
 .bt-embebida body > nav.navbar, .bt-embebida body > footer, .bt-embebida footer, .bt-embebida .bt-solo-top, .bt-embebida .fv-top { display: none !important; }
 .bt-embebida body > .container { max-width: none; padding: 8px 12px 0; }
+
+.bt-chi-b { position: relative; cursor: pointer; margin-bottom: 0; }
+.bt-chi-b input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 0; }
+.bt-chi-b:focus-within { outline: 2px solid var(--fv-accent); outline-offset: 1px; }
+.bt-chi { display: grid; gap: 14px; font-size: 13px; color: var(--fv-text-2); padding: 14px 0; border-block: 1px solid var(--fv-border); }
+.bt-chi[hidden] { display: none; }
+.bt-chi p { margin: 0; font-size: 12.5px; }
+.bt-chi-p { display: grid; gap: 10px; min-width: 0; }
+.bt-chi-p + .bt-chi-p { padding-top: 14px; border-top: 1px solid var(--fv-border); }
+.bt-chi-c { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; min-width: 0; }
+.bt-chi-c > * { min-width: 0; overflow-wrap: anywhere; }
+.bt-chi-c b { font-size: 13px; font-weight: 500; color: var(--fv-text); }
+.bt-chi-c .fv-link { margin-left: auto; white-space: nowrap; }
+.bt-chi-e { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bt-chi-t { display: grid; grid-template-columns: 64px 44px 60px minmax(0, 1fr); gap: 10px 8px; align-items: center; }
+.bt-chi-t .h { font-size: 11.5px; color: var(--fv-text-3); }
+.bt-chi-t .c { text-align: center; }
+.bt-chi-t .fv-mono { font-size: 14px; }
+.bt-chi-t .n { display: grid; min-width: 0; }
+.bt-chi-t .n b { font-weight: 500; color: var(--fv-text); }
+.bt-chi-t .n small { font-size: 11.5px; color: var(--fv-text-3); overflow-wrap: anywhere; }
+.bt-chi-s { display: grid; gap: 5px; font-size: 12.5px; }
+.bt-chi-s div { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
+.bt-chi-s div span { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .bt-chi-e { grid-template-columns: 1fr; }
+  .bt-chi-t { grid-template-columns: 56px 32px 54px minmax(0, 1fr); }
+  .bt-chi-t .bt-pz-th { width: 56px; height: 56px; }
+}

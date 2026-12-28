@@ -15,7 +15,7 @@ if (window.top !== window.self) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/piezas-bitacora.css') ?>?v=9">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-bitacora.css') ?>?v=11">
 <?php
     $idPlaca  = (int) $placa['id'];
     $idForm   = 'bitacora-form-' . $idPlaca;
@@ -364,10 +364,12 @@ if (window.top !== window.self) {
                 <div class="fv-ph">
                     <h3>Qué lleva</h3>
                     <span class="cuenta"><?= count($piezas) ?> piezas · <span data-total-copias><?= $copias ?></span> copias</span>
+                    <label class="fv-gbtn der bt-chi-b" title="Elige el proyecto .ctp: compara sus piezas y copias con las de esta placa. No cambia nada."><i class="bi bi-layers"></i> Comparar con Chitubox<input type="file" accept=".ctp" data-chitubox-fichero></label>
                     <?php if (!empty($versionesNuevas)): ?>
-                        <button type="button" class="fv-gbtn on der solo-antes" data-actualizar-versiones title="Pasa todas las piezas de esta placa a su última versión para imprimir"><i class="bi bi-arrow-up-circle"></i> Actualizar todas (<?= count($versionesNuevas) ?>)</button>
+                        <button type="button" class="fv-gbtn on solo-antes" data-actualizar-versiones title="Pasa todas las piezas de esta placa a su última versión para imprimir"><i class="bi bi-arrow-up-circle"></i> Actualizar todas (<?= count($versionesNuevas) ?>)</button>
                     <?php endif; ?>
                 </div>
+                <div class="bt-chi" data-chitubox data-url="<?= site_url('piezas/placa/' . $idPlaca . '/chitubox') ?>" aria-live="polite" hidden></div>
                 <?php if (empty($piezas)): ?>
                     <p class="fv-vacio">Ninguna de esas versiones existe ya.</p>
                 <?php else: ?>
@@ -491,6 +493,7 @@ if (window.top !== window.self) {
 
 <?= view('piezas/_visor_atras') ?>
 <?= view('piezas/_bitacora_nueva_js', ['idPlaca' => $idPlaca, 'idForm' => $idForm]) ?>
+<script src="<?= base_url('assets/js/piezas-chitubox.js') ?>?v=2"></script>
 
 <style>
     .bt-partes { margin-top: .3rem; font-size: .85rem; }

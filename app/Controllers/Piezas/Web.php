@@ -3109,6 +3109,70 @@ class Web extends BaseController
         return view(session('piezas_bitacora_nueva') !== false ? 'piezas/bitacora_nueva' : 'piezas/bitacora_editar', $this->datosDeLaBitacora($placa) + ['vecinas' => $this->vecinasDePlaca($placa)]);
     }
 
+    /** Lo apuntado en esta placa y en las vecinas, para compararlo en el navegador con un .ctp de Chitubox. Solo lee. */
+    public function placaChitubox(int $id)
+    {
+        if (!$this->placaModel->find($id)) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false]);
+        }
+
+        $placas = [];
+        $vecinas = $this->placaModel->select('id, nombre, inventario_sincronizado_en')
+            ->orderBy('ABS(CAST(id AS SIGNED) - ' . $id . ')', '', false)->findAll(15);
+        foreach ($vecinas as $p) {
+            $placas[(int) $p['id']] = [
+                'id'     => (int) $p['id'],
+                'nombre' => $p['nombre'],
+                'alta'   => $p['inventario_sincronizado_en'] !== null,
+                'lineas' => [],
+            ];
+        }
+        krsort($placas);
+
+        $hijos = [];
+        foreach ($this->composicionModel->select('piezas_composiciones.variante_id, ve.variante_id AS componente_id')
+            ->join('piezas_versiones ve', 've.id = piezas_composiciones.version_componente_id')->findAll() as $c) {
+            $hijos[(int) $c['variante_id']][] = (int) $c['componente_id'];
+        }
+        $componentes = static function (int $vid, array $cadena = []) use (&$componentes, $hijos): array {
+            $sal = [];
+            foreach (array_diff($hijos[$vid] ?? [], $cadena, [$vid]) as $h) {
+                $sal = array_merge($sal, isset($hijos[$h]) ? $componentes($h, [...$cadena, $vid]) : [$h]);
+            }
+
+            return array_values(array_unique($sal));
+        };
+
+        $lineas = $this->placaVersionModel->select('piezas_placas_versiones.placa_id, piezas_placas_versiones.cantidad, ve.variante_id')
+            ->join('piezas_versiones ve', 've.id = piezas_placas_versiones.version_id')
+            ->whereIn('piezas_placas_versiones.placa_id', array_keys($placas))->findAll();
+        $usadas = [];
+        foreach ($lineas as $l) {
+            $vid  = (int) $l['variante_id'];
+            $comp = $componentes($vid);
+            $placas[(int) $l['placa_id']]['lineas'][] = ['variante_id' => $vid, 'cantidad' => (int) $l['cantidad'], 'componentes' => $comp];
+            array_push($usadas, $vid, ...$comp);
+        }
+
+        $catalogo = $this->varianteModel->select('piezas_variantes.id, piezas_variantes.sku, piezas_variantes.nombre AS variante, f.nombre AS familia')
+            ->join('piezas_familias f', 'f.id = piezas_variantes.familia_id')
+            ->groupStart()->groupStart()->where('piezas_variantes.borrado_en', null)->where('f.borrado_en', null)->groupEnd()
+            ->orWhereIn('piezas_variantes.id', $usadas ?: [0])->groupEnd()->findAll();
+
+        $fotos = [];
+        foreach ($this->renderModel->select('id, variante_id, hash_imagen')->where('version_id IS NOT NULL', null, false)
+            ->orderBy('subida_en', 'DESC')->orderBy('id', 'DESC')->findAll() as $r) {
+            $fotos[(int) $r['variante_id']] ??= imagen_pieza($r, 'render', PiezaImagenesPublicas::MINIATURA);
+        }
+
+        return $this->response->setJSON([
+            'ok'       => true,
+            'placa_id' => $id,
+            'placas'   => array_values($placas),
+            'catalogo' => array_map(static fn (array $v) => ['id' => (int) $v['id'], 'foto' => $fotos[(int) $v['id']] ?? null] + $v, $catalogo),
+        ]);
+    }
+
     public function bitacoraDual(int $id)
     {
         $placa = $this->placaModel->find($id);
