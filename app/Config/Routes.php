@@ -765,6 +765,8 @@ $routes->group('notas', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('crear', 'Notas::crear');
     $routes->POST('(:num)/editar', 'Notas::editar/$1');
     $routes->POST('(:num)/archivar', 'Notas::archivar/$1');
+    $routes->POST('(:num)/fijar', 'Notas::fijar/$1');
+    $routes->POST('(:num)/hecha', 'Notas::hecha/$1');
     $routes->POST('(:num)/borrar', 'Notas::borrar/$1');
     $routes->POST('(:num)/journal', 'Notas::journal/$1');
     $routes->POST('(:num)/tarea', 'Notas::tarea/$1');

@@ -14,26 +14,34 @@ class Notas extends BaseController
 {
     private NotaModel $notas;
 
+    protected $helpers = ['notas'];
+
     public function __construct()
     {
         $this->notas = new NotaModel();
     }
 
-    /** Con $id, solo esa nota (esté archivada o no). */
+    /** Con $id, solo esa nota (esté archivada o no). Al buscar salen también las archivadas. */
     public function index(?int $id = null)
     {
         $sola       = $id !== null ? $this->notas->find($id) : null;
         if ($id !== null && $sola === null) {
             return redirect()->to(site_url('notas'))->with('error', 'Esa nota ya no existe.');
         }
-        $archivadas = $sola ? $sola['archivada_at'] !== null : $this->request->getGet('ver') === 'archivadas';
-        $q          = trim((string) $this->request->getGet('q'));
+        $q          = $sola ? '' : trim((string) $this->request->getGet('q'));
+        $conEstados = $this->notas->conEstados();
+        $ver        = $this->request->getGet('ver');
+        $lista      = $q === '' && ! $sola && ($ver === 'archivadas' || ($ver === 'hechas' && $conEstados)) ? $ver : 'activas';
 
-        $this->notas->where($archivadas ? 'archivada_at IS NOT NULL' : 'archivada_at IS NULL', null, false);
         if ($sola) {
             $this->notas->where('id', $id);
         } elseif ($q !== '') {
-            $this->notas->like('texto', $q);
+            $this->notas->buscar($q);
+        } else {
+            $this->notas->deLista($lista);
+        }
+        if ($conEstados) {
+            $this->notas->orderBy('(archivada_at IS NULL AND fijada_at IS NOT NULL) DESC', '', false);
         }
         $notas = $this->notas->orderBy('id', 'DESC')->paginate(50);
 
@@ -51,11 +59,15 @@ class Notas extends BaseController
         return view('notas/index', [
             'notas'      => $notas,
             'pager'      => $this->notas->pager,
-            'archivadas' => $archivadas,
+            'lista'      => $lista,
             'sola'       => $sola !== null,
             'q'          => $q,
-            'nActivas'   => (new NotaModel())->where('archivada_at', null)->countAllResults(),
-            'nArchivo'   => (new NotaModel())->where('archivada_at IS NOT NULL', null, false)->countAllResults(),
+            'terminos'   => $q !== '' ? (NotaModel::terminos($q) ?: [$q]) : [],
+            'etiquetas'  => $sola ? [] : (new NotaModel())->etiquetas(),
+            'conEstados' => $conEstados,
+            'nActivas'   => (new NotaModel())->deLista('activas')->countAllResults(),
+            'nHechas'    => $conEstados ? (new NotaModel())->deLista('hechas')->countAllResults() : 0,
+            'nArchivo'   => (new NotaModel())->deLista('archivadas')->countAllResults(),
             'niveles'    => (new TareasServicio())->niveles(),
             'categorias' => (new JournalCategoryModel())->getAll(),
         ]);
@@ -88,6 +100,31 @@ class Notas extends BaseController
         $this->notas->update($id, ['archivada_at' => $nota['archivada_at'] === null ? date('Y-m-d H:i:s') : null]);
 
         return $this->volver();
+    }
+
+    /** Marca la nota como hecha o, si ya lo estaba, la devuelve a la lista. */
+    public function hecha(int $id)
+    {
+        $nota = $this->nota($id);
+        if (! $this->notas->conEstados()) {
+            return $this->volver($id)->with('error', 'Para marcar notas como hechas falta lanzar la migración.');
+        }
+        $hecha = $nota['hecha_at'] === null;
+        $this->notas->marcarHecha($id, $hecha);
+
+        return $hecha ? $this->volver()->with('hecha', $id) : $this->volver($id);
+    }
+
+    /** Pone o quita la chincheta. */
+    public function fijar(int $id)
+    {
+        $nota = $this->nota($id);
+        if (! $this->notas->conEstados()) {
+            return $this->volver($id)->with('error', 'Para fijar notas falta lanzar la migración.');
+        }
+        $this->notas->update($id, ['fijada_at' => $nota['fijada_at'] === null ? date('Y-m-d H:i:s') : null]);
+
+        return $this->volver($id);
     }
 
     public function borrar(int $id)

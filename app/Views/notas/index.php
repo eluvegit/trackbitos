@@ -27,7 +27,13 @@ $enTareas  = session('en_tareas');
         <div class="nt-aviso" role="status">«<?= esc($enJournal['titulo']) ?>» ya está en Journal, en <?= esc($enJournal['categoria']) ?>. <a href="<?= site_url('journal/edit/' . $enJournal['id']) ?>">Abrir la tarea</a></div>
     <?php endif; ?>
 
-    <?php if (! $archivadas && ! $sola): ?>
+    <?php if (session('hecha')): ?>
+        <div class="nt-aviso nt-deshacer" role="status">Nota hecha.
+            <form method="post" action="<?= site_url('notas/' . session('hecha') . '/hecha') ?>"><?= csrf_field() ?><button class="fv-gbtn">Deshacer</button></form>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($lista === 'activas' && ! $sola): ?>
         <form class="nt-alta" method="post" action="<?= site_url('notas/crear') ?>">
             <?= csrf_field() ?>
             <textarea class="fv-input nt-area" name="texto" rows="2" required placeholder="Apunta lo que sea…" aria-label="Nota nueva"></textarea>
@@ -36,48 +42,77 @@ $enTareas  = session('en_tareas');
     <?php endif; ?>
 
     <?php if (! $sola): ?>
-    <div>
-        <nav class="rc-nav" aria-label="Qué notas ver">
-            <a href="<?= site_url('notas') ?>" class="<?= $archivadas ? '' : 'on' ?>">Notas <small><?= $nActivas ?></small></a>
-            <a href="<?= site_url('notas') ?>?ver=archivadas" class="<?= $archivadas ? 'on' : '' ?>">Archivadas <small><?= $nArchivo ?></small></a>
-        </nav>
-    </div>
-
-    <form class="rc-herr" method="get" action="<?= site_url('notas') ?>">
-        <?php if ($archivadas): ?><input type="hidden" name="ver" value="archivadas"><?php endif; ?>
-        <input class="fv-input" type="search" name="q" value="<?= esc($q, 'attr') ?>" placeholder="Buscar en las notas" aria-label="Buscar en las notas">
-        <button class="fv-btn">Buscar</button>
-        <?php if ($q !== ''): ?><a class="fv-gbtn" href="<?= site_url('notas') . ($archivadas ? '?ver=archivadas' : '') ?>">Quitar búsqueda</a><?php endif; ?>
+    <form class="nt-busca" method="get" action="<?= site_url('notas') ?>" role="search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input class="fv-input" type="search" name="q" value="<?= esc($q, 'attr') ?>" placeholder="Buscar en todas las notas" aria-label="Buscar en todas las notas" autocomplete="off">
     </form>
     <?php endif; ?>
 
-    <?php if (! $notas): ?>
-        <p class="rc-vacio"><?= $q !== '' ? 'Ninguna nota contiene «' . esc($q) . '».' : ($archivadas ? 'No hay notas archivadas.' : 'No hay notas. Escribe una arriba o mándale al bot «nota …».') ?></p>
+    <div class="nt-res" id="nt-res">
+    <?php if (! $sola): ?>
+        <?php if ($q !== ''): ?>
+            <?php $total = $pager->getTotal(); ?>
+            <div class="nt-cuenta"><span role="status"><?= $total === 0 ? 'Ninguna nota' : ($total === 1 ? '1 nota' : $total . ' notas') ?> con «<?= esc($q) ?>»</span><a class="fv-gbtn" href="<?= site_url('notas') ?>"><i class="bi bi-x-lg"></i>Quitar búsqueda</a></div>
+        <?php else: ?>
+            <nav class="rc-nav" aria-label="Qué notas ver">
+                <a href="<?= site_url('notas') ?>" class="<?= $lista === 'activas' ? 'on' : '' ?>">Notas <small><?= $nActivas ?></small></a>
+                <?php if ($conEstados): ?><a href="<?= site_url('notas') ?>?ver=hechas" class="<?= $lista === 'hechas' ? 'on' : '' ?>">Hechas <small><?= $nHechas ?></small></a><?php endif; ?>
+                <a href="<?= site_url('notas') ?>?ver=archivadas" class="<?= $lista === 'archivadas' ? 'on' : '' ?>">Archivadas <small><?= $nArchivo ?></small></a>
+            </nav>
+        <?php endif; ?>
+        <?php if ($etiquetas): ?>
+            <nav class="nt-etiquetas" aria-label="Etiquetas">
+                <?php foreach ($etiquetas as $e): ?><?php $on = mb_strtolower($q) === $e; ?><a href="<?= site_url('notas') . ($on ? '' : '?q=' . rawurlencode($e)) ?>" class="<?= $on ? 'on' : '' ?>"<?= $on ? ' aria-current="true"' : '' ?>><?= esc($e) ?></a><?php endforeach; ?>
+            </nav>
+        <?php endif; ?>
     <?php endif; ?>
 
+    <?php if (! $notas && $q === ''): ?>
+        <p class="rc-vacio"><?= ['hechas' => 'No hay notas hechas.', 'archivadas' => 'No hay notas archivadas.', 'activas' => 'No hay notas. Escribe una arriba o mándale al bot «nota …».'][$lista] ?></p>
+    <?php elseif (! $notas): ?>
+        <p class="rc-vacio">Prueba con menos palabras o con solo el principio de una.</p>
+    <?php endif; ?>
+
+    <?php $grupo = null; ?>
     <?php foreach ($notas as $n): ?>
-        <?php $titulo = mb_substr(trim(strtok($n['texto'], "\n")), 0, 255); ?>
-        <article class="fv-panel nt-nota" id="nota-<?= $n['id'] ?>">
-            <div class="nt-texto"><?= esc($n['texto']) ?></div>
+        <?php
+        $titulo    = mb_substr(trim(strtok($n['texto'], "\n")), 0, 255);
+        $archivada = $n['archivada_at'] !== null;
+        $hecha     = ! empty($n['hecha_at']);
+        $fijada    = ! $archivada && ! empty($n['fijada_at']);
+        ?>
+        <?php if (! $sola && nota_grupo($n) !== $grupo): ?><h2 class="nt-grupo"><?= $grupo = nota_grupo($n) ?></h2><?php endif; ?>
+        <article class="fv-panel nt-nota<?= $hecha ? ' hecha' : '' ?>" id="nota-<?= $n['id'] ?>">
+            <div class="nt-texto<?= $sola ? '' : ' corta' ?>"><?= nota_html($n['texto'], $terminos) ?></div>
             <div class="nt-pie">
-                <span class="nt-fecha"><?= date('d/m/Y H:i', strtotime($n['created_at'])) ?><?php if ($n['chat_id']): ?> · <i class="bi bi-telegram" title="Desde el bot"></i><?php endif; ?></span>
-                <?php if ($n['tarea_id']): ?>
-                    <a class="fv-gbtn" href="<?= site_url('tareas/' . $n['tarea_id']) ?>"><i class="bi bi-check2-square"></i>En Tareas</a>
-                <?php else: ?>
-                    <button type="button" class="fv-gbtn" data-abre="tarea-<?= $n['id'] ?>" aria-expanded="false"><i class="bi bi-check2-square"></i>Pasar a tarea</button>
+                <span class="nt-fecha"><?= date('d/m/Y H:i', strtotime($n['created_at'])) ?><?php if ($n['chat_id']): ?> · <i class="bi bi-telegram" title="Desde el bot"></i><?php endif; ?><?= $hecha ? ' · Hecha el ' . date('d/m/Y', strtotime($n['hecha_at'])) : ($archivada ? ' · Archivada' : '') ?></span>
+                <button type="button" class="fv-gbtn nt-mas" aria-expanded="false" hidden>Ver entera</button>
+                <?php if ($n['tarea_id']): ?><a class="fv-gbtn" href="<?= site_url('tareas/' . $n['tarea_id']) ?>"><i class="bi bi-check2-square"></i>En Tareas</a><?php endif; ?>
+                <?php if ($n['task_id']): ?><a class="fv-gbtn" href="<?= site_url('journal/edit/' . $n['task_id']) ?>"><i class="bi bi-journal-check"></i>En Journal</a><?php endif; ?>
+                <?php if ($conEstados && ($hecha || ! $archivada)): ?>
+                    <form method="post" action="<?= site_url("notas/{$n['id']}/hecha") ?>"><?= csrf_field() ?>
+                        <button class="fv-gbtn"><i class="bi bi-<?= $hecha ? 'arrow-counterclockwise' : 'check-lg' ?>"></i><?= $hecha ? 'No está hecha' : 'Hecha' ?></button>
+                    </form>
                 <?php endif; ?>
-                <?php if ($n['task_id']): ?>
-                    <a class="fv-gbtn" href="<?= site_url('journal/edit/' . $n['task_id']) ?>"><i class="bi bi-journal-check"></i>En Journal</a>
-                <?php else: ?>
-                    <button type="button" class="fv-gbtn" data-abre="journal-<?= $n['id'] ?>" aria-expanded="false"><i class="bi bi-journal-plus"></i>Pasar a Journal</button>
+                <?php if ($conEstados && ! $archivada): ?>
+                    <form method="post" action="<?= site_url("notas/{$n['id']}/fijar") ?>"><?= csrf_field() ?>
+                        <button class="fv-gbtn nt-pin<?= $fijada ? ' on' : '' ?>" title="<?= $fijada ? 'Quitar de arriba' : 'Fijar arriba' ?>" aria-label="<?= $fijada ? 'Quitar de arriba' : 'Fijar arriba' ?>"><i class="bi bi-pin-angle<?= $fijada ? '-fill' : '' ?>"></i></button>
+                    </form>
                 <?php endif; ?>
-                <button type="button" class="fv-gbtn" data-abre="editar-<?= $n['id'] ?>" aria-expanded="false"><i class="bi bi-pencil"></i>Editar</button>
-                <form method="post" action="<?= site_url("notas/{$n['id']}/archivar") ?>"><?= csrf_field() ?>
-                    <button class="fv-gbtn"><i class="bi bi-<?= $archivadas ? 'arrow-counterclockwise' : 'archive' ?>"></i><?= $archivadas ? 'Recuperar' : 'Archivar' ?></button>
-                </form>
-                <form method="post" action="<?= site_url("notas/{$n['id']}/borrar") ?>" onsubmit="return confirm('¿Borrar esta nota? No se puede recuperar.')"><?= csrf_field() ?>
-                    <button class="fv-gbtn peligro"><i class="bi bi-trash"></i>Borrar</button>
-                </form>
+                <div class="dropdown">
+                    <button type="button" class="fv-gbtn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones"><i class="bi bi-three-dots"></i></button>
+                    <div class="dropdown-menu dropdown-menu-end">
+                        <button type="button" class="dropdown-item" data-abre="editar-<?= $n['id'] ?>"><i class="bi bi-pencil"></i>Editar</button>
+                        <?php if (! $n['tarea_id']): ?><button type="button" class="dropdown-item" data-abre="tarea-<?= $n['id'] ?>"><i class="bi bi-check2-square"></i>Pasar a tarea</button><?php endif; ?>
+                        <?php if (! $n['task_id']): ?><button type="button" class="dropdown-item" data-abre="journal-<?= $n['id'] ?>"><i class="bi bi-journal-plus"></i>Pasar a Journal</button><?php endif; ?>
+                        <?php if (! $hecha): ?><form method="post" action="<?= site_url("notas/{$n['id']}/archivar") ?>"><?= csrf_field() ?>
+                            <button class="dropdown-item"><i class="bi bi-<?= $archivada ? 'arrow-counterclockwise' : 'archive' ?>"></i><?= $archivada ? 'Recuperar' : 'Archivar' ?></button>
+                        </form><?php endif; ?>
+                        <form method="post" action="<?= site_url("notas/{$n['id']}/borrar") ?>" onsubmit="return confirm('¿Borrar esta nota? No se puede recuperar.')"><?= csrf_field() ?>
+                            <button class="dropdown-item peligro"><i class="bi bi-trash"></i>Borrar</button>
+                        </form>
+                    </div>
+                </div>
             </div>
 
             <?php if (! $n['tarea_id']): ?>
@@ -113,18 +148,68 @@ $enTareas  = session('en_tareas');
     <?php endforeach; ?>
 
     <?php if ($pager->getPageCount() > 1): ?><div><?= $pager->links() ?></div><?php endif; ?>
+    </div>
 </div>
 
 <script>
-document.querySelectorAll('.nt [data-abre]').forEach(function (b) {
-    b.addEventListener('click', function () {
-        var nota = b.closest('.nt-nota'), form = document.getElementById(b.dataset.abre), abrir = form.hidden;
-        nota.querySelectorAll('.nt-form').forEach(function (f) { f.hidden = true; });
-        nota.querySelectorAll('[data-abre]').forEach(function (o) { o.setAttribute('aria-expanded', 'false'); });
-        form.hidden = !abrir;
-        b.setAttribute('aria-expanded', String(abrir));
-        if (abrir) form.querySelector('input:not([type=hidden]), textarea').focus();
+(function () {
+    var res = document.getElementById('nt-res'), form = document.querySelector('.nt-busca');
+
+    // Recorta las largas; si lo buscado queda fuera del recorte, la nota sale abierta
+    function abrirTexto(nota, abierta) {
+        nota.querySelector('.nt-texto').classList.toggle('corta', !abierta);
+        var b = nota.querySelector('.nt-mas');
+        b.textContent = abierta ? 'Ver menos' : 'Ver entera';
+        b.setAttribute('aria-expanded', String(abierta));
+    }
+    function preparar() {
+        res.querySelectorAll('.nt-texto.corta').forEach(function (t) {
+            if (t.scrollHeight <= t.clientHeight + 2) return;
+            var nota = t.closest('.nt-nota'), fin = t.getBoundingClientRect().bottom;
+            nota.querySelector('.nt-mas').hidden = false;
+            var fuera = Array.prototype.some.call(t.querySelectorAll('mark'), function (m) { return m.getBoundingClientRect().bottom > fin + 2; });
+            if (fuera) abrirTexto(nota, true);
+        });
+    }
+    preparar();
+
+    res.addEventListener('click', function (e) {
+        var mas = e.target.closest('.nt-mas');
+        if (mas) return abrirTexto(mas.closest('.nt-nota'), mas.getAttribute('aria-expanded') !== 'true');
+        var b = e.target.closest('[data-abre]');
+        if (!b) return;
+        var f = document.getElementById(b.dataset.abre), abrir = f.hidden;
+        b.closest('.nt-nota').querySelectorAll('.nt-form').forEach(function (o) { o.hidden = true; });
+        f.hidden = !abrir;
+        if (abrir) f.querySelector('input:not([type=hidden]), textarea').focus();
     });
-});
+
+    if (!form) return;
+    var campo = form.elements.q, espera, enCurso, ultima = campo.value.trim();
+    function buscar() {
+        clearTimeout(espera);
+        var q = campo.value.trim();
+        if (q === ultima) return;
+        ultima = q;
+        if (enCurso) enCurso.abort();
+        var yo = enCurso = new AbortController(), url = form.action + (q ? '?q=' + encodeURIComponent(q) : '');
+        res.setAttribute('aria-busy', 'true');
+        fetch(url, { signal: yo.signal, credentials: 'same-origin' }).then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.text();
+        }).then(function (html) {
+            var nuevo = new DOMParser().parseFromString(html, 'text/html').getElementById('nt-res');
+            if (!nuevo) throw new Error('sin resultados');
+            res.innerHTML = nuevo.innerHTML;
+            res.removeAttribute('aria-busy');
+            history.replaceState(null, '', url); // al archivar o editar se vuelve a esta búsqueda
+            preparar();
+        }).catch(function (e) {
+            if (e.name !== 'AbortError') location.href = url;
+        });
+    }
+    campo.addEventListener('input', function () { clearTimeout(espera); espera = setTimeout(buscar, 250); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); buscar(); });
+})();
 </script>
 <?= $this->endSection() ?>

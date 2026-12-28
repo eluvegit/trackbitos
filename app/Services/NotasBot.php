@@ -12,6 +12,7 @@ use App\Models\NotaModel;
 class NotasBot
 {
     private const ULTIMAS = 10;
+    private const ENCONTRADAS = 8;
 
     private NotaModel $notas;
 
@@ -27,7 +28,7 @@ class NotasBot
     }
 
     /**
-     * Lo que va de notas sin que haga falta la IA: responder a una, verlas o
+     * Lo que va de notas sin que haga falta la IA: responder a una, verlas, buscarlas o
      * «nota …» / «idea …». Null si el mensaje no va de eso.
      *
      * $admitePrefijo: false si responde a un enlace o una foto (allí «nota: …» es para ellos).
@@ -48,10 +49,33 @@ class NotasBot
             return $this->ultimas();
         }
 
+        if (($busqueda = self::busqueda($texto)) !== null) {
+            return $this->buscar($busqueda);
+        }
+
         if ($admitePrefijo && ($contenido = self::sinPrefijo($texto)) !== null) {
             return $contenido === ''
                 ? '📝 ¿Qué apunto? Dímelo seguido: «nota llamar al del taller».'
                 : $this->guardar($chatId, $messageId, $contenido, $editado);
+        }
+
+        return null;
+    }
+
+    /** «Busca la nota del taller» → «del taller». Null si no pide buscar notas; '' si no dice qué. */
+    public static function busqueda(string $texto): ?string
+    {
+        $busca    = '(?:b[uú]sca(?:me|r)?|encuentra(?:me)?|encontrar)';
+        $patrones = [
+            '~^/notas(?:@\w+)?\s+(.+)$~isu',
+            "~^\W*{$busca}\s+(?:(?:en|entre)\s+)?(?:(?:la|las|mi|mis|una|alguna)\s+)*(?:notas?|ideas?)\b(.*)$~isu",
+            "~^\W*{$busca}\s+(.+?)\s+(?:en|entre)\s+(?:(?:las|mis)\s+)*(?:notas|ideas)\W*$~isu",
+            '~^\W*(?:dime|dame|ver|ens[eé][ñn]ame|mu[eé]strame|qu[eé]|mis)\s+(?:(?:las|mis)\s+)*(?:notas|ideas)\s+(?:tengo\s+)?((?:sobre|del?|con)\s.+)$~isu',
+        ];
+        foreach ($patrones as $p) {
+            if (preg_match($p, trim($texto), $m) === 1) {
+                return trim($m[1]);
+            }
         }
 
         return null;
@@ -85,7 +109,7 @@ class NotasBot
         }
         $id = $this->notas->insert(['texto' => $texto, 'chat_id' => $chatId, 'message_id' => $messageId], true);
 
-        return "📝 Nota #{$id} guardada.\n" . site_url("notas/{$id}") . "\n\nResponde a este mensaje para añadir algo, «tarea» para convertirla en tarea o «borra» para quitarla.";
+        return "📝 Nota #{$id} guardada.\n" . site_url("notas/{$id}") . "\n\nResponde a este mensaje para añadir algo, «hecha» si ya está, «tarea» para convertirla en tarea o «borra» para quitarla.";
     }
 
     /** Nota a la que se responde: la confirmación del bot o el mensaje con el que se apuntó. */
@@ -115,6 +139,11 @@ class NotasBot
 
             return "🗑 Borrada la nota #{$id}.";
         }
+        if (preg_match('/^\W*(?:ya\s+)?(?:est[aá]\s+)?(?:hech[ao]|terminad[ao])\W*$/iu', $texto) === 1 && $this->notas->conEstados()) {
+            $this->notas->marcarHecha($id);
+
+            return "✅ Hecha la nota #{$id}.";
+        }
         // «tarea», «pásala a tareas», «tarea para hoy», «tarea nivel 2»
         if (preg_match('/^\W*(?:(?:p[aá]sala|convi[eé]rtela|hazla)\s+)?(?:(?:a|en|una)\s+)?tareas?(?:\s+(.+?))?\W*$/iu', $texto, $m) === 1
             && ($tareas = new \App\Libraries\TareasServicio())->disponible()
@@ -128,6 +157,49 @@ class NotasBot
         $this->notas->update($id, ['texto' => $nota['texto'] . "\n" . $anadido]);
 
         return "➕ Nota #{$id} ampliada.";
+    }
+
+    private function buscar(string $q): string
+    {
+        $terminos = NotaModel::terminos($q);
+        if ($terminos === []) {
+            return '🔎 ¿Qué busco? Dímelo seguido: «busca nota taller».';
+        }
+        $total = $this->notas->buscar($q)->countAllResults();
+        $dicho = implode(' ', $terminos);
+        if ($total === 0) {
+            return "🔎 Ninguna nota contiene «{$dicho}».";
+        }
+        $notas = $this->notas->buscar($q)->orderBy('id', 'DESC')->findAll(self::ENCONTRADAS);
+        if ($total === 1) {
+            // Con este encabezado se le puede responder, como a la confirmación
+            return "📝 Nota #{$notas[0]['id']}" . self::estado($notas[0]) . "\n"
+                . mb_strimwidth($notas[0]['texto'], 0, 3000, '…') . "\n\n" . site_url("notas/{$notas[0]['id']}");
+        }
+        helper('notas');
+        $lineas = array_map(static fn (array $n) => '• ' . self::extracto($n['texto'], $terminos)
+            . self::estado($n) . "\n" . site_url("notas/{$n['id']}"), $notas);
+
+        return "🔎 {$total} notas con «{$dicho}»" . ($total > self::ENCONTRADAS ? ', las ' . self::ENCONTRADAS . ' últimas' : '') . "\n\n" . implode("\n\n", $lineas)
+            . ($total > self::ENCONTRADAS ? "\n\nTodas: " . site_url('notas') . '?q=' . rawurlencode($dicho) : '');
+    }
+
+    private static function estado(array $n): string
+    {
+        return ! empty($n['hecha_at']) ? ' (hecha)' : ($n['archivada_at'] !== null ? ' (archivada)' : '');
+    }
+
+    /** Trozo de la nota en el que sale lo buscado. */
+    private static function extracto(string $texto, array $terminos): string
+    {
+        $texto  = trim(preg_replace('/\s+/u', ' ', $texto));
+        $inicio = 0;
+        if (preg_match(notas_patron($terminos), $texto, $m, PREG_OFFSET_CAPTURE) === 1) {
+            $pos    = mb_strlen(substr($texto, 0, $m[0][1]));
+            $inicio = $pos > 110 ? $pos - 50 : 0;
+        }
+
+        return ($inicio > 0 ? '…' : '') . mb_strimwidth(mb_substr($texto, $inicio), 0, 160, '…');
     }
 
     private function ultimas(): string
