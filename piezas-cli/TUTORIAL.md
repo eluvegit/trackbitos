@@ -197,14 +197,18 @@ Se busca sobre pieza + variante porque es como se piensa: la pieza lleva el nomb
 
 ### Miniaturas en lote
 
-Desde una carpeta de trabajo, con la escena de miniaturas (`S-73611`) bajada:
+`miniaturas`, desde cualquier carpeta. Baja la escena (`S-73611`), saca los STL de las piezas sin foto y abre Blender con las que faltan. Se revisan en el panel (tecla N, pestaña Miniaturas), se pulsa "Renderizar y terminar" y, con tu confirmación, se suben.
 
-1. `python stl.py sin-imagen` — deja en `sin-imagen/` los STL de las piezas sin foto.
-2. `blender escena.blend -P miniaturas.py -- sin-imagen miniaturas` — revisar una a una (tecla N, pestaña Miniaturas) y "Renderizar todas". Con `-b` delante de la escena, sin ventana.
-3. `python subir_miniaturas.py miniaturas` — simula: qué subiría y a qué pieza.
-4. `python subir_miniaturas.py miniaturas --subir` — sube. Con `--reemplazar` sustituye también las que ya tienen foto, previa confirmación.
+- Trabaja en `~/Trackbitos-miniaturas` (o `--dir`). Se puede cortar: al repetirlo sigue donde estaba.
+- `miniaturas --todas` abre también las ya renderizadas para retocarlas.
+- Si una pieza tiene varios STL, pregunta qué foto sube.
+- Sustituir fotos que ya están en la web: `python subir_miniaturas.py carpeta --subir --reemplazar`.
 
-Usa el servidor de `~/.trackbitos/config.json`; para apuntar a otro, `TRACKBITOS_URL` y `TRACKBITOS_TOKEN` (las dos). Si una pieza tiene varios STL salen varios JPG: hay que dejar solo el bueno.
+El comando es una función de shell. En `~/.zshrc` ya está; en el `$PROFILE` de PowerShell:
+
+```powershell
+function miniaturas { python "E:\Programacion\SERVIDORWEB\www\trackbitos\piezas-cli\miniaturas_lote.py" @args }
+```
 
 ---
 

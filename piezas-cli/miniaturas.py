@@ -12,6 +12,8 @@ USO:
     blender -b escena.blend -P miniaturas.py -- carpeta_stl carpeta_salida
     (añade  --todas  para rehacer también las que ya tienen miniatura)
 
+  Con  --pendientes  solo se cargan los STL que aún no tienen su JPG.
+
 Los ajustes a mano se guardan en carpeta_salida/ajustes.json y se reutilizan.
 El script nunca guarda ni modifica tu archivo .blend.
 """
@@ -44,22 +46,27 @@ E = {}  # estado de la sesión
 # ---------- Preparación ----------
 def leer_argumentos():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    todas = "--todas" in args
+    todas, pendientes = "--todas" in args, "--pendientes" in args
     rutas = [a for a in args if not a.startswith("--")]
     base = Path(bpy.data.filepath).parent if bpy.data.filepath else Path.cwd()
     stl = Path(rutas[0]) if rutas else base / "stl"
     salida = Path(rutas[1]) if len(rutas) > 1 else base / "miniaturas"
-    return stl.resolve(), salida.resolve(), todas
+    return stl.resolve(), salida.resolve(), todas, pendientes
 
 
 def preparar():
-    stl, salida, todas = leer_argumentos()
+    stl, salida, todas, pendientes = leer_argumentos()
     if not stl.is_dir():
         raise RuntimeError(f"No existe la carpeta de STL: {stl}")
     archivos = sorted(p for p in stl.iterdir() if p.suffix.lower() == ".stl")
     if not archivos:
         raise RuntimeError(f"No hay archivos .stl en {stl}")
     escena = bpy.context.scene
+    escena.render.use_file_extension = True   # formato y calidad: los de tu escena (JPEG)
+    if pendientes:
+        archivos = [p for p in archivos if not (salida / f"{p.stem}{escena.render.file_extension}").exists()]
+        if not archivos:
+            raise RuntimeError("Todas las piezas tienen ya su miniatura.")
     if not escena.camera:
         raise RuntimeError("La escena no tiene cámara activa.")
     col = bpy.data.collections.get(COLECCION)
@@ -77,7 +84,7 @@ def preparar():
         ajustes=json.loads(fichero.read_text(encoding="utf-8")) if fichero.exists() else {},
         col=col, material=material, camara=escena.camera,
         shift=escena.camera.data.shift_y, suelo=SUELO, centro=CENTRO,
-        i=0, obj=None, rotacion=None,
+        i=0, obj=None, rotacion=None, cargada=None,
     )
     for o in list(col.all_objects):
         bpy.data.objects.remove(o, do_unlink=True)
@@ -141,6 +148,7 @@ def cargar(i):
         grados = ROTACION_TUMBADA if tumbada else ROTACION
         obj.rotation_euler = E["rotacion"] or [math.radians(g) for g in grados]
         encuadrar()
+    E["cargada"] = pose()
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -215,24 +223,34 @@ def encuadrar():
 
 
 # ---------- Guardar y renderizar ----------
-def guardar_ajuste():
+def pose():
     o = E["obj"]
-    if not o:
+    return {"pos": list(o.location), "rot": list(o.rotation_euler), "esc": list(o.scale),
+            "shift": E["camara"].data.shift_y}
+
+
+def jpg_de(ruta):
+    return E["salida"] / f"{ruta.stem}{bpy.context.scene.render.file_extension}"
+
+
+def guardar_ajuste():
+    if not E["obj"]:
         return
-    E["ajustes"][E["archivos"][E["i"]].name] = {
-        "pos": list(o.location), "rot": list(o.rotation_euler), "esc": list(o.scale),
-        "shift": E["camara"].data.shift_y}
+    ruta, actual = E["archivos"][E["i"]], pose()
+    if actual != E["cargada"]:     # se ha movido: su JPG ya no vale y vuelve a estar pendiente
+        jpg_de(ruta).unlink(missing_ok=True)
+        E["cargada"] = actual
+    E["ajustes"][ruta.name] = actual
     E["fichero"].write_text(json.dumps(E["ajustes"], indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 def renderizar(solo=None, rehacer=False):
     r = bpy.context.scene.render
-    r.use_file_extension = True   # formato y calidad: los de tu escena (JPEG)
     hechas, fallos = 0, []
     indices = [solo] if solo is not None else range(len(E["archivos"]))
     for i in indices:
         ruta = E["archivos"][i]
-        destino = E["salida"] / f"{ruta.stem}{r.file_extension}"
+        destino = jpg_de(ruta)
         if destino.exists() and not rehacer:
             continue
         try:
@@ -265,11 +283,11 @@ class MINI_OT_accion(bpy.types.Operator):
                     cargar(j)
                 else:
                     self.report({"INFO"}, "No hay más piezas en esta dirección.")
-            elif not E["obj"] and a in {"X", "Y", "Z", "FIT", "DEF"}:
+            elif not E["obj"] and (a[0] in "XYZ" or a in {"FIT", "DEF"}):
                 self.report({"WARNING"}, "Esta pieza no se ha podido cargar.")
-            elif a in {"X", "Y", "Z"}:
+            elif a[0] in "XYZ":        # eje y grados: "Z-45"
                 o = E["obj"]
-                giro = Matrix.Rotation(math.radians(45 if a == "Z" else 90), 3, a)
+                giro = Matrix.Rotation(math.radians(int(a[1:])), 3, a[0])
                 o.rotation_euler = (giro @ o.rotation_euler.to_matrix()).to_euler("XYZ")
                 encuadrar()
             elif a == "FIT":
@@ -277,9 +295,12 @@ class MINI_OT_accion(bpy.types.Operator):
             elif a == "DEF":
                 E["rotacion"] = list(E["obj"].rotation_euler)
                 self.report({"INFO"}, "Las piezas sin ajustar empezarán con este giro.")
-            elif a in {"UNA", "TODAS"}:
+            elif a in {"UNA", "TODAS", "FIN"}:
                 guardar_ajuste()
-                hechas, fallos = renderizar(i if a == "UNA" else None, rehacer=True)
+                hechas, fallos = renderizar(i if a == "UNA" else None, rehacer=a == "UNA")
+                if a == "FIN":
+                    bpy.ops.wm.quit_blender()
+                    return {"FINISHED"}
                 if a == "TODAS":
                     cargar(i)
                 self.report({"WARNING"} if fallos else {"INFO"},
@@ -307,16 +328,25 @@ class MINI_PT_panel(bpy.types.Panel):
         boton(f, "Anterior", "ANT", "TRIA_LEFT")
         boton(f, "Siguiente", "SIG", "TRIA_RIGHT")
         c.separator()
-        c.label(text="Girar")
-        f = c.row(align=True)
-        boton(f, "X 90°", "X")
-        boton(f, "Y 90°", "Y")
-        boton(f, "Z 45°", "Z")
+        c.label(text="Girar (Z)")
+        g = c.column(align=True)
+        for grados in ((-90, -45, -15), (90, 45, 15)):
+            f = g.row(align=True)
+            for n in grados:
+                boton(f, f"{n:+d}°", f"Z{n}")
+        boton(g, "Media vuelta", "Z180", "FILE_REFRESH")
+        c.label(text="Tumbar (X, Y)")
+        g = c.column(align=True)
+        for eje in "XY":
+            f = g.row(align=True)
+            boton(f, f"{eje} -90°", f"{eje}-90")
+            boton(f, f"{eje} +90°", f"{eje}90")
         boton(c, "Encuadrar", "FIT", "FULLSCREEN_ENTER")
         boton(c, "Usar este giro en las demás", "DEF")
         c.separator()
         boton(c, "Renderizar esta", "UNA", "RENDER_STILL")
-        boton(c, "Renderizar todas", "TODAS", "RENDER_ANIMATION")
+        boton(c, "Renderizar pendientes", "TODAS", "RENDER_ANIMATION")
+        boton(c, "Renderizar y terminar", "FIN", "CHECKMARK")
 
 
 def ver_por_camara():

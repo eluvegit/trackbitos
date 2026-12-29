@@ -601,11 +601,11 @@
         <article class="pa-ficha" id="cmd-miniaturas" data-claves="comandos miniaturas fotos imagen render subir lote blender sin imagen">
             <h3><i class="bi bi-terminal"></i> Miniaturas en lote <a class="pa-ancla" href="#cmd-miniaturas">#</a></h3>
             <ol>
-                <li><code>stl.py sin-imagen</code>: STL de las piezas sin foto.</li>
-                <li><code>miniaturas.py</code>, dentro de Blender con la escena de miniaturas: un JPG por STL.</li>
-                <li><code>subir_miniaturas.py carpeta</code>: enseña qué subiría y a qué pieza.</li>
-                <li>Lo mismo con <code>--subir</code>: lo sube. <code>--reemplazar</code> sustituye las que ya hay.</li>
+                <li>Escribe <code>miniaturas</code>: prepara las piezas sin foto y abre Blender.</li>
+                <li>Revisa el giro (tecla <kbd>N</kbd>, pestaña Miniaturas) y pulsa <strong>Renderizar y terminar</strong>.</li>
+                <li>Mira la lista en la terminal y confirma la subida.</li>
             </ol>
+            <p class="pa-corto mb-0"><code>--todas</code> abre también las ya renderizadas. Si lo cortas, al repetirlo sigue donde estaba.</p>
         </article>
 
         <article class="pa-ficha" id="cmd-config" data-claves="configurar instalar config.json token api primera vez ordenador nuevo uuid funcion shell zshrc powershell">

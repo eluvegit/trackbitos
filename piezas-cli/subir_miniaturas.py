@@ -69,18 +69,30 @@ def confirmar(pregunta: str) -> bool:
         return False
 
 
-def procesar(args) -> int:
-    carpeta = Path(args.carpeta).expanduser().resolve()
+def elegir(sku: str, version: int, lista: list) -> Optional[Path]:
+    print(f"\n  {sku} v{version:03d} tiene {len(lista)} fotos:")
+    for i, f in enumerate(lista, 1):
+        print(f"    {i}) {f.name}")
+    try:
+        respuesta = input("  ¿Cuál subo? [Intro = ninguna] ").strip()
+    except EOFError:
+        respuesta = ""
+    return lista[int(respuesta) - 1] if respuesta.isdigit() and 1 <= int(respuesta) <= len(lista) else None
+
+
+def procesar(carpeta, config: dict, subir=False, reemplazar=False, preguntar=False, solo: Optional[set] = None) -> int:
+    """`preguntar`: enseña la lista y sube solo si se confirma. `solo`: limita a esos nombres, sin extensión."""
+    carpeta = Path(carpeta).expanduser().resolve()
     if not carpeta.is_dir():
         raise RuntimeError(f"no existe la carpeta {carpeta}")
     ficheros = sorted(
         f for f in carpeta.iterdir()
         if f.is_file() and f.suffix.lower() in {".jpg", ".jpeg"} and not f.name.startswith(".")
+        and (solo is None or f.stem in solo)
     )
     if not ficheros:
         raise RuntimeError(f"no hay ningún JPG en {carpeta}")
 
-    config = configuracion()
     print(f"\n  Servidor: {config['url_base']}")
     print(f"  Carpeta:  {carpeta} ({len(ficheros)} JPG)\n")
 
@@ -94,13 +106,10 @@ def procesar(args) -> int:
 
     pendientes = []
     for (sku, version), lista in grupos.items():
-        if len(lista) > 1:
-            errores += [f"{f.name}: hay {len(lista)} JPG de {sku} v{version:03d}, deja solo el bueno" for f in lista]
-            continue
         f, campos = lista[0], {"sku": sku, "version": str(version)}
         try:
             r = pedir(lambda: api_post(config, "/render", {
-                **campos, "simular": "1", "reemplazar": "1" if args.reemplazar else "0",
+                **campos, "simular": "1", "reemplazar": "1" if reemplazar else "0",
             }))
         except ServidorNoDisponible:
             raise
@@ -111,12 +120,19 @@ def procesar(args) -> int:
         if r["resultado"] == "omitida":
             omitidas.append(f"{f.name}: {pieza} ya tiene imagen")
             continue
+        if len(lista) > 1:
+            f = elegir(sku, version, lista) if preguntar else None
+            if f is None:
+                errores.append(f"{sku} v{version:03d}: hay {len(lista)} JPG y no se ha elegido cuál ({', '.join(x.name for x in lista)})")
+                continue
         verbo = "SUSTITUYE" if r["resultado"] == "reemplazada" else "nueva"
         print(f"  {verbo:<9}  {f.name}  →  {pieza}")
         pendientes.append((f, campos, pieza, r["resultado"] == "reemplazada"))
 
     subidas, sustituidas = 0, 0
-    if args.subir:
+    if preguntar and pendientes:
+        subir = confirmar(f"\n  ¿Subir {len(pendientes)} imagen(es)? [s/N] ")
+    if subir:
         a_sustituir = [p for p in pendientes if p[3]]
         if a_sustituir and not confirmar(f"\n  ¿Sustituir {len(a_sustituir)} imagen(es) que ya existen? [s/N] "):
             omitidas += [f"{f.name}: {pieza}, sustitución no confirmada" for f, _, pieza, _ in a_sustituir]
@@ -145,8 +161,8 @@ def procesar(args) -> int:
             else:
                 subidas += 1
 
-    print("\n  Resumen" + ("" if args.subir else " (SIMULACIÓN: no se ha subido nada)"))
-    if args.subir:
+    print("\n  Resumen" + ("" if subir else " (no se ha subido nada)"))
+    if subir:
         print(f"    Subidas:     {subidas + sustituidas}" + (f" ({sustituidas} sustituidas)" if sustituidas else ""))
     else:
         print(f"    Se subirían: {len(pendientes)}")
@@ -154,7 +170,7 @@ def procesar(args) -> int:
         print(f"    {titulo:<12} {len(lista)}")
         for linea in lista:
             print(f"      - {linea}")
-    if not args.subir and pendientes:
+    if not subir and not preguntar and pendientes:
         print("\n  Si está bien, repite el comando añadiendo --subir.")
     print()
 
@@ -173,7 +189,7 @@ def main(argv: Optional[list] = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        return procesar(args)
+        return procesar(args.carpeta, configuracion(), args.subir, args.reemplazar)
     except RuntimeError as e:
         print(f"\n  ⚠ {e}\n", file=sys.stderr)
         return 2
