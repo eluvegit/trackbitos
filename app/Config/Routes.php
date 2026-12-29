@@ -886,6 +886,8 @@ $routes->group('piezas/api', ['filter' => 'piezasApi', 'namespace' => 'App\Contr
     // carrito (?ids=...) y sin crear ninguna.
     $routes->GET('versiones', 'Api::versiones');
 
+    $routes->POST('render', 'Api::subirRender');
+
     // Sesiones de trabajo y ficheros
     $routes->POST('variante/(:num)/sesion/abrir', 'Api::abrirSesion/$1');
     $routes->GET('sesion/(:num)/descargar', 'Api::descargarSesion/$1');

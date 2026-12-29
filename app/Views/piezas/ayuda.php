@@ -598,6 +598,16 @@
             <p class="pa-corto mb-0">Necesita Blender instalado. Su configuración (<code>stl.config.json</code>) es propia de cada ordenador.</p>
         </article>
 
+        <article class="pa-ficha" id="cmd-miniaturas" data-claves="comandos miniaturas fotos imagen render subir lote blender sin imagen">
+            <h3><i class="bi bi-terminal"></i> Miniaturas en lote <a class="pa-ancla" href="#cmd-miniaturas">#</a></h3>
+            <ol>
+                <li><code>stl.py sin-imagen</code>: STL de las piezas sin foto.</li>
+                <li><code>miniaturas.py</code>, dentro de Blender con la escena de miniaturas: un JPG por STL.</li>
+                <li><code>subir_miniaturas.py carpeta</code>: enseña qué subiría y a qué pieza.</li>
+                <li>Lo mismo con <code>--subir</code>: lo sube. <code>--reemplazar</code> sustituye las que ya hay.</li>
+            </ol>
+        </article>
+
         <article class="pa-ficha" id="cmd-config" data-claves="configurar instalar config.json token api primera vez ordenador nuevo uuid funcion shell zshrc powershell">
             <h3><i class="bi bi-gear"></i> Configurar un ordenador nuevo <a class="pa-ancla" href="#cmd-config">#</a></h3>
             <ol>

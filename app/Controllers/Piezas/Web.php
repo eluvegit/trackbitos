@@ -33,6 +33,7 @@ use App\Services\PiezaAlmacen;
 use App\Services\PiezaEmpaquetadoService;
 use App\Services\PiezaImagenesPublicas;
 use App\Services\PiezaInventario;
+use App\Services\PiezaRenders;
 use App\Services\PiezaService;
 use App\Services\PiezaSyncService;
 use RuntimeException;
@@ -144,6 +145,7 @@ class Web extends BaseController
     private PiezaSyncService $sync;
     private PiezaAlmacen $almacen;
     private PiezaImagenesPublicas $publicas;
+    private PiezaRenders $renders;
     private PiezaEmpaquetadoService $empaquetado;
 
     /**
@@ -178,6 +180,7 @@ class Web extends BaseController
         $this->sync             = new PiezaSyncService();
         $this->almacen          = new PiezaAlmacen();
         $this->publicas         = new PiezaImagenesPublicas();
+        $this->renders          = new PiezaRenders();
         $this->empaquetado      = new PiezaEmpaquetadoService();
     }
 
@@ -5622,38 +5625,13 @@ class Web extends BaseController
             function () use ($varianteId, $versionId) {
                 $extension = $this->validarImagen($this->request->getFile('imagen'));
 
-                $id = $this->renderModel->insert([
-                    'variante_id' => $varianteId,
-                    'version_id'  => $versionId > 0 ? $versionId : null,
-                    'ruta_imagen' => '',
-                    'notas'       => trim((string) $this->request->getPost('notas')) ?: null,
-                    'subida_en'   => date('Y-m-d H:i:s'),
-                ], true);
-                if (!$id) {
-                    throw new RuntimeException('No se pudo registrar el render: ' . implode(' ', $this->renderModel->errors()));
-                }
-
-                // El render se guarda tal cual llega, como las referencias.
-                // Antes se aplastaba a un JPEG de 1024 px y 300 KB porque
-                // era ese mismo fichero el que se pintaba en las galerías y
-                // había que hacerlo ligero a la fuerza; con la transparencia
-                // aplanada a blanco, además, que sobre una tarjeta oscura
-                // se veía fatal. Ahora quien se pinta es la miniatura de
-                // `public/piezas-img`, así que no hay razón para estropear
-                // el original al entrar.
-                $ruta = $versionId > 0
-                    ? $this->almacen->rutaRender($varianteId, $versionId, $id, $extension)
-                    : $this->almacen->rutaRenderSuelto($varianteId, $id, $extension);
-                $this->almacen->guardar($this->request->getFile('imagen')->getTempName(), $ruta);
-                $hash = $this->almacen->hash($ruta);
-
-                $this->renderModel->update($id, [
-                    'ruta_imagen'  => $ruta,
-                    'hash_imagen'  => $hash,
-                    'tamano_bytes' => filesize($this->almacen->absoluta($ruta)),
-                ]);
-
-                $this->publicarCopias($ruta, $hash);
+                $this->renders->guardar(
+                    $this->request->getFile('imagen')->getTempName(),
+                    $extension,
+                    $varianteId,
+                    $versionId > 0 ? $versionId : null,
+                    trim((string) $this->request->getPost('notas')) ?: null
+                );
 
                 return $varianteId;
             },
@@ -5675,18 +5653,7 @@ class Web extends BaseController
             $varianteId = (int) ($this->versionModel->find((int) $render['version_id'])['variante_id'] ?? 0);
         }
 
-        $this->almacen->aPapelera($render['ruta_imagen']);
-        // Las copias públicas se nombran por el hash del contenido: si otra
-        // fila de render tiene la misma imagen (se reutilizó de una versión a
-        // otra con "Reutilizar imagen"), retirarlas dejaría a esa otra sin
-        // miniatura hasta el próximo `piezas:publicar-imagenes`.
-        $hash = $render['hash_imagen'] ?? null;
-        $compartida = $hash !== null && $hash !== ''
-            && $this->renderModel->where('hash_imagen', $hash)->where('id !=', $id)->countAllResults() > 0;
-        if (!$compartida) {
-            $this->publicas->retirar($hash);
-        }
-        $this->renderModel->delete($id);
+        $this->renders->apartar($render);
 
         $destino = $varianteId > 0 ? site_url('piezas/variante/' . $varianteId) : site_url('piezas');
 

@@ -302,7 +302,7 @@ def api_post(config: dict, ruta: str, cuerpo: Optional[dict] = None) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def api_post_fichero(config: dict, ruta: str, campos: dict, fichero: Path) -> dict:
+def api_post_fichero(config: dict, ruta: str, campos: dict, fichero: Path, campo: str = "blend") -> dict:
     """
     multipart/form-data a mano: el cliente no debe depender de nada que no
     traiga Python de serie (spec 5: dependencias mínimas, tiene que arrancar
@@ -324,7 +324,7 @@ def api_post_fichero(config: dict, ruta: str, campos: dict, fichero: Path) -> di
     tipo = mimetypes.guess_type(fichero.name)[0] or "application/octet-stream"
     lineas += [
         f"--{frontera}".encode(),
-        f'Content-Disposition: form-data; name="blend"; filename="{fichero.name}"'.encode(),
+        f'Content-Disposition: form-data; name="{campo}"; filename="{fichero.name}"'.encode(),
         f"Content-Type: {tipo}".encode(),
         b"",
     ]

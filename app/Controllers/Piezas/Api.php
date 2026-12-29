@@ -16,6 +16,7 @@ use App\Models\PiezaSesionModel;
 use App\Models\PiezaVarianteModel;
 use App\Models\PiezaVersionModel;
 use App\Services\PiezaAlmacen;
+use App\Services\PiezaRenders;
 use App\Services\PiezaService;
 use App\Services\PiezaSyncService;
 use RuntimeException;
@@ -535,6 +536,73 @@ class Api extends BaseController
             ->where('variante_id', $varianteId)
             ->orderBy('numero', 'DESC')
             ->first();
+    }
+
+    /**
+     * Miniatura por lotes (subir_miniaturas.py). Con simular=1 valida la pieza
+     * y dice qué haría, sin necesitar la imagen ni guardar nada.
+     */
+    public function subirRender()
+    {
+        return $this->responder(function () {
+            $sku    = strtoupper(trim((string) $this->dato('sku')));
+            $numero = trim((string) $this->dato('version'));
+            if (!preg_match('/^S-\d{5}$/', $sku)) {
+                throw new RuntimeException('Falta el código de la pieza o no es válido (S- y 5 cifras).', 422);
+            }
+            if (!ctype_digit($numero)) {
+                throw new RuntimeException('Falta el número de versión o no es válido.', 422);
+            }
+
+            $variantes = $this->varianteModel->where('sku', $sku)->findAll(2);
+            if (!$variantes) {
+                throw new RuntimeException("No hay ninguna pieza con el código {$sku}.", 404);
+            }
+            if (count($variantes) > 1) {
+                throw new RuntimeException("El código {$sku} coincide con más de una pieza.", 409);
+            }
+            $variante = $variantes[0];
+            $familia  = (new PiezaFamiliaModel())->find($variante['familia_id']);
+            if (!$familia || $familia['borrado_en'] !== null || $variante['borrado_en'] !== null) {
+                throw new RuntimeException("La pieza {$sku} está en la papelera.", 409);
+            }
+
+            $version = $this->versionModel->where('variante_id', $variante['id'])->where('numero', (int) $numero)->first();
+            if (!$version) {
+                throw new RuntimeException(sprintf('La pieza %s no tiene versión v%03d.', $sku, (int) $numero), 404);
+            }
+
+            $renders    = new PiezaRenders();
+            $anterior   = $renders->actualDe((int) $version['id']);
+            $reemplazar = $this->dato('reemplazar') === '1';
+            $simular    = $this->dato('simular') === '1';
+            $resultado  = $anterior === null ? 'subida' : ($reemplazar ? 'reemplazada' : 'omitida');
+            $respuesta  = [
+                'resultado'   => $resultado,
+                'simulado'    => $simular,
+                'sku'         => $sku,
+                'variante_id' => (int) $variante['id'],
+                'pieza'       => $familia['nombre'],
+                'variante'    => $variante['nombre'],
+                'version'     => (int) $version['numero'],
+            ];
+            if ($simular || $resultado === 'omitida') {
+                return $respuesta;
+            }
+
+            $fichero = $this->request->getFile('imagen');
+            if (!$fichero || !$fichero->isValid()) {
+                throw new RuntimeException('No ha llegado la imagen' . ($fichero ? ': ' . $fichero->getErrorString() : '.'), 422);
+            }
+            $renders->exigirJpg($fichero->getTempName());
+
+            $id = $renders->guardar($fichero->getTempName(), 'jpg', (int) $variante['id'], (int) $version['id']);
+            if ($anterior !== null) {
+                $renders->apartar($anterior);
+            }
+
+            return $respuesta + ['render_id' => $id];
+        });
     }
 
     /** Deja solo lo que sobrevive intacto a cualquier sistema de ficheros. */

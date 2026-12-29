@@ -195,6 +195,17 @@ trackbitos bajar 3
 
 Se busca sobre pieza + variante porque es como se piensa: la pieza lleva el nombre real y la variante suele ser una etiqueta genérica —`base` se repite en **todas** las piezas, porque es la que se crea sola. Por eso, si lo que escribes encaja con varias, te las lista **con su pieza delante** (`Pincel de pintura / base`, `Casco romano / base`) para que puedas concretar; un nombre de variante exacto siempre gana sobre las coincidencias parciales.
 
+### Miniaturas en lote
+
+Desde una carpeta de trabajo, con la escena de miniaturas (`S-73611`) bajada:
+
+1. `python stl.py sin-imagen` — deja en `sin-imagen/` los STL de las piezas sin foto.
+2. `blender escena.blend -P miniaturas.py -- sin-imagen miniaturas` — revisar una a una (tecla N, pestaña Miniaturas) y "Renderizar todas". Con `-b` delante de la escena, sin ventana.
+3. `python subir_miniaturas.py miniaturas` — simula: qué subiría y a qué pieza.
+4. `python subir_miniaturas.py miniaturas --subir` — sube. Con `--reemplazar` sustituye también las que ya tienen foto, previa confirmación.
+
+Usa el servidor de `~/.trackbitos/config.json`; para apuntar a otro, `TRACKBITOS_URL` y `TRACKBITOS_TOKEN` (las dos). Si una pieza tiene varios STL salen varios JPG: hay que dejar solo el bueno.
+
 ---
 
 ## 6. La web, por secciones
