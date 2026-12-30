@@ -58,6 +58,7 @@
     <?php else: ?>
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark px-3">
+        <?= view('layouts/_relacionado') ?>
         <a class="navbar-brand d-flex align-items-center gap-1" href="<?= site_url('dashboard') ?>">
             <img src="<?= base_url('assets/images/logo-trackbitos-icon.png') ?>" alt="Trackbitos" class="img-fluid d-inline-block" style="height:13px;">
             <span style="font-size: .85rem;">Trackbitos</span>
@@ -125,6 +126,7 @@
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <?= view('layouts/_relacionado_js') ?>
     <script src="<?= base_url('assets/js/app-pwa.js') ?>?v=<?= @filemtime(FCPATH . 'assets/js/app-pwa.js') ?>"></script>
 </body>
 

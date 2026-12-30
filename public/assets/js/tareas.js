@@ -363,7 +363,9 @@
             case 'alfinal': pref.poner('pasos_final', !pref.ver('pasos_final')); return pintarHoja();
             case 'sinhechos': pref.poner('pasos_sin_hechos', !pref.ver('pasos_sin_hechos')); return pintarHoja();
             case 'paso': return void hacer('pasos/' + paso.id + '/cambiar', { hecho: !paso.hecho }, function () { paso.hecho = !paso.hecho; });
-            case 'quitapaso': return void hacer('pasos/' + paso.id + '/borrar', {}, function () { t.pasos = t.pasos.filter(function (p) { return p !== paso; }); });
+            case 'quitapaso':
+                if (!confirm('¿Borrar el paso «' + paso.texto + '»?')) return;
+                return void hacer('pasos/' + paso.id + '/borrar', {}, function () { t.pasos = t.pasos.filter(function (p) { return p !== paso; }); });
             case 'en1h': var f = new Date(Date.now() + 3600000); return ponerAviso(dia(f) + 'T' + dos(f.getHours()) + ':' + dos(f.getMinutes()));
             case 'manana': return ponerAviso(dia(mas(1)) + 'T' + hora);
             case 'lunes': return ponerAviso(dia(mas((8 - new Date().getDay()) % 7 || 7)) + 'T' + hora);

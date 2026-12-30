@@ -31,6 +31,7 @@
 <body data-bs-theme="dark">
     <!-- Navbar principal (idéntica a la tuya) -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark px-3">
+        <?= view('layouts/_relacionado') ?>
         <a class="navbar-brand d-flex align-items-center gap-1" href="<?= site_url('dashboard') ?>">
             <img src="<?= base_url('assets/images/logo-trackbitos-icon.png') ?>" alt="Trackbitos" class="img-fluid d-inline-block" style="height:16px;">
             <span class="fs-6">Trackbitos</span>
@@ -138,6 +139,7 @@
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <?= $this->renderSection('scripts') ?>
+    <?= view('layouts/_relacionado_js') ?>
 </body>
 
 </html>

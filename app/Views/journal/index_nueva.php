@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=11">
+<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=12">
 <?php
 $horas = function ($min) {
     $h = (int) $min / 60;
@@ -84,6 +84,7 @@ unset($ts);
                                 <span class="p"><?= $prog ?></span>
                                 <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                                 <button type="button" class="jn-sb js-subs <?= $subs ? 'con' : '' ?>" title="Subtareas"><i class="bi bi-list-check"></i><span class="js-sc"><?= $subs ? $sd . '/' . count($subs) : '' ?></span></button>
+                                <button type="button" class="jn-rel" data-rel="journal:<?= (int) $t['id'] ?>" title="Relacionado" aria-label="Relacionado con esta tarea"><i class="bi bi-magic"></i></button>
                                 <button type="button" class="hh js-tiempo" title="Añadir tiempo"><?= $horas($t['time_spent'] ?? 0) ?></button>
                                 <button type="button" class="jn-ck js-completar" title="<?= $done ? 'Ver resumen / reabrir' : 'Marcar como terminada' ?>"
                                         data-title="<?= esc($t['title'], 'attr') ?>"
@@ -98,6 +99,7 @@ unset($ts);
                                     <label class="jn-s-add"><i class="bi bi-plus-lg"></i><input type="text" class="js-s-nueva" placeholder="Nueva subtarea" maxlength="255" enterkeyhint="done"></label>
                                     <button type="button" class="jn-s-ib js-s-caps" title="Generar capítulos / partes"><i class="bi bi-collection-play"></i></button>
                                     <button type="button" class="jn-s-ib js-s-ia" title="Sugerir subtareas con IA"><i class="bi bi-stars"></i></button>
+                                    <button type="button" class="jn-rel" data-rel="journal:<?= (int) $t['id'] ?>" title="Relacionado" aria-label="Relacionado con esta tarea"><i class="bi bi-magic"></i></button>
                                     <button type="button" class="jn-s-ib js-s-ocultar" title="Ocultar/mostrar subtareas hechas"><i class="bi bi-eye-slash"></i></button>
                                     <button type="button" class="jn-s-ib js-s-empujar" title="Empujar las hechas al final"><i class="bi bi-arrow-down-square"></i></button>
                                 </div>
@@ -808,6 +810,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <span class="p">1%</span>
                     <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                     <button type="button" class="jn-sb js-subs" title="Subtareas"><i class="bi bi-list-check"></i><span class="js-sc"></span></button>
+                    <button type="button" class="jn-rel" data-rel="journal:${d.task.id}" title="Relacionado" aria-label="Relacionado con esta tarea"><i class="bi bi-magic"></i></button>
                     <button type="button" class="hh js-tiempo" title="Añadir tiempo">0 h</button>
                     <button type="button" class="jn-ck js-completar" title="Marcar como terminada" data-title="${esc(d.task.title)}" data-start="" data-end="" data-time="0" data-note="" data-done="0"><i class="bi bi-circle"></i></button>
                 </div>
@@ -816,6 +819,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <label class="jn-s-add"><i class="bi bi-plus-lg"></i><input type="text" class="js-s-nueva" placeholder="Nueva subtarea" maxlength="255" enterkeyhint="done"></label>
                         <button type="button" class="jn-s-ib js-s-caps" title="Generar capítulos / partes"><i class="bi bi-collection-play"></i></button>
                         <button type="button" class="jn-s-ib js-s-ia" title="Sugerir subtareas con IA"><i class="bi bi-stars"></i></button>
+                        <button type="button" class="jn-rel" data-rel="journal:${d.task.id}" title="Relacionado" aria-label="Relacionado con esta tarea"><i class="bi bi-magic"></i></button>
                         <button type="button" class="jn-s-ib js-s-ocultar" title="Ocultar/mostrar subtareas hechas"><i class="bi bi-eye-slash"></i></button>
                         <button type="button" class="jn-s-ib js-s-empujar" title="Empujar las hechas al final"><i class="bi bi-arrow-down-square"></i></button>
                     </div>

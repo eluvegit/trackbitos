@@ -99,6 +99,7 @@ $enTareas  = session('en_tareas');
                         <button class="fv-gbtn nt-pin<?= $fijada ? ' on' : '' ?>" title="<?= $fijada ? 'Quitar de arriba' : 'Fijar arriba' ?>" aria-label="<?= $fijada ? 'Quitar de arriba' : 'Fijar arriba' ?>"><i class="bi bi-pin-angle<?= $fijada ? '-fill' : '' ?>"></i></button>
                     </form>
                 <?php endif; ?>
+                <button type="button" class="fv-gbtn" data-rel="nota:<?= $n['id'] ?>" title="Relacionado" aria-label="Relacionado con esta nota"><i class="bi bi-magic"></i></button>
                 <div class="dropdown">
                     <button type="button" class="fv-gbtn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Más acciones"><i class="bi bi-three-dots"></i></button>
                     <div class="dropdown-menu dropdown-menu-end">
@@ -108,8 +109,9 @@ $enTareas  = session('en_tareas');
                         <?php if (! $hecha): ?><form method="post" action="<?= site_url("notas/{$n['id']}/archivar") ?>"><?= csrf_field() ?>
                             <button class="dropdown-item"><i class="bi bi-<?= $archivada ? 'arrow-counterclockwise' : 'archive' ?>"></i><?= $archivada ? 'Recuperar' : 'Archivar' ?></button>
                         </form><?php endif; ?>
-                        <form method="post" action="<?= site_url("notas/{$n['id']}/borrar") ?>" onsubmit="return confirm('¿Borrar esta nota? No se puede recuperar.')"><?= csrf_field() ?>
-                            <button class="dropdown-item peligro"><i class="bi bi-trash"></i>Borrar</button>
+                        <form method="post" action="<?= site_url("notas/{$n['id']}/borrar") ?>" onsubmit="return confirm('<?= $archivada && ! $hecha ? '¿Borrar esta nota del todo? No se puede recuperar.' : '¿Borrar esta nota? Quedará en Archivadas.' ?>')"><?= csrf_field() ?>
+                            <?php if ($archivada && ! $hecha): ?><input type="hidden" name="definitivo" value="1"><?php endif; ?>
+                            <button class="dropdown-item peligro"><i class="bi bi-trash"></i><?= $archivada && ! $hecha ? 'Borrar del todo' : 'Borrar' ?></button>
                         </form>
                     </div>
                 </div>

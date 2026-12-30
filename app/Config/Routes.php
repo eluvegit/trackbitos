@@ -767,6 +767,8 @@ $routes->group('braintogram', ['filter' => 'admin'], static function ($routes) {
 });
 
 // ---- Inspiración: galería de imágenes clasificadas por la IA + tableros ----
+$routes->GET('relacionado', 'Relacionado::index', ['filter' => 'admin']);
+
 $routes->group('notas', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('/', 'Notas::index');
     $routes->GET('(:num)', 'Notas::index/$1'); // una sola nota (enlace del bot)

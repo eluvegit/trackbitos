@@ -40,6 +40,16 @@ class NotaModel extends Model
         $this->update($id, ['hecha_at' => $ahora, 'archivada_at' => $ahora]);
     }
 
+    public function archivar(int $id): void
+    {
+        $this->update($id, ['archivada_at' => date('Y-m-d H:i:s')] + ($this->conEstados() ? ['hecha_at' => null] : []));
+    }
+
+    public static function enArchivadas(array $nota): bool
+    {
+        return $nota['archivada_at'] !== null && empty($nota['hecha_at']);
+    }
+
     /** @param 'activas'|'hechas'|'archivadas' $lista */
     public function deLista(string $lista): static
     {

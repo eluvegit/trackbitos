@@ -57,7 +57,7 @@
 .jn-t.subs-abiertas { background: var(--fv-hover); }
 .jn-t.subs-abiertas .jn-sb { color: var(--fv-accent); }
 .jn-subs { display: none; margin: 2px 0 6px 30px; padding: 6px; border-left: 2px solid var(--fv-border-2); }
-.jn-subs.abierta { display: grid; gap: 4px; }
+.jn-subs.abierta { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .jn.solo-estrella .jn-t:not(.on):not(.recien) + .jn-subs, .jn.sin-hechas .jn-t.hecha:not(.recien) + .jn-subs { display: none; }
 .jn-s-top { display: flex; align-items: center; gap: 2px; }
 .jn-s-add { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 4px 0 0; padding: 0 10px; border: 1px dashed var(--fv-border-2); border-radius: var(--fv-r-md); color: var(--fv-text-3); font-size: 12px; }

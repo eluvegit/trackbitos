@@ -109,7 +109,7 @@ class NotasBot
         }
         $id = $this->notas->insert(['texto' => $texto, 'chat_id' => $chatId, 'message_id' => $messageId], true);
 
-        return "📝 Nota #{$id} guardada.\n" . site_url("notas/{$id}") . "\n\nResponde a este mensaje para añadir algo, «hecha» si ya está, «tarea» para convertirla en tarea o «borra» para quitarla.";
+        return "📝 Nota #{$id} guardada.\n" . site_url("notas/{$id}") . "\n\nResponde a este mensaje para añadir algo, «hecha» si ya está, «tarea» para convertirla en tarea o «borra» para archivarla.";
     }
 
     /** Nota a la que se responde: la confirmación del bot o el mensaje con el que se apuntó. */
@@ -135,9 +135,12 @@ class NotasBot
             return "⚠️ La nota #{$id} ya no existe.";
         }
         if (preg_match('/^\W*(?:b[oó]rra(?:la|lo|r)?|qu[ií]ta(?:la|lo|r)?|elim[ií]na(?:la|lo|r)?)\W*$/iu', $texto) === 1) {
-            $this->notas->delete($id);
+            if (NotaModel::enArchivadas($nota)) {
+                return "🗄 La nota #{$id} ya estaba archivada. Para borrarla del todo: " . site_url("notas/{$id}");
+            }
+            $this->notas->archivar($id);
 
-            return "🗑 Borrada la nota #{$id}.";
+            return "🗄 Archivada la nota #{$id}. Puedes recuperarla en " . site_url("notas/{$id}");
         }
         if (preg_match('/^\W*(?:ya\s+)?(?:est[aá]\s+)?(?:hech[ao]|terminad[ao])\W*$/iu', $texto) === 1 && $this->notas->conEstados()) {
             $this->notas->marcarHecha($id);

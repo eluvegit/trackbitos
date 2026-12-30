@@ -45,3 +45,4 @@
 .nt .dropdown-item.peligro { color: var(--fv-bad); }
 .nt-nota.hecha .nt-texto b { font-weight: 500; color: var(--fv-text-2); text-decoration: line-through; text-decoration-color: var(--fv-text-3); }
 .nt-deshacer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 5px; }
+@media (max-width: 575.98px) { .nt-pie .nt-pin, .nt-pie [data-rel], .nt-pie .dropdown .fv-gbtn { padding-inline: 7px; } }

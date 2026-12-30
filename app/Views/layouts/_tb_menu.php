@@ -29,6 +29,7 @@ $ri = static function (array $m, bool $fav) use ($activo) {
 ?>
 <?php if ($modo === 'a' || $modo === 'b'): ?>
     <nav class="tb tb-nav">
+        <?= view('layouts/_relacionado') ?>
         <?= $marca ?>
         <?= view('layouts/_gasto_ia') ?>
         <?= $modo === 'b' ? $buscar('compacto') : '' ?>
@@ -37,6 +38,7 @@ $ri = static function (array $m, bool $fav) use ($activo) {
 <?php else: ?>
     <aside class="tb tb-riel<?= $plegado ? ' plegado' : '' ?>" aria-label="Menú principal">
         <div class="tb-riel-cab">
+            <?= view('layouts/_relacionado') ?>
             <?= $marca ?>
             <?= view('layouts/_gasto_ia') ?>
             <button type="button" class="tb-ibtn" data-tb-plegar title="Plegar o desplegar" style="width:30px;height:30px;font-size:15px"><i class="bi bi-layout-sidebar"></i></button>
@@ -60,6 +62,7 @@ $ri = static function (array $m, bool $fav) use ($activo) {
     </aside>
 
     <nav class="tb tb-nav tb-movil">
+        <?= view('layouts/_relacionado') ?>
         <?= $marca ?>
         <?= view('layouts/_gasto_ia') ?>
         <div class="tb-nav-der"><?= $buscar('compacto') ?><?= $cuenta() ?></div>

@@ -51,7 +51,7 @@
             ['Idea: un diorama con la mochila y la lupa', 'Nota llamar al del taller', 'Mis notas', 'Busca nota taller'],
             [
                 ['yo', 'Idea: un diorama con la mochila y la lupa'],
-                ['bot', "📝 Nota #7 guardada.\n" . esc(site_url('notas/7')) . "\n\nResponde a este mensaje para añadir algo, «hecha» si ya está, «tarea» para convertirla en tarea o «borra» para quitarla."],
+                ['bot', "📝 Nota #7 guardada.\n" . esc(site_url('notas/7')) . "\n\nResponde a este mensaje para añadir algo, «hecha» si ya está, «tarea» para convertirla en tarea o «borra» para archivarla."],
                 ['yo', 'Con la luz desde abajo'],
                 ['bot', '➕ Nota #7 ampliada.'],
             ],
@@ -59,7 +59,7 @@
                 ['Empiezas por «nota» o «idea»', 'Se guarda siempre, sin interpretar nada, aunque nombres piezas, comida o lleve un enlace.'],
                 ['No lo dices', '«Se me ha ocurrido…» o «apunta que…» también valen: ahí decide la IA. Si quieres ir sobre seguro, empieza por «nota».'],
                 ['El bot no sabe qué hacer con un mensaje', 'Lo guarda como nota y te lo dice. Las preguntas y los mensajes de una o dos palabras, no.'],
-                ['Respondes a la nota o a la confirmación', 'Tu respuesta se añade a la nota. Si respondes «hecha», la da por hecha; si respondes «borra», la quita.'],
+                ['Respondes a la nota o a la confirmación', 'Tu respuesta se añade a la nota. Si respondes «hecha», la da por hecha; si respondes «borra», la archiva (sigue en Archivadas, donde puedes recuperarla o borrarla del todo).'],
                 ['Editas el mensaje en Telegram', 'La nota se corrige.'],
                 ['Pulsas el enlace de la confirmación', 'Abre esa nota en la web, para editarla o pasarla a Journal.'],
                 ['Pides «mis notas»', 'Te enseña las 10 últimas.'],

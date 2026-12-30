@@ -127,10 +127,15 @@ class Notas extends BaseController
         return $this->volver($id);
     }
 
+    /** Archiva la nota; solo se elimina de verdad si ya estaba en Archivadas y se pide expresamente. */
     public function borrar(int $id)
     {
-        $this->nota($id);
-        $this->notas->delete($id);
+        $nota = $this->nota($id);
+        if (! NotaModel::enArchivadas($nota)) {
+            $this->notas->archivar($id);
+        } elseif ($this->request->getPost('definitivo') === '1') {
+            $this->notas->delete($id);
+        }
 
         return $this->volver();
     }
