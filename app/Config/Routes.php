@@ -835,6 +835,25 @@ $routes->group('tareas', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('(:num)/pasos/orden', 'Tareas::pasosOrdenar/$1');
 });
 
+// ---- Loops: lo que no se acaba, pero se le dan vueltas ----
+$routes->group('loops', ['filter' => 'admin'], static function ($routes) {
+    $routes->GET('/', 'Loops::index');
+    $routes->POST('crear', 'Loops::crear');
+    $routes->POST('vueltas/(:num)', 'Loops::detalle/$1');
+    $routes->POST('vueltas/(:num)/borrar', 'Loops::vueltaBorrar/$1');
+    $routes->POST('objetivos/(:num)', 'Loops::objetivoGuardar/$1');
+    $routes->POST('objetivos/(:num)/activar', 'Loops::objetivoActivar/$1');
+    $routes->POST('objetivos/(:num)/cerrar', 'Loops::objetivoCerrar/$1');
+    $routes->POST('objetivos/(:num)/ampliar', 'Loops::objetivoAmpliar/$1');
+    $routes->POST('objetivos/(:num)/borrar', 'Loops::objetivoBorrar/$1');
+    $routes->POST('(:num)', 'Loops::guardar/$1');
+    $routes->POST('(:num)/vuelta', 'Loops::vuelta/$1');
+    $routes->POST('(:num)/activar', 'Loops::activar/$1');
+    $routes->POST('(:num)/apartar', 'Loops::apartar/$1');
+    $routes->POST('(:num)/borrar', 'Loops::borrar/$1');
+    $routes->POST('(:num)/objetivos', 'Loops::objetivoCrear/$1');
+});
+
 // ---- Buscapp: API para la app Android + panel de gestión propio ----
 // Registro va SIN filtro (todavía no hay token que comprobar); el resto de
 // endpoints de la API llevan el filtro 'buscappApi' (token Bearer propio,
