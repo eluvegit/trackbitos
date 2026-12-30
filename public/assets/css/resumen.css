@@ -1,0 +1,26 @@
+.rs { display: grid; gap: 20px; }
+.rs h1 { margin: 0; font-size: clamp(32px, 5vw, 44px); font-weight: 600; letter-spacing: -.035em; line-height: 1.1; }
+.rs-ph { justify-content: space-between; }
+.rs-ph h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.rs-error { margin: 0; color: var(--fv-warn); font-size: 14px; }
+.rs-meses { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.rs-mes { position: relative; display: grid; align-content: start; gap: 2px; min-height: 64px; padding: 12px 14px; border: 1px solid var(--fv-border); border-radius: var(--fv-r-md); overflow: hidden; color: var(--fv-text); text-decoration: none; }
+.rs-mes b { font-size: 14px; font-weight: 500; }
+.rs-mes span { font-size: 12px; color: var(--fv-text-2); }
+.rs-mes i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--fv-text-3); }
+a.rs-mes:hover { background: var(--fv-hover); color: var(--fv-text); }
+.rs-mes.vacio b { color: var(--fv-text-3); }
+.rs-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
+.rs-candado { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 12px; color: var(--fv-text-2); }
+.rs-candado b { font-size: 14px; font-weight: 500; color: var(--fv-text); }
+.rs-candado .n { font-variant-numeric: tabular-nums; }
+.rs-candado > i { grid-column: 1 / -1; height: 3px; margin-top: 6px; border-radius: 2px; background: var(--fv-border-2); }
+.rs-candado > i > i { display: block; height: 100%; border-radius: 2px; background: var(--fv-text-2); }
+.rs-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; padding-top: 10px; border-top: 1px solid var(--fv-border); }
+.rs-op { display: flex; align-items: center; gap: 9px; min-height: 40px; margin: 0; font-size: 14px; color: var(--fv-text); cursor: pointer; }
+.rs-op input { width: 16px; height: 16px; flex: none; accent-color: var(--fv-accent); }
+.rs-op .bi { color: var(--fv-text-3); }
+.rs-op:has(input:not(:checked)) span { color: var(--fv-text-3); }
+.rs-nota { margin: 0; font-size: 12px; color: var(--fv-text-3); }
+@media (max-width: 991.98px) { .rs-meses { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 575.98px) { .rs-meses { grid-template-columns: repeat(2, 1fr); } }

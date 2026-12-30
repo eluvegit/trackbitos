@@ -1,3 +1,4 @@
+<?= view('resumen/_aviso', ['clasico' => false]) ?>
 <?php if ($mostrarAlerta): ?>
     <a class="tb-aviso warn" href="<?= site_url('lentillas') ?>"><i class="bi bi-eye"></i><div><b>Cambiar lentillas</b><br><?= $dias ?> días desde la última sustitución</div></a>
 <?php endif; ?>

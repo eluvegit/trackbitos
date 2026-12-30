@@ -12,6 +12,7 @@ $hayCaducado = !empty(array_filter($recordatoriosUrgentes, fn($r) => $r['nivel']
             <button type="button" class="btn-close" id="dashboard-sidebar-close" aria-label="Ocultar panel lateral"></button>
         </div>
 
+        <?= view('resumen/_aviso', ['clasico' => true]) ?>
         <?php if ($hayAvisos): ?>
             <div class="mb-4">
                 <h6 class="text-uppercase text-muted small mb-2">Avisos</h6>

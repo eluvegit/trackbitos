@@ -806,6 +806,13 @@ $routes->group('inspiracion', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('tableros/(:num)/borrar', 'Inspiracion::tableroBorrar/$1');
 });
 
+// ---- Resumen del mes y del año (solo lectura) ----
+$routes->group('resumen', ['filter' => 'admin'], static function ($routes) {
+    $routes->GET('/', 'Resumen::index');
+    $routes->GET('(:num)/(:num)', 'Resumen::mes/$1/$2');
+    $routes->GET('(:num)', 'Resumen::anio/$1');
+});
+
 // ---- Tareas por niveles (la pantalla es una sola; lo demás responde JSON) ----
 $routes->group('tareas', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('/', 'Tareas::index');
@@ -1384,6 +1391,8 @@ $routes->group('cuenta', ['filter' => 'auth'], static function ($routes) {
     $routes->GET('/', 'AuthController::account', ['as' => 'account']);
     $routes->POST('password', 'AuthController::updatePassword');
 });
+
+$routes->POST('cuenta/copia-limpia', 'CopiaLimpia::descargar', ['filter' => 'admin']);
 
 // ---- Usuarios: alta y gestión de cuentas y grupos, solo admin ----
 $routes->group('cuenta/usuarios', ['filter' => 'admin'], static function ($routes) {

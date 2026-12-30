@@ -48,4 +48,20 @@
     </div>
 </div>
 
+<?php if (in_groups('admin')): ?>
+    <?php $sinRevisar = (new \App\Services\CopiaLimpia())->sinRevisar(); ?>
+    <div class="card mt-4" style="max-width: 480px;">
+        <div class="card-header">Copia limpia para Claude</div>
+        <div class="card-body">
+            <p>Descarga tus datos en un <code>.sql</code> para subirlo al chat, sin usuarios, contraseñas, tokens ni las modelos de tus sesiones.</p>
+            <p class="text-muted small">Incluye peso, lesiones y recordatorios médicos. No se guarda ninguna copia en el servidor.</p>
+            <?php if ($sinRevisar): ?><p class="text-warning small">Tablas nuevas que se quedan fuera hasta revisarlas: <?= esc(implode(', ', $sinRevisar)) ?>.</p><?php endif; ?>
+            <form method="post" action="<?= site_url('cuenta/copia-limpia') ?>">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-download"></i> Descargar copia limpia</button>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
+
 <?= $this->endSection() ?>
