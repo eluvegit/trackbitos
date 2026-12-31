@@ -14,7 +14,7 @@ use App\Models\PiezaPedidoModel;
  */
 class PiezaPedidoBot
 {
-    private const MODELO     = 'claude-sonnet-5-6';
+    private const MODELO     = 'claude-haiku-5-5';
     private const MAX_LINEAS = 30;
     private const MAX_UDS    = 5000;
     private const ORIGEN     = 'telegram';
@@ -187,9 +187,7 @@ class PiezaPedidoBot
 
     private function interpretar(string $frase, ?int $pedidoId): array
     {
-        $lista = implode("\n", array_map(static fn (array $p) => implode(' | ', [
-            $p['id'], $p['nombre'], $p['sku'], $p['categoria'], $p['descripcion'],
-        ]), $this->piezas()));
+        $lista = $this->catalogo($frase);
 
         $actual = '';
         if ($pedidoId !== null) {
@@ -210,6 +208,40 @@ class PiezaPedidoBot
             $this->esquema(),
             6000
         );
+    }
+
+    /**
+     * El catálogo en corto, que se paga entero en cada llamada: id y nombre por
+     * categorías. Referencia y sinónimos (el final de la descripción de la IA)
+     * se buscan aquí y solo van en las piezas que coinciden con la frase.
+     */
+    private function catalogo(string $frase): string
+    {
+        $dichas  = $this->palabras($frase);
+        // «Guitarra española» es sinónimo de la acústica, pero también otra pieza: manda el nombre
+        $nombres = array_map(fn (array $p) => $this->palabras($p['nombre']), $this->piezas());
+        $esOtra  = static fn (array $w, int $id): bool => array_filter($nombres, static fn (array $n, int $k) => $k !== $id && array_diff($w, $n) === [], ARRAY_FILTER_USE_BOTH) !== [];
+        $grupos  = [];
+        foreach ($this->piezas() as $p) {
+            $partes = preg_split('/\.\s+/u', rtrim(trim($p['descripcion']), '.'));
+            $otros  = count($partes) > 1 ? array_map('trim', explode(',', end($partes))) : [];
+            $otros  = array_filter($otros, fn (string $o) => ($w = $this->palabras($o)) !== [] && array_diff($w, $dichas) === [] && ! $esOtra($w, $p['id']));
+            if ($p['sku'] !== '' && preg_match('/(?<!\d)' . preg_quote(preg_replace('/\D+/', '', $p['sku']) ?: $p['sku'], '/') . '(?!\d)/', $frase) === 1) {
+                $otros[] = $p['sku'];
+            }
+            $grupos[$p['categoria'] ?: 'Sin categoría'][] = $p['id'] . ' ' . $p['nombre'] . ($otros ? ' (también: ' . implode(', ', $otros) . ')' : '');
+        }
+
+        return implode("\n", array_map(static fn (string $c, array $l) => "# {$c}\n" . implode("\n", $l), array_keys($grupos), $grupos));
+    }
+
+    /** Palabras de un texto sin tildes ni plural, para comparar; las de menos de tres letras no cuentan. */
+    private function palabras(string $texto): array
+    {
+        $texto = strtr(mb_strtolower($texto), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u']);
+        preg_match_all('/[\p{L}\p{N}]{3,}/u', $texto, $m);
+
+        return array_values(array_unique(array_map(static fn (string $w) => preg_replace('/(?<=[aeiou])s$|(?<=[lnrdj])es$/u', '', $w), $m[0])));
     }
 
     /** Lo que ha dicho del pedido en sí; lo que no dice no sale, para no pisar lo que hubiera. */
@@ -380,13 +412,15 @@ class PiezaPedidoBot
     private function instrucciones(bool $correccion): string
     {
         return 'Un taller imprime en 3D piezas para personalizar muñecos tipo playmobil. Su dueño apunta deprisa un pedido que le han hecho, '
-            . 'a menudo por voz: cuenta con palabras mal transcritas y sinónimos. Te dan las piezas del catálogo (id | nombre | referencia | '
-            . 'categoría | cómo es). Saca una línea por cada pieza que nombra, sin saltarte ninguna ni añadir otras. '
-            . 'Cantidades: «un», «una» o sin número es 1; «un par», 2. '
-            . 'Pon pieza_id solo si está claro cuál es. Si encaja con varias variantes (tallas, mangas, hombre o mujer…) y no dice cuál, pon 0 y '
+            . 'a menudo por voz: cuenta con palabras mal transcritas y sinónimos. Te dan las piezas del catálogo por categorías (id, nombre y, '
+            . 'a veces, otras formas de llamarla). Saca una línea por cada pieza que nombra, sin saltarte ninguna ni añadir otras. '
+            . 'Cantidades: «un», «una», «unos», «unas» o sin número es 1; «un par», 2. '
+            . 'Una cosa con sus detalles («un gato con lazo de cuadros») es una sola línea, no una por palabra. '
+            . 'Pon pieza_id solo si está claro cuál es; si el nombre de una encaja mejor que el de las demás, es esa. Si encaja con varias variantes (tallas, mangas, hombre o mujer…) y no dice cuál, pon 0 y '
             . 'las candidatas. Si pide algo que no está en el catálogo, 0 y candidatas vacías: es una pieza por diseñar. '
             . 'Un muñeco o conjunto que no exista como pieza no lo desmontes por tu cuenta: es una sola línea con 0. '
-            . 'Si no nombra ninguna pieza, o lo que pide son alimentos o cosas de casa, devuelve lineas vacío. '
+            . 'Cualquier objeto puede ser una pieza en miniatura, también una lavadora o una sartén: si no está, su línea con 0, nunca lo calles. '
+            . 'Solo si no nombra ningún objeto, o si todo lo que pide es la compra del súper, devuelve lineas vacío. '
             . ($correccion
                 ? 'Ya hay un PEDIDO ACTUAL y lo que dice es un cambio sobre él. Devuelve solo lo que cambia: en lineas, las nuevas y las que '
                     . 'cambian (con su número y todos sus datos ya corregidos: cantidad, pieza_id y dicho los que tenía si no los cambia); en quitar, las '
