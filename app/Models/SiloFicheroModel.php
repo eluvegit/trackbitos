@@ -79,4 +79,34 @@ class SiloFicheroModel extends Model
 
         return $out;
     }
+
+    /**
+     * Ids de unos ficheros buscados por nombre dentro de sus carpetas
+     * (portadas de la galería).
+     *
+     * @return array<int, array<string, int>> pieza_id => [nombre => id]
+     */
+    public function idsPorNombre(array $piezaIds, array $nombres): array
+    {
+        if ($piezaIds === [] || $nombres === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->select('id, pieza_id, nombre')->whereIn('nombre', $nombres)->whereIn('pieza_id', $piezaIds)->findAll() as $f) {
+            $out[(int) $f['pieza_id']][$f['nombre']] = (int) $f['id'];
+        }
+
+        return $out;
+    }
+
+    /** Primera foto de cada carpeta: pieza_id => fichero. */
+    public function primeraFoto(array $piezaIds): array
+    {
+        if ($piezaIds === []) {
+            return [];
+        }
+        $ids = array_column($this->select('MIN(id) AS id')->where('tipo', 'foto')->whereIn('pieza_id', $piezaIds)->groupBy('pieza_id')->findAll(), 'id');
+
+        return $ids === [] ? [] : array_column($this->select('id, pieza_id, nombre')->whereIn('id', $ids)->findAll(), null, 'pieza_id');
+    }
 }

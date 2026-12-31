@@ -10,6 +10,7 @@ namespace App\Services;
  *   fotos/260124/DSC01.jpg.avif
  *   videos/254/Viaje.mp4.webm           (completo)
  *   videos/254/Viaje.mp4.resumen.webm   (1 min, solo los de más de 5 min)
+ *   fotos/260124/indice.json            (medidas, fecha, color y duración)
  *
  * Viven bajo writable/, fuera de public/: solo se sirven con sesión de
  * admin (Silo\Web::media). En local, `silo.rutaFotos` y `silo.rutaVideos`
@@ -46,28 +47,95 @@ class SiloMedia
         return $ruta !== null && is_file($ruta) ? $ruta : null;
     }
 
+    /** Lo que sabe `indice.json` de cada copia; vacío si aún no está subido. */
+    private function indice(string $idNegocio): array
+    {
+        $ruta = "{$this->fotos}/{$idNegocio}/indice.json";
+
+        return preg_match('/^\w+$/', $idNegocio) && is_file($ruta)
+            ? (json_decode((string) file_get_contents($ruta), true) ?: [])
+            : [];
+    }
+
     /**
-     * Lo que se puede ver de una pieza, en el orden de sus ficheros.
+     * Resumen de una carpeta para la galería de entrada, sacado de su índice:
+     * cuántas hay, la portada (la foto con más color que no sea muy oscura ni
+     * muy clara) y, si la hay, una hecha tal día como hoy ($mesDia, 'mm-dd').
+     */
+    public function portada(string $idNegocio, string $mesDia): ?array
+    {
+        $indice = $this->indice($idNegocio);
+        if ($indice === []) {
+            return null;
+        }
+
+        $out      = ['nombre' => null, 'video' => true, 'w' => 3, 'h' => 2, 'color' => null, 'dura' => 0, 'fotos' => 0, 'videos' => 0, 'hoy' => null];
+        $mejor    = -INF;
+        $mejorHoy = -60;   // por debajo son documentos escaneados o fotos negras
+        foreach ($indice as $nombre => $d) {
+            $nombre = (string) $nombre;   // si fuera todo cifras, PHP lo daría como número
+            if (isset($d['d'])) {
+                $out['videos']++;
+                if ($out['nombre'] === null) {
+                    $out = ['nombre' => $nombre, 'w' => $d['w'], 'h' => $d['h'], 'dura' => (int) $d['d']] + $out;
+                }
+                continue;
+            }
+            $out['fotos']++;
+            $nota = self::viveza($d['c'] ?? '#000000');
+            if ($nota > $mejor) {
+                $mejor = $nota;
+                $out   = ['nombre' => $nombre, 'video' => false, 'w' => $d['w'], 'h' => $d['h'], 'color' => $d['c'] ?? null] + $out;
+            }
+            if (substr((string) ($d['f'] ?? ''), 5, 5) === $mesDia && substr($d['f'], 0, 4) !== date('Y') && $nota > $mejorHoy) {
+                $mejorHoy   = $nota;
+                $out['hoy'] = ['nombre' => $nombre, 'anio' => substr($d['f'], 0, 4), 'color' => $d['c'] ?? null];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Color medio «#rrggbb» → nota: más saturado es mejor, y se castiga lo muy oscuro o quemado. */
+    private static function viveza(string $color): int
+    {
+        [$r, $g, $b] = sscanf($color, '#%02x%02x%02x');
+        $luz = ($r + $g + $b) / 3;
+
+        return (int) (max($r, $g, $b) - min($r, $g, $b) - 2 * max(0, 75 - $luz) - 2 * max(0, $luz - 190));
+    }
+
+    /**
+     * Lo que se puede ver de una pieza, por fecha y con lo que no la tiene al
+     * final. Sin índice salen todas como «sin fecha» y en 3:2.
      *
-     * @return list<array{id: int, nombre: string, video: bool, resumen: bool, bytes: int}>
+     * @return list<array{id: int, nombre: string, video: bool, resumen: bool, bytes: int, w: int, h: int, fecha: ?string, color: ?string, dura: int}>
      */
     public function deLaPieza(string $idNegocio, array $ficheros): array
     {
-        $out = [];
+        $out    = [];
+        $indice = $this->indice($idNegocio);
         foreach ($ficheros as $f) {
             $ruta = $this->ruta($idNegocio, $f['nombre'], $f['tipo']);
             if ($ruta === null) {
                 continue;
             }
             $video = $f['tipo'] === 'video';
+            $dato  = $indice[$f['nombre']] ?? [];
             $out[] = [
                 'id'      => (int) $f['id'],
                 'nombre'  => $f['nombre'],
                 'video'   => $video,
                 'resumen' => $video && $this->ruta($idNegocio, $f['nombre'], 'video', true) !== null,
                 'bytes'   => (int) filesize($ruta),
+                'w'       => (int) ($dato['w'] ?? 0) ?: 3,
+                'h'       => (int) ($dato['h'] ?? 0) ?: 2,
+                'fecha'   => $dato['f'] ?? null,
+                'color'   => $dato['c'] ?? null,
+                'dura'    => (int) ($dato['d'] ?? 0),
             ];
         }
+        usort($out, static fn ($a, $b) => [$a['fecha'] === null, $a['fecha'], $a['nombre']] <=> [$b['fecha'] === null, $b['fecha'], $b['nombre']]);
 
         return $out;
     }

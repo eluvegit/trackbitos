@@ -69,6 +69,8 @@ class Web extends BaseController
             'atributo_id'  => $this->request->getGet('atributo_id'),
             'anio'         => $this->request->getGet('anio'),
             'orden'        => $this->request->getGet('orden') === 'anio' ? 'anio' : 'nombre',
+            // Lo más reciente primero, salvo que se pida al revés.
+            'dir'          => $this->request->getGet('dir') === 'asc' ? 'asc' : 'desc',
         ];
 
         // Nombre a mostrar en el banner "Filtrando por..." cuando se llega
@@ -96,6 +98,55 @@ class Web extends BaseController
             'tareasPendientes' => $this->tareaModel->contarPendientes(),
             'avisosProblema'   => $this->eventoModel->contarProblemasActuales(),
         ]);
+    }
+
+    /**
+     * Galería de entrada: todas las carpetas con su portada, por años. Se
+     * mandan todas de una vez (son cientos) y el filtro lo hace el navegador.
+     */
+    public function galeria()
+    {
+        $piezas = $this->piezaModel->buscar(['orden' => 'anio', 'dir' => 'desc']);
+        $media  = new SiloMedia();
+        $info   = [];
+        $nombres = [];
+        foreach ($piezas as $p) {
+            $r = $media->portada((string) $p['id_negocio'], date('m-d'));
+            if ($r !== null) {
+                $info[(int) $p['id']] = $r;
+                array_push($nombres, ...array_filter([$r['nombre'], $r['hoy']['nombre'] ?? null]));
+            }
+        }
+        $ids = $this->ficheroModel->idsPorNombre(array_keys($info), array_values(array_unique($nombres)));
+
+        // Carpetas sin índice todavía: vale su primera foto, si la copia está.
+        $sinIndice = array_diff(array_map('intval', array_column($piezas, 'id')), array_keys($info));
+        $primeras  = $this->ficheroModel->primeraFoto($sinIndice);
+
+        $carpetas = $hoy = [];
+        foreach ($piezas as $p) {
+            $id     = (int) $p['id'];
+            $partes = silo_carpeta_partes($p);
+            $r      = $info[$id] ?? null;
+            $f      = $primeras[$id] ?? null;
+            $titulo = silo_titulo_carpeta($partes);
+            $carpetas[] = [
+                'id' => $id, 'num' => $p['id_negocio'], 'titulo' => $titulo,
+                'cat' => $partes['categoria'], 'lugares' => $partes['lugares'], 'personas' => $partes['personas'],
+                'eventos' => $partes['eventos'], 'anio' => $p['fecha'] ? substr($p['fecha'], 0, 4) : '',
+                'cuando' => silo_fecha_carpeta($p), 'bytes' => (int) $p['tamano_bytes'],
+                'fotos' => $r['fotos'] ?? null, 'videos' => $r['videos'] ?? null,
+                'portada' => $r ? ($ids[$id][$r['nombre']] ?? null)
+                    : ($f && $media->ruta((string) $p['id_negocio'], $f['nombre'], 'foto') ? (int) $f['id'] : null),
+                'video' => $r['video'] ?? false, 'dura' => $r['dura'] ?? 0, 'alta' => $r && $r['h'] > $r['w'], 'color' => $r['color'] ?? null,
+            ];
+            if (! empty($r['hoy']) && isset($ids[$id][$r['hoy']['nombre']])) {
+                $hoy[] = ['id' => $id, 'foto' => $ids[$id][$r['hoy']['nombre']], 'anio' => $r['hoy']['anio'], 'titulo' => $titulo, 'color' => $r['hoy']['color']];
+            }
+        }
+        usort($hoy, static fn ($a, $b) => $b['anio'] <=> $a['anio']);
+
+        return view('silo/galeria', ['title' => 'Recuerdos', 'carpetas' => $carpetas, 'hoy' => $hoy]);
     }
 
     /**

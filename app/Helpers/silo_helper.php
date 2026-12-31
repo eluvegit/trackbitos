@@ -621,3 +621,32 @@ if (!function_exists('silo_carpeta_partes')) {
         ];
     }
 }
+
+if (!function_exists('silo_titulo_carpeta')) {
+    /** Título legible a partir de silo_carpeta_partes(): la temática y, si no hay, evento, lugar o categoría. */
+    function silo_titulo_carpeta(array $partes): string
+    {
+        return implode(' · ', $partes['temas'] ?: $partes['eventos'] ?: $partes['lugares']) ?: ($partes['categoria'] ?: 'Sin título');
+    }
+}
+
+if (!function_exists('silo_fecha_carpeta')) {
+    /**
+     * Fecha con la precisión que lleva el nombre de la carpeta: «2023»,
+     * «agosto de 2023» o «26 de agosto de 2023». El 1 de enero es el
+     * comodín de «solo sé el año», así que se queda en el año.
+     */
+    function silo_fecha_carpeta(array $pieza): string
+    {
+        if (!preg_match('/^\S+\s+(\d{4})(\d\d)?(\d\d)?\b/', (string) $pieza['nombre_carpeta'], $m)) {
+            return empty($pieza['fecha']) ? 'Sin fecha' : silo_fecha_humana($pieza['fecha']);
+        }
+        $meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+        $mes   = $meses[(int) ($m[2] ?? 0)] ?? '';
+        if ($mes === '' || (($m[2] ?? '') . ($m[3] ?? '')) === '0101') {
+            return $m[1];
+        }
+
+        return (empty($m[3]) || $m[3] === '00' ? '' : (int) $m[3] . ' de ') . $mes . ' de ' . $m[1];
+    }
+}

@@ -1,202 +1,165 @@
-<?= $this->extend('layouts/default') ?>
-<?= $this->section('content') ?>
+<?php
+/**
+ * Ficha de una carpeta: mosaico por días o lista de ficheros, visor y panel
+ * de datos. Comportamiento en silo-ui.js + silo-galeria.js; los datos van en
+ * #sgJson. Sin copias web (o aún sin subir) se queda en la lista.
+ */
+$this->extend('layouts/default');
+$this->section('content');
 
-<?= $this->include('silo/_estilos_control') ?>
-<?= $this->include('silo/_estilos_nivel') ?>
+$ver     = static fn (string $f): string => base_url('assets/' . $f) . '?v=' . (int) @filemtime(FCPATH . 'assets/' . $f);
+$partes  = silo_carpeta_partes($pieza + ['atributos' => $atributos, 'categoria_nombre' => $categoria['nombre'] ?? '']);
+$cuando  = silo_fecha_carpeta($pieza);
+$nVideos = count(array_filter($ficheros, static fn ($f) => $f['tipo'] === 'video'));
+$nFotos  = count(array_filter($ficheros, static fn ($f) => $f['tipo'] === 'foto'));
+$nOtros  = count($ficheros) - $nFotos - $nVideos;
+$cuantos = array_filter([
+    $nFotos ? $nFotos . ($nFotos === 1 ? ' foto' : ' fotos') : '',
+    $nVideos ? $nVideos . ($nVideos === 1 ? ' vídeo' : ' vídeos') : '',
+    $nOtros ? $nOtros . ' de otro tipo' : '',
+]);
+$original = '';
+foreach ($ubicaciones as $u) {
+    if ((int) $u['copia'] === 1) {
+        $original = trim(($u['unidad_etiqueta'] ?? '') . ' · ' . $u['ruta_relativa'], ' ·');
+        break;
+    }
+}
+$galeria = static fn (array $q): string => site_url('silo/galeria') . '?' . http_build_query($q);
+$datos   = [
+    'media'    => $media,
+    'ficheros' => array_map(static fn ($f) => [(int) $f['id'], $f['nombre'], $f['tipo'], (int) $f['tamano_bytes']], $ficheros),
+    'base'     => rtrim(site_url('silo/media'), '/') . '/',
+    'original' => $original,
+];
+?>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@200;300;400;500;600&display=swap">
+<link rel="stylesheet" href="<?= $ver('css/silo-galeria.css') ?>">
 
-<div class="<?= $desde ? 'silo-nivel silo-n' . (int) $desde['nivel'] : '' ?>">
-
-<div class="silo-control-breadcrumb">
-    <span class="silo-control-dot"></span>
-    <a href="<?= site_url('silo') ?>">Silo</a> / <?= esc($pieza['id_negocio']) ?>
-    <span class="silo-control-iconos">
-        <a href="<?= site_url('silo/' . $pieza['id'] . '/editar') ?>" title="Reclasificar"><i class="bi bi-pencil"></i></a>
-    </span>
-</div>
-<h1 class="silo-control-titulo"><?= esc($pieza['nombre_carpeta']) ?></h1>
-
-<?php $nivelLabel = [1 => 'Maestro', 2 => 'Año', 3 => 'Temática']; ?>
-<div class="d-flex align-items-center gap-2 mb-3">
-    <a href="<?= $desde ? site_url('silo/unidades/' . $desde['id']) : site_url('silo') ?>"
-       class="btn btn-sm btn-outline-secondary" title="Subir">
-        <i class="bi bi-arrow-90deg-up"></i> Subir
-    </a>
-    <span class="text-muted small d-flex align-items-center gap-1">
-        <?php if ($desde): ?>
-            a <i class="bi bi-hdd"></i>
-            Nivel <?= (int) $desde['nivel'] ?> (<?= $nivelLabel[(int) $desde['nivel']] ?? '' ?>) #<?= (int) $desde['numero'] ?><?php if (!empty($desde['etiqueta'])): ?> — <?= silo_nombre_con_badges($desde['etiqueta']) ?><?php endif; ?>
-        <?php else: ?>
-            a <i class="bi bi-folder2"></i> Silo
+<div class="sg" id="sg">
+    <header class="sg-cab">
+        <a class="sg-red" id="sgVolver" href="<?= $desde ? site_url('silo/unidades/' . $desde['id']) : site_url('silo/galeria') ?>" aria-label="Volver" title="Volver"><i class="bi bi-chevron-left"></i></a>
+        <div class="sg-tit">
+            <h1><?= esc(silo_titulo_carpeta($partes)) ?></h1>
+            <p><?= esc(implode(' · ', array_filter([$cuando, implode(', ', $partes['lugares']), implode(' y ', $cuantos)]))) ?></p>
+        </div>
+        <button type="button" class="sg-red" id="sgInfo" aria-label="Datos de la carpeta" title="Datos de la carpeta"><i class="bi bi-info-lg"></i></button>
+        <?php if ($media): ?>
+            <button type="button" class="sg-red sg-acento" id="sgPase" aria-label="Pase de fotos" title="Pase de fotos"><i class="bi bi-play-fill"></i></button>
         <?php endif; ?>
-    </span>
-</div>
+    </header>
 
-<?php if (session('success')): ?>
-    <div class="alert alert-success py-2"><?= esc(session('success')) ?></div>
-<?php endif; ?>
-
-<?php if (!empty($media)): ?>
-    <?= $this->include('silo/_galeria_media') ?>
-<?php elseif (!empty($proxies)): ?>
-    <div class="d-flex flex-wrap gap-2 mb-3">
-        <?php foreach ($proxies as $p): ?>
-            <div class="position-relative" style="width: 160px;">
-                <img src="<?= esc(silo_proxy_url($p['url'])) ?>" alt="" class="rounded w-100" style="height: 100px; object-fit: cover;">
-                <?php if ($p['tipo'] === 'video'): ?>
-                    <span class="position-absolute top-50 start-50 translate-middle text-white bg-dark bg-opacity-50 rounded-circle p-1">
-                        <i class="bi bi-play-fill fs-4"></i>
-                    </span>
-                <?php endif; ?>
-            </div>
-        <?php endforeach; ?>
-    </div>
-<?php endif; ?>
-
-<details class="mb-3">
-    <summary class="text-muted small mb-2">Más información</summary>
-
-    <dl class="row mt-2">
-        <dt class="col-sm-3">ID</dt>
-        <dd class="col-sm-9"><?= esc($pieza['id_negocio']) ?></dd>
-
-        <dt class="col-sm-3">Fecha</dt>
-        <dd class="col-sm-9"><?= esc($pieza['fecha'] ?? 'sin fecha') ?></dd>
-
-        <dt class="col-sm-3">Categoría</dt>
-        <dd class="col-sm-9"><?= $categoria ? esc(silo_titulo_categoria($categoria['nombre'])) : 'sin_clasificar' ?></dd>
-
-        <?php if (!empty($pieza['tipo'])): ?>
-            <dt class="col-sm-3">Tipo</dt>
-            <dd class="col-sm-9"><?= esc($pieza['tipo']) ?></dd>
-        <?php endif; ?>
-
-        <?php if (!empty($pieza['fuente'])): ?>
-            <dt class="col-sm-3">Fuente</dt>
-            <dd class="col-sm-9"><?= esc($pieza['fuente']) ?></dd>
-        <?php endif; ?>
-
-        <?php if (!empty($atributos)): ?>
-            <dt class="col-sm-3">Evento/Lugar/Persona/Tema</dt>
-            <dd class="col-sm-9">
-                <?php foreach ($atributos as $a): ?>
-                    <span class="badge text-bg-light border me-1"><?= esc(ucfirst($a['tipo'])) ?>: <?= esc($a['nombre']) ?></span>
-                <?php endforeach; ?>
-            </dd>
-        <?php endif; ?>
-
-        <?php if (!empty($pieza['notas'])): ?>
-            <dt class="col-sm-3">Notas</dt>
-            <dd class="col-sm-9"><?= nl2br(esc($pieza['notas'])) ?></dd>
-        <?php endif; ?>
-    </dl>
-
-    <h6 class="mt-3 mb-2">Ubicaciones físicas</h6>
-    <?php if (empty($ubicaciones)): ?>
-        <p class="text-muted small">Sin ubicaciones registradas — esta pieza no llegó por ingesta (alta manual) o aún no se ha simulado/escaneado.</p>
-    <?php else: ?>
-        <table class="table table-sm silo-tabla-control">
-            <thead>
-                <tr><th>Unidad</th><th>Copia</th><th>Ruta</th><th></th></tr>
-            </thead>
-            <tbody>
-                <?php $copiaLabel = [1 => 'Maestro', 2 => 'Año', 3 => 'Temática']; ?>
-                <?php foreach ($ubicaciones as $u): ?>
-                    <tr>
-                        <td>
-                            <a href="<?= site_url('silo/unidades/' . $u['unidad_id']) ?>" class="text-decoration-none">
-                                Nivel <?= (int) $u['nivel'] ?> #<?= (int) $u['numero'] ?>
-                            </a>
-                            <?php if (!empty($u['unidad_etiqueta'])): ?>
-                                <span class="text-muted small">(<?= silo_nombre_con_badges($u['unidad_etiqueta']) ?>)</span>
-                            <?php endif; ?>
-                        </td>
-                        <td><?= esc($copiaLabel[(int) $u['copia']] ?? $u['copia']) ?></td>
-                        <td>
-                            <code class="small silo-mono"><?= esc($u['ruta_relativa']) ?></code>
-                            <?php if ($r = $reubicaciones[(int) $u['id']] ?? null): ?>
-                                <?php $esMover = $r['tipo'] === 'mover_copia'; ?>
-                                <div class="small mt-1 text-warning">
-                                    <i class="bi <?= $esMover ? 'bi-arrow-left-right' : 'bi-pencil' ?> me-1"></i>
-                                    <?= $esMover ? 'Pendiente de mover a' : 'Pendiente de renombrar a' ?>
-                                    <code class="small silo-mono"><?= esc($r['datos']['hasta'] ?? '') ?></code>
-                                    <?php if ($esMover): ?>
-                                        <?php if ($r['destino']): ?>
-                                            en Nivel <?= (int) $r['destino']['nivel'] ?> #<?= (int) $r['destino']['numero'] ?>
-                                        <?php else: ?>
-                                            — <span class="fst-italic">sin unidad de destino con sitio</span>
-                                        <?php endif; ?>
-                                    <?php endif; ?>
-                                    <?php if (!$esMover || $r['destino']): ?>
-                                        <form method="post" action="<?= site_url('silo/reubicacion/' . $r['id'] . '/hecha') ?>" class="d-inline ms-1"
-                                              onsubmit="return confirm('¿Ya está <?= $esMover ? 'movida' : 'renombrada' ?> en disco? Solo actualiza el catálogo.')">
-                                            <?= csrf_field() ?>
-                                            <button type="submit" class="btn btn-sm btn-outline-warning py-0 px-1" style="font-size: .7rem;">
-                                                <i class="bi bi-check2"></i> Hecho
-                                            </button>
-                                        </form>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <form method="post" action="<?= site_url('silo/ubicacion/' . $u['id'] . '/borrar') ?>"
-                                  onsubmit="return confirm('¿Quitar esta ubicación? (limpieza de una ingesta equivocada, no mueve nada en disco)')">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-                            </form>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
+    <?php if (session('success')): ?>
+        <p class="sg-aviso" role="status"><i class="bi bi-check2"></i> <?= esc(session('success')) ?></p>
     <?php endif; ?>
 
-    <form method="post" action="<?= site_url('silo/' . $pieza['id'] . '/borrar') ?>" class="mt-3"
-          onsubmit="return confirm('¿Eliminar esta pieza del catálogo?')">
-        <?= csrf_field() ?>
-        <button type="submit" class="btn btn-outline-danger btn-sm">
-            <i class="bi bi-trash"></i> Eliminar pieza del catálogo
-        </button>
-    </form>
-</details>
+    <?php if ($ficheros): ?>
+        <div class="sg-barra">
+            <div class="sg-filtros" id="sgFiltros" role="group" aria-label="Qué ver">
+                <button type="button" data-ver="todo" aria-pressed="true">Todo</button>
+                <?php if ($nFotos && $nVideos): ?>
+                    <button type="button" data-ver="foto" aria-pressed="false">Fotos <span><?= $nFotos ?></span></button>
+                    <button type="button" data-ver="video" aria-pressed="false">Vídeos <span><?= $nVideos ?></span></button>
+                <?php endif; ?>
+            </div>
+            <?php if ($media): ?>
+                <div class="sg-modo" id="sgModo" role="group" aria-label="Cómo verlo">
+                    <button type="button" data-modo="dias" aria-pressed="true"><i class="bi bi-columns-gap"></i> Días</button>
+                    <button type="button" data-modo="lista" aria-pressed="false"><i class="bi bi-list-ul"></i> Lista</button>
+                </div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 
-<?php if (empty($ficheros)): ?>
-    <p class="text-muted">Sin ficheros registrados todavía.</p>
-<?php else: ?>
-    <details class="mt-3" <?= empty($media) ? 'open' : '' ?>>
-    <summary class="text-muted small mb-2">Lista de ficheros (<?= count($ficheros) ?>)</summary>
-    <div class="table-responsive">
-        <table class="table table-sm align-middle silo-tabla-control">
-            <thead>
-                <tr><th>Nombre</th><th>Tipo</th><th>Tamaño</th><th>Hash</th><th>Ingestado</th></tr>
-            </thead>
-            <tbody>
-                <?php foreach ($ficheros as $f): ?>
-                    <tr>
-                        <td>
-                            <span class="d-flex align-items-center gap-2">
-                                <i class="bi <?= silo_icono_tipo($f['tipo']) ?> text-muted"></i>
-                                <?= esc($f['nombre']) ?>
-                            </span>
-                        </td>
-                        <td><span class="badge text-bg-light border"><?= esc($f['tipo']) ?></span></td>
-                        <td class="text-nowrap silo-mono"><?= esc(silo_formatear_tamano($f['tamano_bytes'] ?? null)) ?></td>
-                        <td>
-                            <?php if (!empty($f['hash'])): ?>
-                                <code class="small" title="<?= esc($f['hash']) ?>"><?= esc(substr($f['hash'], 0, 12)) ?>…</code>
-                            <?php else: ?>
-                                <span class="text-muted">—</span>
-                            <?php endif; ?>
-                        </td>
-                        <td class="text-muted small text-nowrap"><?= esc($f['creado_en'] ?? '—') ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-    </details>
-<?php endif; ?>
+    <?php if (! $media && $proxies): ?>
+        <div class="sg-proxies">
+            <?php foreach ($proxies as $p): ?><img src="<?= esc(silo_proxy_url($p['url'])) ?>" alt="" loading="lazy"><?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 
+    <nav class="sg-dias" id="sgDias" aria-label="Ir a un día" hidden></nav>
+    <div id="sgMosaico"></div>
+    <div class="sg-lista" id="sgLista" hidden></div>
+    <?php if (! $ficheros): ?><p class="sg-vacio">Esta carpeta aún no tiene ficheros registrados.</p><?php endif; ?>
 </div>
 
-<?= $this->endSection() ?>
+<dialog class="sg-hoja" id="sgHoja" aria-labelledby="sgHojaT">
+    <header>
+        <h2 id="sgHojaT">Datos de la carpeta</h2>
+        <button type="button" class="sg-red" id="sgHojaX" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button>
+    </header>
+
+    <dl class="sg-fichas">
+        <div class="ancha"><dt>Fecha</dt><dd><?= esc(mb_strtoupper(mb_substr($cuando, 0, 1)) . mb_substr($cuando, 1)) ?></dd></div>
+        <div><dt>Ocupa</dt><dd><?= esc(str_replace('.', ',', silo_formatear_tamano((int) $pieza['tamano_bytes']))) ?></dd></div>
+        <div><dt>ID</dt><dd><?= esc($pieza['id_negocio']) ?></dd></div>
+        <?php foreach ([['Fotos', $nFotos], ['Vídeos', $nVideos], ['Otros', $nOtros]] as [$t, $n]): ?>
+            <?php if ($n): ?><div><dt><?= $t ?></dt><dd><?= $n ?></dd></div><?php endif; ?>
+        <?php endforeach; ?>
+    </dl>
+
+    <div class="sg-chips">
+        <?php if ($partes['categoria'] !== ''): ?>
+            <a href="<?= esc($galeria(['cat' => $partes['categoria']]), 'attr') ?>"><i class="bi bi-collection"></i><?= esc($partes['categoria']) ?></a>
+        <?php endif; ?>
+        <?php foreach ([['bi-calendar-event', $partes['eventos'], 'q'], ['bi-geo-alt', $partes['lugares'], 'q'], ['bi-person', $partes['personas'], 'persona']] as [$ic, $lista, $campo]): ?>
+            <?php foreach ($lista as $n): ?>
+                <a href="<?= esc($galeria([$campo => $n]), 'attr') ?>"><i class="bi <?= $ic ?>"></i><?= esc($n) ?></a>
+            <?php endforeach; ?>
+        <?php endforeach; ?>
+        <?php foreach ([$pieza['tipo'] ?? '', $pieza['fuente'] ?? '', ...array_merge(...array_values($partes['otros']) ?: [[]])] as $n): ?>
+            <?php if ($n): ?><span><i class="bi bi-tag"></i><?= esc($n) ?></span><?php endif; ?>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if (! empty($pieza['notas'])): ?><p class="sg-notas"><?= nl2br(esc($pieza['notas'])) ?></p><?php endif; ?>
+
+    <h3>Dónde está guardada</h3>
+    <?php if (! $ubicaciones): ?>
+        <p class="sg-vacio">Aún no consta en ningún disco: aparecerá cuando se escanee.</p>
+    <?php else: ?>
+        <ol class="sg-copias">
+            <?php $copiaLabel = [1 => 'Maestro', 2 => 'Copia por año', 3 => 'Copia por temática']; ?>
+            <?php foreach ($ubicaciones as $u): ?>
+                <li>
+                    <div class="sg-copia">
+                        <span><?= esc($copiaLabel[(int) $u['copia']] ?? 'Copia ' . $u['copia']) ?></span>
+                        <a href="<?= site_url('silo/unidades/' . $u['unidad_id']) ?>"><?= esc($u['unidad_etiqueta'] ?: 'Nivel ' . (int) $u['nivel'] . ' #' . (int) $u['numero']) ?></a>
+                        <code><?= esc($u['ruta_relativa']) ?></code>
+                        <?php if ($r = $reubicaciones[(int) $u['id']] ?? null): ?>
+                            <?php $esMover = $r['tipo'] === 'mover_copia'; ?>
+                            <div class="sg-pend">
+                                <p><?= $esMover ? 'Pendiente de mover a' : 'Pendiente de renombrar a' ?> <b><?= esc($r['datos']['hasta'] ?? '') ?></b><?php if ($esMover): ?><?= $r['destino'] ? ' en ' . esc($r['destino']['etiqueta'] ?: 'Nivel ' . (int) $r['destino']['nivel'] . ' #' . (int) $r['destino']['numero']) : '. No hay unidad de destino con sitio.' ?><?php endif; ?></p>
+                                <?php if (! $esMover || $r['destino']): ?>
+                                    <form method="post" action="<?= site_url('silo/reubicacion/' . $r['id'] . '/hecha') ?>" onsubmit="return confirm('¿Ya está <?= $esMover ? 'movida' : 'renombrada' ?> en disco? Solo actualiza el catálogo.')">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="sg-pil"><i class="bi bi-check2"></i> Ya está hecho</button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <form method="post" action="<?= site_url('silo/ubicacion/' . $u['id'] . '/borrar') ?>" onsubmit="return confirm('¿Quitar esta ubicación? (limpieza de una ingesta equivocada, no mueve nada en disco)')">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="sg-x" aria-label="Quitar esta ubicación" title="Quitar esta ubicación"><i class="bi bi-x-lg"></i></button>
+                    </form>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    <?php endif; ?>
+
+    <footer>
+        <a class="sg-pil sg-pil-ac" href="<?= site_url('silo/' . $pieza['id'] . '/editar') ?>"><i class="bi bi-pencil"></i> Reclasificar</a>
+        <form method="post" action="<?= site_url('silo/' . $pieza['id'] . '/borrar') ?>" onsubmit="return confirm('¿Eliminar esta pieza del catálogo?')">
+            <?= csrf_field() ?>
+            <button type="submit" class="sg-pil sg-pil-mal"><i class="bi bi-trash"></i> Eliminar del catálogo</button>
+        </form>
+    </footer>
+</dialog>
+
+<?php if ($media): ?><?= $this->include('silo/_galeria_media') ?><?php endif; ?>
+
+<script type="application/json" id="sgJson"><?= json_encode($datos, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script src="<?= $ver('js/silo-ui.js') ?>" defer></script>
+<script src="<?= $ver('js/silo-galeria.js') ?>" defer></script>
+<?php $this->endSection(); ?>

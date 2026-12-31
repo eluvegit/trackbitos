@@ -8,6 +8,7 @@
     <span class="silo-control-dot"></span>
     <a href="<?= site_url('dashboard') ?>">Dashboard</a> / Silo
     <span class="silo-control-iconos">
+        <a href="<?= site_url('silo/galeria') ?>" title="Galería: fotos y vídeos"><i class="bi bi-images"></i></a>
         <a href="<?= site_url('silo/vocabulario') ?>" title="Vocabulario"><i class="bi bi-tags"></i></a>
         <a href="<?= site_url('silo/unidades') ?>" title="Unidades"><i class="bi bi-hdd-stack"></i></a>
         <a href="<?= site_url('silo/mi-pc') ?>" title="Mi PC"><i class="bi bi-pc-display"></i></a>
@@ -53,6 +54,7 @@
     <?php endif; ?>
     <input type="hidden" name="vista" value="<?= esc($vista, 'attr') ?>">
     <input type="hidden" name="orden" value="<?= esc($filtros['orden'] ?? 'nombre', 'attr') ?>">
+    <input type="hidden" name="dir" value="<?= esc($filtros['dir'] ?? 'desc', 'attr') ?>">
     <div class="col-sm-6 col-md-4">
         <input type="text" name="q" class="form-control" placeholder="Buscar por ID, nombre de carpeta o de fichero..."
                value="<?= esc($filtros['q'] ?? '') ?>">
@@ -91,21 +93,25 @@ $qsBase = static fn (array $overrides = []) => site_url('silo') . '?' . http_bui
         'atributo_id'  => $filtros['atributo_id'] ?? null,
         'anio'         => $filtros['anio'] ?? null,
     ]),
-    ['vista' => $vista, 'orden' => $filtros['orden'] ?? 'nombre'],
+    ['vista' => $vista, 'orden' => $filtros['orden'] ?? 'nombre', 'dir' => $filtros['dir'] ?? 'desc'],
     $overrides
 ));
 $vistaQs = static fn ($v) => $qsBase(['vista' => $v]);
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
     <div class="btn-group btn-group-sm" role="group" aria-label="Orden">
-        <a href="<?= esc($qsBase(['orden' => 'nombre']), 'attr') ?>"
-           class="btn btn-outline-secondary <?= ($filtros['orden'] ?? 'nombre') === 'nombre' ? 'active' : '' ?>" title="Orden alfabético (por ID de alta)">
-            <i class="bi bi-sort-alpha-down"></i> Nombre
-        </a>
-        <a href="<?= esc($qsBase(['orden' => 'anio']), 'attr') ?>"
-           class="btn btn-outline-secondary <?= ($filtros['orden'] ?? 'nombre') === 'anio' ? 'active' : '' ?>" title="Ordenar por año (cronológico)">
-            <i class="bi bi-sort-numeric-down"></i> Año
-        </a>
+        <?php // Pulsar el que ya está activo le da la vuelta. ?>
+        <?php foreach (['nombre' => 'ID', 'anio' => 'Año'] as $o => $texto): ?>
+            <?php
+            $activo = ($filtros['orden'] ?? 'nombre') === $o;
+            $desc   = ($filtros['dir'] ?? 'desc') === 'desc';
+            ?>
+            <a href="<?= esc($qsBase(['orden' => $o, 'dir' => $activo && $desc ? 'asc' : 'desc']), 'attr') ?>"
+               class="btn btn-outline-secondary <?= $activo ? 'active' : '' ?>"
+               title="<?= $activo ? 'Dar la vuelta al orden' : 'Ordenar por ' . $texto . ', lo más reciente primero' ?>">
+                <?= $texto ?><?php if ($activo): ?> <i class="bi <?= $desc ? 'bi-arrow-down' : 'bi-arrow-up' ?>"></i> <?= $desc ? 'recientes' : 'antiguos' ?><?php endif; ?>
+            </a>
+        <?php endforeach; ?>
     </div>
     <div class="btn-group btn-group-sm" role="group" aria-label="Forma de ver las carpetas">
         <a href="<?= esc($vistaQs('lista2'), 'attr') ?>"

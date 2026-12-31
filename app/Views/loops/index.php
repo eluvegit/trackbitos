@@ -3,11 +3,8 @@
 <?php
 use App\Libraries\LoopsServicio as L;
 
-$v     = static fn (string $f) => base_url('assets/' . $f) . '?v=' . (@filemtime(FCPATH . 'assets/' . $f) ?: 1);
-$u     = static fn (string $r) => site_url('loops/' . $r);
-$todos = array_column(array_merge($estado['activo'], $estado['pausa'], $estado['retirado']), null, 'id');
-$prop  = $todos[$estado['propuesta'] ?? 0] ?? null;
-$datos = ['u' => $u, 'tareas' => $tareas, 'libros' => $libros];
+$v = static fn (string $f) => base_url('assets/' . $f) . '?v=' . (@filemtime(FCPATH . 'assets/' . $f) ?: 1);
+$u = static fn (string $r) => site_url('loops/' . $r);
 ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
@@ -16,95 +13,110 @@ $datos = ['u' => $u, 'tareas' => $tareas, 'libros' => $libros];
 <link rel="stylesheet" href="<?= $v('css/tareas.css') ?>">
 <link rel="stylesheet" href="<?= $v('css/loops.css') ?>">
 
-<div class="fv rc ta lo" id="loops">
+<div class="fv rc ta lo" id="loops" data-abrir="<?= $abrir !== '' ? 'lo-' . esc($abrir, 'attr') : '' ?>">
     <div class="ta-cab">
         <h1>Loops</h1>
-        <span class="lo-cupo"><?= count($estado['activo']) ?> de <?= L::MAX_ACTIVOS ?> activos</span>
+        <div class="fv-acciones"><button type="button" class="fv-btn" data-abre="lo-nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo loop</button></div>
     </div>
 
-    <?php foreach (['success' => 'ok', 'error' => 'err'] as $k => $c): if ($t = session()->getFlashdata($k)): ?>
-        <div class="fv-flash fv-flash-<?= $c ?>" role="status"><?= esc($t) ?></div>
-    <?php endif; endforeach; ?>
+    <?php if ($e = session()->getFlashdata('error')): ?><div class="fv-flash fv-flash-err" role="alert"><?= esc($e) ?></div><?php endif; ?>
 
-    <?php if ($prop): ?>
-        <?= view('loops/_tarjeta', ['l' => $prop, 'grande' => true] + $datos, ['saveData' => false]) ?>
-    <?php elseif ($estado['activo']): ?>
-        <p class="lo-calma">Todo está caliente. Hoy no te pide nada ninguno.</p>
-    <?php else: ?>
-        <p class="lo-calma">No hay ningún loop activo. Escribe abajo algo que nunca se acaba, como «aprender Blender».</p>
+    <?php foreach ($avisos as $a): ?>
+        <div class="lo-hecho<?= $a['hito'] ? ' hito' : '' ?>" role="status">
+            <i class="bi bi-gear-wide-connected" aria-hidden="true"></i>
+            <p><b><?= $a['hito'] ? 'Hito: ' . esc($a['hito']) : ($a['sumado'] ? '+' . esc($a['sumado']) : 'Te has puesto') ?></b>
+                <span><?= esc($a['nombre']) ?>: <?php if ($a['sumado']): ?><?= $a['hito'] ? '+' . esc($a['sumado']) . ', ' : '' ?>llevas <?= esc($a['llevas']) ?>.<?= $a['acabado'] ? ' No queda nada.' : '' ?><?php else: ?>ya van <?= $a['puestas'] === 1 ? '1 día' : $a['puestas'] . ' días' ?>.<?php endif; ?></span></p>
+            <form method="post" action="<?= $u('tiradas/' . $a['id'] . '/quitar') ?>"><button class="ta-chip">Deshacer</button></form>
+        </div>
+    <?php endforeach; ?>
+
+    <?php if (! $estado['vivos']): ?>
+        <p class="lo-vacio">Aquí va lo que nunca se acaba: dibujar, repasar el correo, moverte. Crea el primero y ve sumando.</p>
     <?php endif; ?>
 
-    <?php $resto = array_filter($estado['activo'], static fn ($l) => ! $prop || $l['id'] !== $prop['id']); ?>
-    <?php if ($resto): ?>
-        <section class="lo-lista" aria-label="El resto">
-            <?php foreach ($resto as $l): ?>
-                <?= view('loops/_tarjeta', ['l' => $l, 'grande' => false] + $datos, ['saveData' => false]) ?>
-            <?php endforeach; ?>
-        </section>
-    <?php endif; ?>
+    <?php foreach ($estado['vivos'] as $l): ?>
+        <article class="lo-tarj">
+            <button type="button" class="lo-abre" data-abre="lo-<?= $l['id'] ?>">
+                <span class="lo-nom"><?= esc($l['nombre']) ?></span>
+                <span class="lo-total"><?= esc(L::cuanto($l['total'], $l['unidad'])) ?></span>
+                <span class="lo-dato"><?= $l['ultima'] ? 'Te pusiste ' . L::hace($l['dias']) : 'Aún no te has puesto' ?></span>
+                <?php if ($l['quedan'] !== null): ?><span class="lo-dato der"><?= (int) $l['quedan'] ? 'Quedan ' . esc(L::cuanto((int) $l['quedan'], $l['unidad'])) : 'No queda nada' ?></span><?php endif; ?>
+            </button>
+            <div class="lo-barra" role="progressbar" aria-valuenow="<?= $l['pct'] ?>" aria-valuemin="0" aria-valuemax="100" aria-label="Hacia el siguiente hito"><i style="width:<?= $l['pct'] ?>%"></i></div>
+            <p class="lo-sub"><?= $l['suma'] ? 'Último avance: ' . esc(L::cuanto((int) $l['suma']['cantidad'], $l['unidad'])) . ', ' . L::hace(L::dias($l['suma']['fecha'])) . '. ' : '' ?>Siguiente hito: <?= esc(L::cuanto($l['hito'], $l['unidad'])) ?></p>
+            <div class="lo-pie">
+                <?php if ($l['dias'] === 0): ?>
+                    <span class="lo-ya"><i class="bi bi-check-lg" aria-hidden="true"></i> Hoy te has puesto</span>
+                <?php else: ?>
+                    <form method="post" action="<?= $u($l['id'] . '/ponerse') ?>"><button class="fv-btn fv-btn-pri">Me he puesto</button></form>
+                <?php endif; ?>
+                <?php if ($l['ir']): ?>
+                    <a class="fv-btn der" href="<?= site_url($l['ir']['ruta']) ?>"><?= $l['ir']['texto'] ?></a>
+                <?php else: ?>
+                    <form class="lo-suma der" method="post" action="<?= $u($l['id'] . '/sumar') ?>">
+                        <label><input class="fv-input" type="number" name="cantidad" min="1" max="1000000" required inputmode="numeric" value="<?= $l['propone'] ?>" aria-label="Cuánto has avanzado en <?= esc($l['nombre'], 'attr') ?>"><?= $l['horas'] ? ' min' : '' ?></label>
+                        <button class="fv-btn">Sumar</button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </article>
+    <?php endforeach; ?>
 
-    <?php foreach (['pausa' => 'En pausa', 'retirado' => 'Retirados'] as $e => $nombre): if ($estado[$e]): ?>
+    <?php if ($estado['archivados']): ?>
         <details class="lo-aparte">
-            <summary><?= $nombre ?> <span class="fv-mono"><?= count($estado[$e]) ?></span></summary>
-            <?php foreach ($estado[$e] as $l): ?>
+            <summary>Archivados <span class="fv-mono"><?= count($estado['archivados']) ?></span></summary>
+            <?php foreach ($estado['archivados'] as $l): ?>
                 <div class="lo-quieto">
-                    <button type="button" class="lo-nom" data-abre="lo-<?= $l['id'] ?>"><?= esc($l['nombre']) ?></button>
-                    <form method="post" action="<?= $u($l['id'] . '/activar') ?>"><button class="ta-chip">Activar</button></form>
+                    <span><?= esc($l['nombre']) ?> <small><?= esc(L::cuanto($l['total'], $l['unidad'])) ?></small></span>
+                    <form method="post" action="<?= $u($l['id'] . '/archivar') ?>"><button class="ta-chip">Recuperar</button></form>
+                    <form method="post" action="<?= $u($l['id'] . '/borrar') ?>" data-seguro="¿Borrar el loop y todas sus tiradas?"><button class="ta-ib" aria-label="Borrar «<?= esc($l['nombre'], 'attr') ?>»"><i class="bi bi-trash"></i></button></form>
                 </div>
             <?php endforeach; ?>
         </details>
-    <?php endif; endforeach; ?>
-
-    <form class="ta-alta" method="post" action="<?= $u('crear') ?>" autocomplete="off">
-        <input class="fv-input" name="nombre" maxlength="150" required enterkeyhint="done" placeholder="Algo que nunca se acaba" aria-label="Loop nuevo">
-        <button class="fv-btn fv-btn-pri" aria-label="Añadir"><i class="bi bi-plus-lg"></i></button>
-    </form>
+    <?php endif; ?>
 </div>
 
-<?php foreach ($todos as $l): ?>
-    <?= view('loops/_hoja', ['l' => $l] + $datos, ['saveData' => false]) ?>
-<?php endforeach; ?>
-
-<?php if ($vuelta && ($l = $todos[$vuelta['loop_id']] ?? null)): $o = $l['objetivo']; ?>
-<dialog class="ta-hoja" data-ya aria-label="Vuelta dada">
+<dialog class="ta-hoja" id="lo-nuevo" aria-label="Nuevo loop">
     <div class="fv ta lo">
-        <div class="ta-hcab"><b>Vuelta dada a «<?= esc($l['nombre']) ?>»</b><button type="button" class="ta-ib" data-cerrar aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>
-        <?php if ($vuelta['avance'] !== null && $o && $o['auto']): ?>
-            <p class="lo-avance"><b><?= ($vuelta['avance'] > 0 ? '+' : '') . L::num((int) $vuelta['avance'], $o['div']) ?></b> <?= esc($o['unidad']) ?> desde la última vuelta</p>
-        <?php else: ?>
-            <p class="ta-ayuda">Ya está apuntada. Lo de abajo es opcional.</p>
-        <?php endif; ?>
-        <form class="ta-sec" method="post" action="<?= $u('vueltas/' . $vuelta['id']) ?>">
-            <label class="lo-et" for="loDespues">¿Qué toca después?</label>
-            <textarea class="ta-notas" id="loDespues" name="despues" rows="2" maxlength="500"><?= esc($l['marcapaginas'] ?? '') ?></textarea>
-            <div class="lo-dos">
-                <label class="lo-et">Minutos<input class="fv-input" type="number" name="minutos" min="1" max="1440" inputmode="numeric" value="<?= esc($vuelta['minutos'] ?? '') ?>"></label>
-                <?php if ($o && $o['forma'] === 'nivel' && ! $o['auto']): ?>
-                    <label class="lo-et">Avance (−20, +3…)<input class="fv-input" type="number" name="avance" value="<?= esc($vuelta['avance'] ?? '') ?>"></label>
-                <?php endif; ?>
-            </div>
+        <div class="ta-hcab"><b>Nuevo loop</b><button type="button" class="ta-ib" data-cerrar aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>
+        <form class="ta-sec" method="post" action="<?= $u('crear') ?>" autocomplete="off">
+            <?= view('loops/_campos', ['l' => null, 'journal' => $journal], ['saveData' => false]) ?>
+            <button class="fv-btn fv-btn-pri">Crear</button>
+        </form>
+    </div>
+</dialog>
+
+<?php foreach ($estado['vivos'] as $l): ?>
+<dialog class="ta-hoja" id="lo-<?= $l['id'] ?>" aria-label="<?= esc($l['nombre'], 'attr') ?>">
+    <div class="fv ta lo">
+        <div class="ta-hcab"><b><?= esc($l['nombre']) ?></b><button type="button" class="ta-ib" data-cerrar aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>
+        <form class="ta-sec" method="post" action="<?= $u((string) $l['id']) ?>" autocomplete="off">
+            <?= view('loops/_campos', ['l' => $l, 'journal' => $journal], ['saveData' => false]) ?>
             <button class="fv-btn fv-btn-pri">Guardar</button>
         </form>
-        <form class="ta-hpie" method="post" action="<?= $u('vueltas/' . $vuelta['id'] . '/borrar') ?>"><span>¿Ha sido sin querer?</span><button>Deshacer la vuelta</button></form>
+        <?php if ($l['hitos']): ?>
+            <section class="ta-sec">
+                <h3>Hitos</h3>
+                <ul class="lo-hitos"><?php foreach (array_reverse($l['hitos']) as $h): ?><li><b><?= esc(L::cuanto($h['valor'], $l['unidad'])) ?></b> <?= date('d/m/Y', strtotime($h['fecha'])) ?></li><?php endforeach; ?></ul>
+            </section>
+        <?php endif; ?>
+        <?php if ($l['tiradas']): ?>
+            <section class="ta-sec">
+                <h3>Tiradas</h3>
+                <p class="ta-ayuda">Te has puesto <?= $l['puestas'] === 1 ? '1 día' : $l['puestas'] . ' días' ?>.</p>
+                <?php foreach (array_slice($l['tiradas'], 0, 15) as $t): ?>
+                    <div class="lo-quieto">
+                        <span><?= (int) $t['cantidad'] ? '+' . esc(L::cuanto((int) $t['cantidad'], $l['unidad'])) : 'Me puse' ?> <small><?= date('d/m/Y', strtotime($t['fecha'])) ?></small></span>
+                        <?php if ($t['id']): ?><form method="post" action="<?= $u('tiradas/' . $t['id'] . '/quitar') ?>"><input type="hidden" name="seguir" value="1"><button class="ta-ib" aria-label="Quitar esta tirada"><i class="bi bi-x-lg"></i></button></form><?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+                <?php if (count($l['tiradas']) > 15): ?><p class="ta-ayuda">Y <?= count($l['tiradas']) - 15 ?> más antiguas.</p><?php endif; ?>
+            </section>
+        <?php endif; ?>
+        <form method="post" action="<?= $u($l['id'] . '/archivar') ?>"><button class="ta-chip" name="si" value="1">Archivar</button></form>
     </div>
 </dialog>
-<?php endif; ?>
+<?php endforeach; ?>
 
-<?php if ($activar && ($l = $todos[$activar] ?? null) && $l['estado'] !== 'activo'): ?>
-<dialog class="ta-hoja" data-ya aria-label="Elige cuál pausar">
-    <div class="fv ta lo">
-        <div class="ta-hcab"><b>Ya tienes <?= L::MAX_ACTIVOS ?> activos</b><button type="button" class="ta-ib" data-cerrar aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>
-        <p class="ta-ayuda">«<?= esc($l['nombre']) ?>» está en pausa. Para activarlo, elige cuál le deja el sitio; no pierde nada por pausarse.</p>
-        <form class="lo-elige" method="post" action="<?= $u($l['id'] . '/activar') ?>">
-            <?php foreach ($estado['activo'] as $a): ?>
-                <button class="ta-chip" name="pausar" value="<?= $a['id'] ?>">Pausar «<?= esc($a['nombre']) ?>»</button>
-            <?php endforeach; ?>
-        </form>
-        <button type="button" class="fv-btn" data-cerrar>Dejarlo en pausa</button>
-    </div>
-</dialog>
-<?php endif; ?>
-
-<script>document.getElementById('loops').dataset.abrir = <?= json_encode($abrir ? 'lo-' . $abrir : '') ?>;</script>
 <script src="<?= $v('js/loops.js') ?>"></script>
 <?= $this->endSection() ?>

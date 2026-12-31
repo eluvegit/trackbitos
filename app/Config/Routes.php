@@ -835,23 +835,16 @@ $routes->group('tareas', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('(:num)/pasos/orden', 'Tareas::pasosOrdenar/$1');
 });
 
-// ---- Loops: lo que no se acaba, pero se le dan vueltas ----
+// ---- Loops: engranajes que avanzan a tiradas ----
 $routes->group('loops', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('/', 'Loops::index');
     $routes->POST('crear', 'Loops::crear');
-    $routes->POST('vueltas/(:num)', 'Loops::detalle/$1');
-    $routes->POST('vueltas/(:num)/borrar', 'Loops::vueltaBorrar/$1');
-    $routes->POST('objetivos/(:num)', 'Loops::objetivoGuardar/$1');
-    $routes->POST('objetivos/(:num)/activar', 'Loops::objetivoActivar/$1');
-    $routes->POST('objetivos/(:num)/cerrar', 'Loops::objetivoCerrar/$1');
-    $routes->POST('objetivos/(:num)/ampliar', 'Loops::objetivoAmpliar/$1');
-    $routes->POST('objetivos/(:num)/borrar', 'Loops::objetivoBorrar/$1');
+    $routes->POST('tiradas/(:num)/quitar', 'Loops::quitarTirada/$1');
     $routes->POST('(:num)', 'Loops::guardar/$1');
-    $routes->POST('(:num)/vuelta', 'Loops::vuelta/$1');
-    $routes->POST('(:num)/activar', 'Loops::activar/$1');
-    $routes->POST('(:num)/apartar', 'Loops::apartar/$1');
+    $routes->POST('(:num)/ponerse', 'Loops::ponerse/$1');
+    $routes->POST('(:num)/sumar', 'Loops::sumar/$1');
+    $routes->POST('(:num)/archivar', 'Loops::archivar/$1');
     $routes->POST('(:num)/borrar', 'Loops::borrar/$1');
-    $routes->POST('(:num)/objetivos', 'Loops::objetivoCrear/$1');
 });
 
 // ---- Buscapp: API para la app Android + panel de gestión propio ----
@@ -1376,6 +1369,7 @@ $routes->group('silo', ['filter' => 'admin', 'namespace' => 'App\Controllers\Sil
     $routes->POST('unidades/(:num)/solicitar-escaneo', 'Web::solicitarEscaneo/$1');
     $routes->GET('unidades/(:num)', 'Web::verUnidad/$1');
 
+    $routes->GET('galeria', 'Web::galeria');
     $routes->GET('media/(:num)', 'Web::media/$1');
     $routes->GET('(:num)', 'Web::show/$1');
     $routes->GET('(:num)/editar', 'Web::edit/$1');

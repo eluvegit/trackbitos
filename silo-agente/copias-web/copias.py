@@ -90,7 +90,7 @@ def convertir(solo_ver):
           + (f' ({len(cambiados)} porque ha cambiado el original).' if cambiados else '.'))
 
     sabidas = {str(copia(f)).lower() for f in lista}
-    sobran = [p for r in (FOTOS, VIDEOS) for p in r.rglob('*') if p.is_file() and not p.name.endswith('.tmp')
+    sobran = [p for r in (FOTOS, VIDEOS) for p in r.rglob('*') if p.is_file() and not p.name.endswith('.tmp') and p.name != 'indice.json'
               and str(p).lower().replace('.resumen.webm', '.webm') not in sabidas]
     if sobran:
         print(f'Aviso: {len(sobran)} copias ya no están en J: (borradas o renombradas). No las toco; por ejemplo {sobran[0]}')
@@ -121,6 +121,8 @@ def convertir(solo_ver):
                 est[clave(f)]['corto'] = True
             return r
         tanda('Mirando cuáles necesitan resumen', uno, dudosos, 2, malos)
+    import indice
+    indice.hacer(lista, tanda, malos)
     tmp = ESTADO.with_suffix('.tmp')
     tmp.write_text(json.dumps(est, ensure_ascii=False), 'utf8')
     os.replace(tmp, ESTADO)

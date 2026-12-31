@@ -113,7 +113,9 @@ Copias comprimidas (fotos AVIF y vídeos AV1, a 720p) que se ven en la ficha
 de cada pieza, `/silo/<id>`. Código en `copias-web/`; resultado en
 `C:\ServBay\silo-fotos` y `C:\ServBay\silo-videos`, como
 `<ID>/<nombre original>.avif|.webm` (más `.resumen.webm`, 1 min, si el vídeo
-pasa de 5 min). Esa ruta es la única relación con el catálogo: no hay tabla.
+pasa de 5 min). Cada carpeta de fotos lleva además un `indice.json` (medidas,
+fecha, color y duración) con el que la galería monta el mosaico por días; una
+fecha que se aleja más de un año de la de su carpeta cuenta como «sin fecha». Esa ruta es la única relación con el catálogo: no hay tabla.
 
 Al añadir carpetas a `J:\`:
 

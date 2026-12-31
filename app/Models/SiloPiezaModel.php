@@ -46,12 +46,12 @@ class SiloPiezaModel extends Model
         // 'anio': mismo criterio que deLaUnidad('fecha') — cronológico de
         // verdad, sin fecha al final. 'nombre' (por defecto) es alfabético,
         // que al llevar el ID delante equivale al orden de alta.
+        $dir = ($filtros['dir'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
         if (($filtros['orden'] ?? 'nombre') === 'anio') {
             $builder->orderBy('silo_piezas.fecha IS NULL', 'ASC', false)
-                    ->orderBy('silo_piezas.fecha', 'ASC');
-        } else {
-            $builder->orderBy('silo_piezas.nombre_carpeta', 'ASC');
+                    ->orderBy('silo_piezas.fecha', $dir);
         }
+        $builder->orderBy('silo_piezas.nombre_carpeta', $dir);
 
         if (!empty($filtros['anio'])) {
             if ($filtros['anio'] === 'sin_fecha') {

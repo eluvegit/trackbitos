@@ -5,25 +5,28 @@ namespace App\Libraries;
 use InvalidArgumentException;
 
 /**
- * Loops: lo que no se acaba, pero se le dan vueltas. Toda la lógica está aquí.
+ * Loops: engranajes que avanzan a tiradas. Dos cosas distintas: «me he puesto» (una tirada
+ * de cantidad 0) y lo que se ha sumado. Lo hecho solo sube y los hitos salen de lo sumado.
  *
- * Calor = días desde el último toque frente al ritmo. El último toque es la última
- * vuelta o, si es más reciente, lo que diga la fuente (Journal, Lectura, Sesiones).
- * No hay deuda: un mes sin tocarlo se arregla con una vuelta.
+ * Un loop puede leer lo que ya se apunta en otro módulo ($fuente). Hay dos clases:
+ *  - con fecha (Journal, repaso, sesiones): sus tiradas se leen de allí, no se copian;
+ *  - solo con un total (el resto): al abrir Loops se apunta la diferencia desde la última vez.
+ *
+ * Las horas se guardan y se apuntan en minutos; lo que queda se escribe en horas (25, 25,5 o 25:10).
  */
 class LoopsServicio
 {
-    public const MAX_ACTIVOS = 5;
-    public const TIPOS   = ['ciclo' => 'Ciclo', 'pozo' => 'Pozo', 'practica' => 'Práctica'];
-    public const CALORES = ['frio' => 'Frío', 'tibio' => 'Tibio', 'caliente' => 'Caliente', 'nuevo' => 'Por estrenar'];
+    public const HORAS    = 'horas';
+    public const UNIDADES = ['horas', 'veces', 'páginas', 'piezas'];
 
-    /** sube: el objetivo es llegar a la meta por arriba. div: unidades guardadas por unidad escrita (minutos → horas). */
+    /** Journal va aparte: 'journal:ID de la tarea'. */
     public const FUENTES = [
-        'enlaces'  => ['nombre' => 'Enlaces sin grupo', 'unidad' => 'enlaces', 'sube' => false, 'div' => 1, 'ruta' => 'enlaces/descubre/sueltos'],
-        'sesiones' => ['nombre' => 'Sesiones en «subiendo»', 'unidad' => 'sesiones', 'sube' => false, 'div' => 1, 'ruta' => 'sesiones'],
-        'piezas'   => ['nombre' => 'Piezas con arreglo apuntado', 'unidad' => 'piezas', 'sube' => false, 'div' => 1, 'ruta' => 'piezas'],
-        'journal'  => ['nombre' => 'Horas en Journal', 'unidad' => 'horas', 'sube' => true, 'div' => 60, 'ruta' => 'journal'],
-        'lectura'  => ['nombre' => 'Página de un libro', 'unidad' => 'páginas', 'sube' => true, 'div' => 1, 'ruta' => 'reading'],
+        'repaso'    => ['nombre' => 'Enlaces repasados', 'unidad' => 'enlaces', 'ruta' => 'enlaces/repaso', 'ir' => 'Ir al repaso'],
+        'agrupados' => ['nombre' => 'Enlaces agrupados', 'unidad' => 'enlaces', 'ruta' => 'enlaces/descubre/sueltos', 'ir' => 'Ir a Enlaces'],
+        'sesiones'  => ['nombre' => 'Sesiones subidas', 'unidad' => 'sesiones', 'ruta' => 'sesiones', 'ir' => 'Ir a Sesiones'],
+        'piezas'    => ['nombre' => 'Piezas arregladas', 'unidad' => 'piezas', 'ruta' => 'piezas', 'ir' => 'Ir a Piezas'],
+        'lectura'   => ['nombre' => 'Páginas leídas', 'unidad' => 'páginas', 'ruta' => 'reading', 'ir' => 'Ir a Lectura'],
+        'youtube'   => ['nombre' => 'Vídeos de YouTube vistos', 'unidad' => 'vídeos', 'ruta' => 'youtube', 'ir' => 'Ir a YouTube'],
     ];
 
     private $db;
@@ -35,257 +38,262 @@ class LoopsServicio
 
     // ---------------------------------------------------------------- lectura
 
-    /** Todo lo que pinta la pantalla: activos del más frío al más caliente, y el resto. */
+    /**
+     * Los que llevan más tiempo parados, primero; los que no se han empezado, al final.
+     * 'nuevas' = tiradas que se acaban de apuntar solas al mirar las fuentes.
+     */
     public function estado(): array
     {
-        $objetivos = $vueltas = [];
-        foreach ($this->db->table('loop_objetivos')->orderBy('orden')->orderBy('id')->get()->getResultArray() as $o) {
-            $objetivos[$o['loop_id']][] = $o;
+        $r = ['vivos' => [], 'archivados' => [], 'nuevas' => []];
+        $loops = $this->db->table('loops')->orderBy('id')->get()->getResultArray();
+        foreach ($loops as $l) {
+            if (! $l['archivado_at'] && ($id = $this->sincronizar($l))) {
+                $r['nuevas'][] = $id;
+            }
         }
-        foreach ($this->db->table('loop_vueltas')->orderBy('fecha', 'DESC')->orderBy('id', 'DESC')->get()->getResultArray() as $v) {
-            $vueltas[$v['loop_id']][] = $v;
+        foreach ($loops as $l) {
+            $r[$l['archivado_at'] ? 'archivados' : 'vivos'][] = $this->vestir($l);
         }
-
-        $r = ['activo' => [], 'pausa' => [], 'retirado' => []];
-        foreach ($this->db->table('loops')->orderBy('id')->get()->getResultArray() as $l) {
-            $r[$l['estado']][] = $this->vestir($l, $objetivos[$l['id']] ?? [], $vueltas[$l['id']] ?? []);
-        }
-        usort($r['activo'], static fn ($a, $b) => $b['frio'] <=> $a['frio']);
-
-        // Solo se propone lo que ya no está caliente: lo recién tocado no pide nada.
-        $r['propuesta'] = ($r['activo'][0]['calor'] ?? 'caliente') === 'caliente' ? null : $r['activo'][0]['id'];
+        usort($r['vivos'], static fn ($a, $b) => ($a['ultima'] ?? '9999') <=> ($b['ultima'] ?? '9999'));
 
         return $r;
     }
 
-    private function vestir(array $l, array $objetivos, array $vueltas): array
+    private function vestir(array $l): array
     {
-        $ultimo = max($vueltas[0]['fecha'] ?? '', $this->ultimoDeFuente($l));
-        $dias   = self::dias($ultimo ?: (string) $l['created_at']);
-        $ritmo  = max(1, (int) $l['ritmo_dias']);
-
-        $activo = null;
-        foreach ($objetivos as $o) {
-            if ($o['estado'] === 'activo') {
-                $activo = $o + $this->progreso($l, $o, $vueltas);
-            }
-        }
+        $horas   = $l['unidad'] === self::HORAS;
+        $tiradas = $this->tiradas($l);
+        $h       = self::hitos($tiradas, $horas);
+        $dias    = array_values(array_unique(array_map(static fn ($t) => substr($t['fecha'], 0, 10), $tiradas)));
+        $sumas   = array_values(array_filter($tiradas, static fn ($t) => (int) $t['cantidad'] > 0));
+        $suma    = $sumas ? $sumas[count($sumas) - 1] : null;
 
         return $l + [
-            'ultimo'    => $ultimo ?: null,
-            'dias'      => $dias,
-            'frio'      => $dias / $ritmo,
-            'calor'     => $ultimo ? self::calor($dias, $ritmo) : 'nuevo',
-            'objetivo'  => $activo,
-            'cola'      => array_values(array_filter($objetivos, static fn ($o) => $o['estado'] === 'cola')),
-            'cerrados'  => array_values(array_filter($objetivos, static fn ($o) => in_array($o['estado'], ['cumplido', 'soltado'], true))),
-            'vueltas'   => $vueltas,
-            'enlace'    => $this->enlace($l, $activo),
-            'ids_tareas' => self::ids($l['tareas_journal']),
+            'horas'   => $horas,
+            'total'   => $h['total'],
+            'quedan'  => $this->quedanDeFuente($l) ?? ($l['meta'] === null ? null : max(0, (int) $l['meta'] - $h['total'])),
+            // Ponerse: días en los que hubo algo, se sumara o no.
+            'puestas' => count($dias),
+            'ultima'  => $dias ? end($dias) : null,
+            'dias'    => $dias ? self::dias(end($dias)) : null,
+            'suma'    => $suma,
+            'propone' => $suma ? (int) $suma['cantidad'] : ($horas ? 30 : 1),
+            'hitos'   => $h['hechos'],
+            'hito'    => $h['siguiente'],
+            'pct'     => $h['pct'],
+            'tiradas' => array_reverse($tiradas),
+            'ir'      => $this->ir($l['fuente']),
         ];
     }
 
-    /** Caliente hasta medio ritmo, tibio hasta el ritmo entero y frío a partir de ahí. */
-    public static function calor(int $dias, int $ritmo): string
+    /** Las apuntadas aquí y las que se leen de la fuente, de la más antigua a la última. */
+    private function tiradas(array $l): array
     {
-        return $dias * 2 <= $ritmo ? 'caliente' : ($dias <= $ritmo ? 'tibio' : 'frio');
-    }
+        $t = array_merge(
+            $this->db->table('loop_tiradas')->select('id, cantidad, fecha, origen')->where('loop_id', $l['id'])->orderBy('fecha')->orderBy('id')->get()->getResultArray(),
+            $this->leer($l['fuente'])
+        );
+        usort($t, static fn ($a, $b) => $a['fecha'] <=> $b['fecha']);
 
-    /** @return array{actual: ?int, pct: ?int, llegado: bool, pasado: bool, auto: bool, unidad: string, div: int} */
-    private function progreso(array $l, array $o, array $vueltas): array
-    {
-        $f    = self::FUENTES[$l['fuente'] ?? ''] ?? null;
-        $auto = $f && $o['forma'] === 'nivel';
-        $r    = ['actual' => null, 'pct' => null, 'llegado' => false, 'auto' => (bool) $auto,
-            'pasado' => $o['fecha_orientativa'] && $o['fecha_orientativa'] < date('Y-m-d'),
-            'unidad' => $auto ? $f['unidad'] : '', 'div' => $auto ? $f['div'] : 1];
-        if ($o['forma'] !== 'nivel') {
-            return $r;
-        }
-
-        $ini    = (int) $o['valor_inicial'];
-        $meta   = (int) $o['valor_meta'];
-        $actual = $auto ? $this->medir($l, $o) : $ini;
-        if (! $auto) {
-            foreach ($vueltas as $v) {
-                $actual += (int) $v['objetivo_id'] === (int) $o['id'] ? (int) $v['avance'] : 0;
-            }
-        }
-        if ($actual === null) {
-            return $r;
-        }
-
-        return array_replace($r, self::avance($ini, $meta, $actual, $auto ? $f['sube'] : $meta >= $ini));
-    }
-
-    public static function avance(int $ini, int $meta, int $actual, bool $sube): array
-    {
-        $llegado = $sube ? $actual >= $meta : $actual <= $meta;
-        $pct     = $meta === $ini ? 0 : (int) floor(($actual - $ini) / ($meta - $ini) * 100);
-
-        return ['actual' => $actual, 'llegado' => $llegado, 'pct' => $llegado ? 100 : max(0, min(99, $pct))];
+        return $t;
     }
 
     // ---------------------------------------------------------------- fuentes
 
-    /** Nivel actual de la fuente, en su unidad guardada (Journal: minutos). */
-    public function medir(array $l, ?array $o = null): ?int
+    /** Tiradas con fecha de otro módulo. Sin id: se corrigen allí, no aquí. */
+    private function leer(?string $fuente): array
     {
-        $n = fn (string $sql, array $v = []) => (int) ($this->db->query($sql, $v)->getRow('n') ?? 0);
+        $q = fn (string $sql, array $v = []) => $this->db->query($sql, $v)->getResultArray();
+        [$f, $id] = array_pad(explode(':', (string) $fuente), 2, 0);
 
-        switch ($l['fuente'] ?? '') {
-            case 'enlaces':
-                return $n('SELECT COUNT(*) n FROM enlaces_items i WHERE i.archivado_at IS NULL AND NOT EXISTS (SELECT 1 FROM enlaces_grupo_items g WHERE g.item_id = i.id)');
-            case 'sesiones':
-                return $n("SELECT COUNT(*) n FROM sesiones WHERE COALESCE(pausada, 0) = 0 AND (estado_foto = 'subiendo' OR estado_video = 'subiendo')");
-            case 'piezas':
-                return $n("SELECT COUNT(*) n FROM piezas_variantes WHERE borrado_en IS NULL AND congelado_en IS NULL AND TRIM(COALESCE(tareas, '')) <> ''");
-            case 'journal':
-                $ids = self::ids($l['tareas_journal'] ?? null);
-
-                return $ids ? $n('SELECT SUM(minutes) n FROM journal_task_logs WHERE task_id IN ?', [$ids]) : null;
-            case 'lectura':
-                return empty($o['fuente_id']) ? null : $n('SELECT current_page n FROM books WHERE id = ?', [$o['fuente_id']]);
-        }
-
-        return null;
+        return match ($f) {
+            'journal'  => $q('SELECT NULL id, minutes cantidad, log_date fecha, ? origen FROM journal_task_logs WHERE task_id = ? AND minutes > 0', [$fuente, (int) $id]),
+            'repaso'   => $q("SELECT NULL id, COUNT(DISTINCT item_id) cantidad, MAX(created_at) fecha, 'repaso' origen FROM enlaces_repasos WHERE accion <> 'luego' GROUP BY DATE(created_at)"),
+            // Subida del todo: ninguna de sus partes sigue en otro estado.
+            'sesiones' => $q("SELECT NULL id, 1 cantidad, MAX(h.cambiado_at) fecha, 'sesiones' origen FROM sesiones s JOIN sesion_historial_estados h ON h.sesion_id = s.id AND h.estado = 'completado'
+                WHERE COALESCE(s.estado_foto, 'completado') = 'completado' AND COALESCE(s.estado_video, 'completado') = 'completado' GROUP BY s.id"),
+            // Las páginas no llevan fecha, pero los ratos de lectura sí: cuentan como ponerse.
+            'lectura'  => $q("SELECT NULL id, 0 cantidad, session_date fecha, 'lectura' origen FROM reading_sessions WHERE skipped = 0"),
+            default    => [],
+        };
     }
 
-    /** Último toque apuntado en otro módulo ('' si no hay). Las tareas de Journal cuentan sea cual sea la fuente. */
-    private function ultimoDeFuente(array $l): string
+    /** Total de las fuentes que no guardan fecha; sube al avanzar. Null = no es de estas. */
+    private function medir(?string $fuente): ?int
     {
-        $f   = fn (string $sql, array $v = []) => (string) $this->db->query($sql, $v)->getRow('f');
-        $u   = '';
-        $ids = self::ids($l['tareas_journal']);
-        if ($ids) {
-            $u = $f('SELECT MAX(log_date) f FROM journal_task_logs WHERE task_id IN ?', [$ids]);
-        }
-        if ($l['fuente'] === 'lectura') {
-            $u = max($u, $f('SELECT MAX(session_date) f FROM reading_sessions WHERE skipped = 0'));
-        } elseif ($l['fuente'] === 'sesiones') {
-            $u = max($u, $f("SELECT MAX(cambiado_at) f FROM sesion_historial_estados WHERE estado IN ('subiendo', 'completado')"));
-        }
+        $sql = match ($fuente) {
+            'agrupados' => 'SELECT COUNT(DISTINCT g.item_id) n FROM enlaces_grupo_items g JOIN enlaces_items i ON i.id = g.item_id AND i.archivado_at IS NULL',
+            'piezas'    => 'SELECT -COUNT(*) n FROM piezas_variantes WHERE ' . self::CON_ARREGLO,
+            'lectura'   => 'SELECT COALESCE(SUM(current_page), 0) n FROM books',
+            'youtube'   => 'SELECT COUNT(*) n FROM youtube_videos WHERE visto = 1',
+            default     => null,
+        };
 
-        return $u;
+        return $sql === null ? null : (int) $this->db->query($sql)->getRow('n');
     }
 
-    /** Dónde se le da la vuelta: lo más directo que se pueda. */
-    private function enlace(array $l, ?array $o): ?string
+    private const CON_ARREGLO = "borrado_en IS NULL AND congelado_en IS NULL AND TRIM(COALESCE(tareas, '')) <> ''";
+
+    /** Lo pendiente que ya sabe el módulo; null si lo pone la persona. */
+    private function quedanDeFuente(array $l): ?int
     {
-        $ids = self::ids($l['tareas_journal']);
-        switch ($l['fuente'] ?? '') {
-            case 'journal':
-                return count($ids) === 1 ? 'journal/edit/' . $ids[0] : 'journal';
-            case 'lectura':
-                return empty($o['fuente_id']) ? 'reading' : 'reading/libro/' . $o['fuente_id'];
-            case 'piezas':
-                $id = $this->db->query("SELECT id FROM piezas_variantes WHERE borrado_en IS NULL AND congelado_en IS NULL AND TRIM(COALESCE(tareas, '')) <> '' ORDER BY id LIMIT 1")->getRow('id');
+        $sql = match ($l['fuente']) {
+            'repaso'    => "SELECT COUNT(*) n FROM enlaces_items e WHERE e.visto = 0 AND e.archivado_at IS NULL AND NOT EXISTS (SELECT 1 FROM enlaces_repasos r WHERE r.item_id = e.id AND r.accion <> 'luego')",
+            'agrupados' => 'SELECT COUNT(*) n FROM enlaces_items i WHERE i.archivado_at IS NULL AND NOT EXISTS (SELECT 1 FROM enlaces_grupo_items g WHERE g.item_id = i.id)',
+            'sesiones'  => "SELECT COUNT(*) n FROM sesiones WHERE COALESCE(pausada, 0) = 0 AND (estado_foto = 'subiendo' OR estado_video = 'subiendo')",
+            'piezas'    => 'SELECT COUNT(*) n FROM piezas_variantes WHERE ' . self::CON_ARREGLO,
+            'lectura'   => "SELECT COALESCE(SUM(GREATEST(0, CAST(total_pages AS SIGNED) - CAST(current_page AS SIGNED))), 0) n FROM books WHERE status = 'leyendo' AND total_pages > 0",
+            'youtube'   => 'SELECT COUNT(*) n FROM youtube_videos WHERE visto = 0',
+            default     => null,
+        };
 
-                return $id ? 'piezas/variante/' . $id : 'piezas';
+        return $sql === null ? null : (int) $this->db->query($sql)->getRow('n');
+    }
+
+    /** Apunta lo avanzado desde la última mirada. La primera solo toma nota de por dónde va. */
+    private function sincronizar(array $l): ?int
+    {
+        $ahora = $this->medir($l['fuente']);
+        if ($ahora === null || ($l['medida'] !== null && (int) $l['medida'] === $ahora)) {
+            return null;
         }
+        // Con el valor viejo en el WHERE, dos pestañas a la vez no apuntan lo mismo dos veces.
+        $this->db->table('loops')->where(['id' => $l['id'], 'fuente' => $l['fuente'], 'medida' => $l['medida']])->update(['medida' => $ahora]);
+        if ($this->db->affectedRows() !== 1 || $l['medida'] === null || $ahora < (int) $l['medida']) {
+            return null;
+        }
+        $this->db->table('loop_tiradas')->insert(['loop_id' => $l['id'], 'cantidad' => $ahora - (int) $l['medida'], 'origen' => $l['fuente'], 'fecha' => date('Y-m-d H:i:s')]);
 
-        return self::FUENTES[$l['fuente'] ?? '']['ruta'] ?? ($l['modulo'] ?: null);
+        return (int) $this->db->insertID();
+    }
+
+    /** @return array{ruta: string, texto: string}|null */
+    private function ir(?string $fuente): ?array
+    {
+        if (str_starts_with((string) $fuente, 'journal:')) {
+            return ['ruta' => 'journal/edit/' . (int) substr($fuente, 8), 'texto' => 'Ir a Journal'];
+        }
+        $f = self::FUENTES[$fuente ?? ''] ?? null;
+
+        return $f ? ['ruta' => $f['ruta'], 'texto' => $f['ir']] : null;
+    }
+
+    /**
+     * Hitos en cifras redondas (1, 5, 10, 25, 50, 100, 250, 500, 1.000…), con la fecha en que se pasaron.
+     *
+     * @return array{total: int, hechos: array<int, array{valor: int, fecha: string}>, siguiente: int, pct: int}
+     */
+    public static function hitos(array $tiradas, bool $horas): array
+    {
+        $por   = $horas ? 60 : 1;
+        $n     = 0;
+        $valor = static function (int $i) use ($por): int {
+            $fijos = [1, 5, 10, 25, 50];
+
+            return $por * ($fijos[$i] ?? [100, 250, 500][($i - 5) % 3] * 10 ** intdiv($i - 5, 3));
+        };
+        $total = 0;
+        $hechos = [];
+        foreach ($tiradas as $t) {
+            $total += (int) $t['cantidad'];
+            while ($total >= $valor($n)) {
+                $hechos[] = ['valor' => $valor($n++), 'fecha' => $t['fecha']];
+            }
+        }
+        $antes = $n ? $valor($n - 1) : 0;
+
+        return ['total' => $total, 'hechos' => $hechos, 'siguiente' => $valor($n), 'pct' => (int) floor(($total - $antes) / ($valor($n) - $antes) * 100)];
+    }
+
+    /** Lo que se dice al apuntar una tirada, o null si ya no está. */
+    public function resultado(int $tiradaId): ?array
+    {
+        $t = $this->db->table('loop_tiradas')->where('id', $tiradaId)->get()->getRowArray();
+        if (! $t) {
+            return null;
+        }
+        $l      = $this->vestir($this->uno((int) $t['loop_id']));
+        $antes  = self::hitos(array_filter(array_reverse($l['tiradas']), static fn ($x) => $x['id'] !== $t['id']), $l['horas']);
+        $nuevos = array_slice($l['hitos'], count($antes['hechos']));
+        $n      = (int) $t['cantidad'];
+
+        return [
+            'id'      => (int) $t['id'],
+            'nombre'  => $l['nombre'],
+            'sumado'  => $n ? self::cuanto($n, $l['unidad']) : null,
+            'puestas' => $l['puestas'],
+            'llevas'  => self::cuanto($l['total'], $l['unidad']),
+            'hito'    => $nuevos ? self::cuanto(end($nuevos)['valor'], $l['unidad']) : null,
+            'acabado' => $n > 0 && $l['quedan'] === 0,
+        ];
     }
 
     // ---------------------------------------------------------------- loops
 
-    /** Con el cupo lleno nace en pausa. */
-    public function crear(string $nombre, array $datos = []): int
+    /**
+     * $quedan llega como se escribe: en horas si el loop va por horas; vacío = no se lleva la cuenta.
+     * Con fuente, la unidad la pone ella.
+     */
+    public function crear(string $nombre, string $unidad = 'veces', string $quedan = '', string $fuente = ''): int
     {
         $ahora = date('Y-m-d H:i:s');
-        $fila  = $this->limpiar(['nombre' => $nombre] + $datos);
-        $this->db->table('loops')->insert($fila + [
-            'estado' => $this->activos() < self::MAX_ACTIVOS ? 'activo' : 'pausa', 'created_at' => $ahora, 'updated_at' => $ahora,
+        [$fuente, $unidad] = $this->fuente($fuente, $unidad);
+        $quedan = self::quedan($quedan, $unidad);
+        $this->db->table('loops')->insert([
+            'nombre' => self::nombre($nombre), 'unidad' => $unidad, 'fuente' => $fuente, 'medida' => $this->medir($fuente),
+            'meta'   => $quedan === null ? null : $quedan + array_sum(array_column($this->leer($fuente), 'cantidad')),
+            'created_at' => $ahora, 'updated_at' => $ahora,
         ]);
 
         return (int) $this->db->insertID();
     }
 
-    public function guardar(int $id, array $datos): void
-    {
-        $l    = $this->uno($id);
-        $fila = $this->limpiar($datos + ['nombre' => $l['nombre']]);
-        if (array_key_exists('fuente', $fila) && $fila['fuente'] !== $l['fuente'] && $this->objetivoActivo($id, 'nivel')) {
-            throw new InvalidArgumentException('Cierra antes el objetivo en marcha: se está midiendo con lo que tiene ahora.');
-        }
-        $this->db->table('loops')->where('id', $id)->update($fila + ['updated_at' => date('Y-m-d H:i:s')]);
-    }
-
-    /** Solo devuelve los campos que vienen. */
-    private function limpiar(array $d): array
-    {
-        $nombre = mb_substr(trim((string) $d['nombre']), 0, 150);
-        if ($nombre === '') {
-            throw new InvalidArgumentException('Ponle un nombre.');
-        }
-        $f = ['nombre' => $nombre];
-        if (isset($d['tipo'])) {
-            $f['tipo'] = isset(self::TIPOS[$d['tipo']]) ? $d['tipo'] : 'practica';
-        }
-        if (isset($d['ritmo_dias'])) {
-            $f['ritmo_dias'] = max(1, min(365, (int) $d['ritmo_dias']));
-        }
-        if (isset($d['vuelta_minima'])) {
-            $f['vuelta_minima'] = mb_substr(trim((string) $d['vuelta_minima']), 0, 255) ?: null;
-        }
-        if (isset($d['marcapaginas'])) {
-            $f['marcapaginas'] = trim((string) $d['marcapaginas']) ?: null;
-        }
-        if (isset($d['modulo'])) {
-            $f['modulo'] = in_array($d['modulo'], array_column(MenuPrincipal::modulos(), 'ruta'), true) ? $d['modulo'] : null;
-        }
-        if (isset($d['fuente'])) {
-            $f['fuente'] = isset(self::FUENTES[$d['fuente']]) ? $d['fuente'] : null;
-        }
-        if (isset($d['tareas_journal'])) {
-            $ids = implode(',', self::ids(implode(',', (array) $d['tareas_journal'])));
-            if (strlen($ids) > 255) {
-                throw new InvalidArgumentException('Son demasiadas tareas de Journal para un solo loop.');
-            }
-            $f['tareas_journal'] = $ids ?: null;
-        }
-
-        return $f;
-    }
-
-    /** Devuelve false si no cabe: hay que elegir cuál se pausa ($pausar). */
-    public function activar(int $id, int $pausar = 0): bool
+    public function guardar(int $id, string $nombre, string $unidad, string $quedan, string $fuente = ''): void
     {
         $l = $this->uno($id);
-        if ($l['estado'] === 'activo') {
-            return true;
+        [$fuente, $unidad] = $this->fuente($fuente, $unidad);
+        $nombre = self::nombre($nombre);
+        $quedan = self::quedan($quedan, $unidad);
+        $antes  = $this->vestir($l);
+        // Los minutos no se convierten en páginas: con algo sumado, horas es para siempre.
+        if (($unidad === self::HORAS) !== $antes['horas'] && $antes['total']) {
+            throw new InvalidArgumentException('Ya llevas ' . self::cuanto($antes['total'], $l['unidad']) . ': no se puede pasar de horas a otra unidad ni al revés.');
         }
+
+        $f = ['nombre' => $nombre, 'unidad' => $unidad, 'updated_at' => date('Y-m-d H:i:s')];
         $this->db->transStart();
-        if ($pausar && $pausar !== $id) {
-            $this->db->table('loops')->where(['id' => $pausar, 'estado' => 'activo'])->update(['estado' => 'pausa']);
+        if ($fuente !== $l['fuente']) {
+            // Lo que se leía de la fuente anterior se queda aquí: lo hecho no baja al desconectar.
+            foreach ($this->leer($l['fuente']) as $t) {
+                $this->db->table('loop_tiradas')->insert(['loop_id' => $id, 'cantidad' => $t['cantidad'], 'origen' => $l['fuente'], 'fecha' => $t['fecha']]);
+            }
+            // Y si se vuelve a una que se lee en vivo, su copia sobra.
+            if ($this->leer($fuente)) {
+                $this->db->table('loop_tiradas')->where(['loop_id' => $id, 'origen' => $fuente])
+                    ->where($this->medir($fuente) === null ? 'cantidad >' : 'cantidad', 0)->delete();
+            }
+            $f += ['fuente' => $fuente, 'medida' => $this->medir($fuente)];
+            $this->db->table('loops')->where('id', $id)->update($f);
         }
-        $cabe = $this->activos() < self::MAX_ACTIVOS;
-        if ($cabe) {
-            $this->db->table('loops')->where('id', $id)->update(['estado' => 'activo']);
-        }
+        $total = $this->vestir($this->uno($id))['total'];
+        $this->db->table('loops')->where('id', $id)->update($f + ['meta' => $quedan === null ? null : $quedan + $total]);
         $this->db->transComplete();
-
-        return $cabe;
     }
 
-    public function apartar(int $id, string $estado): void
+    /** Al recuperarlo se mira la fuente desde cero: lo avanzado mientras tanto no es una tirada de hoy. */
+    public function archivar(int $id, bool $si): void
     {
-        $this->uno($id);
-        $this->db->table('loops')->where('id', $id)->update(['estado' => $estado === 'retirado' ? 'retirado' : 'pausa']);
+        $l = $this->uno($id);
+        $this->db->table('loops')->where('id', $id)->update(['archivado_at' => $si ? date('Y-m-d H:i:s') : null] + ($si ? [] : ['medida' => $this->medir($l['fuente'])]));
     }
 
-    /** Borrar se lleva el historial, así que solo desde retirados. */
+    /** Se lleva sus tiradas, así que solo desde archivados. */
     public function borrar(int $id): void
     {
-        if ($this->uno($id)['estado'] !== 'retirado') {
-            throw new InvalidArgumentException('Retíralo antes de borrarlo.');
+        if (! $this->uno($id)['archivado_at']) {
+            throw new InvalidArgumentException('Archívalo antes de borrarlo.');
         }
         $this->db->table('loops')->where('id', $id)->delete();
-    }
-
-    private function activos(): int
-    {
-        return $this->db->table('loops')->where('estado', 'activo')->countAllResults();
     }
 
     public function uno(int $id): array
@@ -294,229 +302,119 @@ class LoopsServicio
             ?? throw new InvalidArgumentException('Ese loop ya no existe.');
     }
 
-    // ---------------------------------------------------------------- vueltas
+    // ---------------------------------------------------------------- tiradas
 
-    /** Un toque y ya cuenta. Lo que cuente la fuente se apunta solo, como diferencia con la vez anterior. */
-    public function vuelta(int $loopId): int
+    /** Me he puesto: cuenta el día aunque no haya nada que sumar. */
+    public function ponerse(int $loopId): int
     {
-        $l      = $this->uno($loopId);
-        $o      = $this->objetivoActivo($loopId);
-        $medida = $o && $o['forma'] === 'nivel' ? $this->medir($l, $o) : null;
-        $avance = null;
-        if ($medida !== null) {
-            $antes = $this->db->table('loop_vueltas')->select('medida')->where('objetivo_id', $o['id'])->where('medida IS NOT NULL', null, false)
-                ->orderBy('fecha', 'DESC')->orderBy('id', 'DESC')->get(1)->getRow('medida');
-            // En Journal y Lectura lo de antes de abrir el objetivo no es mérito de esta vuelta.
-            if ($antes === null && ! self::FUENTES[$l['fuente']]['sube']) {
-                $antes = $o['valor_inicial'];
-            }
-            $avance = $antes === null ? null : $medida - (int) $antes;
+        $this->uno($loopId);
+
+        return $this->apuntar($loopId, 0);
+    }
+
+    /** En los de horas, la cantidad son minutos. */
+    public function sumar(int $loopId, int $cantidad): int
+    {
+        if ($cantidad < 1 || $cantidad > 1000000) {
+            throw new InvalidArgumentException('Pon cuánto has hecho.');
         }
-        $this->db->table('loop_vueltas')->insert([
-            'loop_id' => $loopId, 'objetivo_id' => $o['id'] ?? null, 'fecha' => date('Y-m-d H:i:s'), 'avance' => $avance, 'medida' => $medida,
-        ]);
+        if ($this->uno($loopId)['fuente']) {
+            throw new InvalidArgumentException('Este se cuenta solo desde su módulo: aquí basta con «Me he puesto».');
+        }
+
+        return $this->apuntar($loopId, $cantidad);
+    }
+
+    private function apuntar(int $loopId, int $cantidad): int
+    {
+        $this->db->table('loop_tiradas')->insert(['loop_id' => $loopId, 'cantidad' => $cantidad, 'fecha' => date('Y-m-d H:i:s')]);
 
         return (int) $this->db->insertID();
     }
 
-    /** Lo opcional de la vuelta. «Qué toca después» pasa a ser el marcapáginas. */
-    public function detalle(int $vueltaId, array $d): int
+    public function quitarTirada(int $id): int
     {
-        $v   = $this->unaVuelta($vueltaId);
-        $l   = $this->uno((int) $v['loop_id']);
-        $sig = trim((string) ($d['despues'] ?? ''));
-        $min = (int) ($d['minutos'] ?? 0);
-        $f   = ['minutos' => $min > 0 ? min($min, 1440) : null];
-        if ($sig !== (string) $l['marcapaginas']) {
-            $f['nota'] = mb_substr($sig, 0, 500) ?: null;
-            $this->db->table('loops')->where('id', $l['id'])->update(['marcapaginas' => $sig ?: null]);
-        }
-        if ($v['medida'] === null && is_numeric($d['avance'] ?? '')) {
-            $f['avance'] = (int) $d['avance'];
-        }
-        $this->db->table('loop_vueltas')->where('id', $vueltaId)->update($f);
+        $t = $this->db->table('loop_tiradas')->where('id', $id)->get()->getRowArray()
+            ?? throw new InvalidArgumentException('Esa tirada ya no existe.');
+        $this->db->table('loop_tiradas')->where('id', $id)->delete();
 
-        return (int) $l['id'];
-    }
-
-    public function borrarVuelta(int $id): void
-    {
-        $this->unaVuelta($id);
-        $this->db->table('loop_vueltas')->where('id', $id)->delete();
-    }
-
-    public function unaVuelta(int $id): array
-    {
-        return $this->db->table('loop_vueltas')->where('id', $id)->get()->getRowArray()
-            ?? throw new InvalidArgumentException('Esa vuelta ya no existe.');
-    }
-
-    // ---------------------------------------------------------------- objetivos
-
-    /** Si no hay ninguno en marcha, empieza ya; si no, a la cola. Los valores llegan en unidades de persona (horas). */
-    public function crearObjetivo(int $loopId, array $d): int
-    {
-        $l    = $this->uno($loopId);
-        $fila = $this->limpiarObjetivo($l, $d);
-        $ult  = (int) $this->db->table('loop_objetivos')->selectMax('orden')->where('loop_id', $loopId)->get()->getRow('orden');
-        $this->db->table('loop_objetivos')->insert($fila + ['loop_id' => $loopId, 'orden' => $ult + 1, 'estado' => 'cola']);
-        $id = (int) $this->db->insertID();
-        if (! $this->objetivoActivo($loopId)) {
-            $this->activarObjetivo($id);
-        }
-
-        return $id;
-    }
-
-    public function guardarObjetivo(int $id, array $d): int
-    {
-        $o = $this->unObjetivo($id);
-        $l = $this->uno((int) $o['loop_id']);
-        $f = $this->limpiarObjetivo($l, $d + ['forma' => $o['forma'], 'fuente_id' => $o['fuente_id']]);
-        if ($f['valor_inicial'] === null) {
-            $f['valor_inicial'] = $o['valor_inicial'];
-        }
-        $this->db->table('loop_objetivos')->where('id', $id)->update($f);
-
-        return (int) $l['id'];
-    }
-
-    private function limpiarObjetivo(array $l, array $d): array
-    {
-        $fuente = self::FUENTES[$l['fuente'] ?? ''] ?? null;
-        $num    = static function ($v) use ($fuente): ?int {
-            $v = str_replace(',', '.', trim((string) $v));
-
-            return is_numeric($v) ? (int) round((float) $v * ($fuente['div'] ?? 1)) : null;
-        };
-        $titulo = mb_substr(trim((string) ($d['titulo'] ?? '')), 0, 200);
-        $meta   = $num($d['valor_meta'] ?? '');
-        $libro  = null;
-        if (($l['fuente'] ?? '') === 'lectura' && (int) ($d['fuente_id'] ?? 0)) {
-            $libro = $this->db->table('books')->where('id', (int) $d['fuente_id'])->get()->getRowArray();
-            if ($libro) {
-                $titulo = $titulo ?: mb_substr('Acabar «' . $libro['title'] . '»', 0, 200);
-                $meta ??= (int) $libro['total_pages'] ?: null;
-            }
-        }
-        if ($titulo === '') {
-            throw new InvalidArgumentException('Ponle un título al objetivo.');
-        }
-        // Con número es un nivel; sin él, un hito de sí o no. Así no hay que elegir la forma.
-        $nivel = $meta !== null && (($l['fuente'] ?? '') !== 'lectura' || $libro);
-        $fecha = (string) ($d['fecha_orientativa'] ?? '');
-
-        return [
-            'titulo'            => $titulo,
-            'forma'             => $nivel ? 'nivel' : 'hito',
-            'valor_inicial'     => $nivel ? $num($d['valor_inicial'] ?? '') : null,
-            'valor_meta'        => $nivel ? $meta : null,
-            'fuente_id'         => $libro ? (int) $libro['id'] : null,
-            'fecha_orientativa' => preg_match('/^\d{4}-\d\d-\d\d$/', $fecha) ? $fecha : null,
-        ];
-    }
-
-    /** El punto de partida se fija al empezar, no al apuntarlo en la cola. */
-    public function activarObjetivo(int $id): int
-    {
-        $o = $this->unObjetivo($id);
-        if ($o['estado'] !== 'cola') {
-            throw new InvalidArgumentException('Ese objetivo no está en la cola.');
-        }
-        if ($this->objetivoActivo((int) $o['loop_id'])) {
-            throw new InvalidArgumentException('Ya hay un objetivo en marcha: ciérralo antes.');
-        }
-        $f = ['estado' => 'activo'];
-        if ($o['forma'] === 'nivel' && $o['valor_inicial'] === null) {
-            $f['valor_inicial'] = $this->medir($this->uno((int) $o['loop_id']), $o) ?? 0;
-        }
-        $this->db->table('loop_objetivos')->where('id', $id)->update($f);
-
-        return (int) $o['loop_id'];
-    }
-
-    /** $despues: 'siguiente' (el primero de la cola), 'pausa' o '' (seguir sin objetivo). */
-    public function cerrarObjetivo(int $id, string $como, string $despues = ''): array
-    {
-        $o = $this->unObjetivo($id);
-        if ($o['estado'] !== 'activo') {
-            throw new InvalidArgumentException('Ese objetivo ya no está en marcha.');
-        }
-        $loopId = (int) $o['loop_id'];
-        $this->db->table('loop_objetivos')->where('id', $id)->update([
-            'estado' => $como === 'cumplido' ? 'cumplido' : 'soltado', 'cerrado_at' => date('Y-m-d H:i:s'),
-        ]);
-        $falta = false;
-        if ($despues === 'pausa') {
-            $this->apartar($loopId, 'pausa');
-        } elseif ($despues === 'siguiente') {
-            $sig = $this->db->table('loop_objetivos')->where(['loop_id' => $loopId, 'estado' => 'cola'])->orderBy('orden')->orderBy('id')->get(1)->getRow('id');
-            $sig ? $this->activarObjetivo((int) $sig) : $falta = true;
-        }
-
-        return ['loop' => $loopId, 'falta' => $falta];
-    }
-
-    /** Dos semanas más, contadas desde hoy si la fecha ya pasó. */
-    public function ampliar(int $id): int
-    {
-        $o     = $this->unObjetivo($id);
-        $desde = max(date('Y-m-d'), (string) $o['fecha_orientativa']);
-        $this->db->table('loop_objetivos')->where('id', $id)->update(['fecha_orientativa' => date('Y-m-d', strtotime($desde . ' +14 days'))]);
-
-        return (int) $o['loop_id'];
-    }
-
-    public function borrarObjetivo(int $id): int
-    {
-        $o = $this->unObjetivo($id);
-        if ($o['estado'] !== 'cola') {
-            throw new InvalidArgumentException('Solo se quitan los que esperan en la cola.');
-        }
-        $this->db->table('loop_objetivos')->where('id', $id)->delete();
-
-        return (int) $o['loop_id'];
-    }
-
-    private function objetivoActivo(int $loopId, ?string $forma = null): ?array
-    {
-        $q = $this->db->table('loop_objetivos')->where(['loop_id' => $loopId, 'estado' => 'activo']);
-        if ($forma) {
-            $q->where('forma', $forma);
-        }
-
-        return $q->get(1)->getRowArray();
-    }
-
-    private function unObjetivo(int $id): array
-    {
-        return $this->db->table('loop_objetivos')->where('id', $id)->get()->getRowArray()
-            ?? throw new InvalidArgumentException('Ese objetivo ya no existe.');
+        return (int) $t['loop_id'];
     }
 
     // ---------------------------------------------------------------- utilidades
 
-    /** @return int[] */
-    public static function ids(?string $lista): array
+    private static function nombre(string $n): string
     {
-        return array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $lista)))));
+        return mb_substr(trim($n), 0, 150) ?: throw new InvalidArgumentException('Ponle un nombre.');
+    }
+
+    /** @return array{0: ?string, 1: string} fuente válida (o null) y la unidad que le toca */
+    private function fuente(string $fuente, string $unidad): array
+    {
+        if (isset(self::FUENTES[$fuente])) {
+            return [$fuente, self::FUENTES[$fuente]['unidad']];
+        }
+        if (preg_match('/^journal:(\d+)$/', $fuente, $m) && $this->db->table('tasks')->where('id', $m[1])->countAllResults()) {
+            return ['journal:' . (int) $m[1], self::HORAS];
+        }
+        if ($fuente !== '') {
+            throw new InvalidArgumentException('Eso con lo que lo quieres conectar ya no existe.');
+        }
+
+        return [null, self::unidad($unidad)];
+    }
+
+    private static function unidad(string $u): string
+    {
+        return mb_strtolower(mb_substr(trim($u), 0, 30)) ?: throw new InvalidArgumentException('Di en qué se cuenta.');
+    }
+
+    private static function quedan(string $q, string $unidad): ?int
+    {
+        $q = str_replace(',', '.', trim($q));
+        if ($q === '') {
+            return null;
+        }
+        if ($unidad === self::HORAS && preg_match('/^(\d{1,6}):([0-5]\d)$/', $q, $m)) {
+            return (int) $m[1] * 60 + (int) $m[2];
+        }
+        if (! is_numeric($q) || $q < 0 || $q > 1000000) {
+            throw new InvalidArgumentException('Lo que queda tiene que ser un número.');
+        }
+
+        return (int) round((float) $q * ($unidad === self::HORAS ? 60 : 1));
+    }
+
+    /** «24 h 50 min», «1 vez», «1.200 enlaces». */
+    public static function cuanto(int $n, string $unidad): string
+    {
+        if ($unidad === self::HORAS) {
+            $h = intdiv($n, 60);
+            $m = $n % 60;
+
+            return $h ? number_format($h, 0, ',', '.') . ' h' . ($m ? ' ' . $m . ' min' : '') : $m . ' min';
+        }
+
+        return number_format($n, 0, ',', '.') . ' ' . ($n === 1 ? self::singular($unidad) : $unidad);
+    }
+
+    public static function singular(string $u): string
+    {
+        return match (true) {
+            $u === 'veces'            => 'vez',
+            str_ends_with($u, 'iones') => mb_substr($u, 0, -5) . 'ión',
+            default                    => preg_replace('/s$/u', '', $u),
+        };
     }
 
     /** Días de calendario, no de 24 h: lo de anoche fue ayer. */
     public static function dias(string $fecha): int
     {
-        return $fecha === '' ? 0 : max(0, (int) (new \DateTime(substr($fecha, 0, 10)))->diff(new \DateTime('today'))->format('%r%a'));
+        return max(0, (int) (new \DateTime(substr($fecha, 0, 10)))->diff(new \DateTime('today'))->format('%r%a'));
     }
 
     public static function hace(int $dias): string
     {
         return $dias === 0 ? 'hoy' : ($dias === 1 ? 'ayer' : 'hace ' . $dias . ' días');
-    }
-
-    public static function num(?int $n, int $div = 1): string
-    {
-        $v = (int) $n / $div;
-
-        return number_format($v, fmod($v, 1.0) ? 1 : 0, ',', '.');
     }
 }

@@ -32,4 +32,21 @@ final class SiloMediaTest extends CIUnitTestCase
         $this->assertNull($m->ruta('7', 'no-esta.jpg', 'foto'));
         $this->assertNull($m->ruta('7', 'a..b.jpg', 'otro'));
     }
+
+    public function testOrdenaPorFechaYSinFechaAlFinal(): void
+    {
+        $d = sys_get_temp_dir() . '/silomedia' . uniqid();
+        mkdir($d . '/fotos/7', 0777, true);
+        foreach (['a', 'b', 'c'] as $n) {
+            file_put_contents("{$d}/fotos/7/{$n}.jpg.avif", 'x');
+        }
+        file_put_contents($d . '/fotos/7/indice.json', '{"b.jpg":{"w":4,"h":3,"f":"2020-01-02T10:00"},"c.jpg":{"w":3,"h":4,"f":"2020-01-01"}}   ');
+        $ficheros = array_map(static fn ($n, $i) => ['id' => $i, 'nombre' => $n . '.jpg', 'tipo' => 'foto'], ['a', 'b', 'c'], [1, 2, 3]);
+
+        $r = (new SiloMedia($d . '/fotos', $d . '/videos'))->deLaPieza('7', $ficheros);
+
+        $this->assertSame([3, 2, 1], array_column($r, 'id'));
+        $this->assertSame([3, 4], [$r[0]['w'], $r[0]['h']]);
+        $this->assertNull($r[2]['fecha']);
+    }
 }

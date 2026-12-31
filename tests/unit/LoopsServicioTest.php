@@ -8,22 +8,44 @@ use CodeIgniter\Test\CIUnitTestCase;
  */
 final class LoopsServicioTest extends CIUnitTestCase
 {
-    public function testElCalorSigueAlRitmo(): void
+    private static function t(int ...$n): array
     {
-        $this->assertSame('caliente', LoopsServicio::calor(3, 7));
-        $this->assertSame('tibio', LoopsServicio::calor(4, 7));
-        $this->assertSame('tibio', LoopsServicio::calor(7, 7));
-        $this->assertSame('frio', LoopsServicio::calor(8, 7));
+        return array_map(static fn ($c) => ['cantidad' => $c, 'fecha' => '2026-01-01'], $n);
     }
 
-    public function testElProgresoValeHaciaArribaYHaciaAbajo(): void
+    public function testLosHitosSiguenLasCifrasRedondas(): void
     {
-        $this->assertSame(['actual' => 440, 'llegado' => false, 'pct' => 50], LoopsServicio::avance(580, 300, 440, false));
-        $this->assertSame(['actual' => 1490, 'llegado' => false, 'pct' => 49], LoopsServicio::avance(0, 3000, 1490, true));
-        // Si el pozo se llena más que al empezar, cero, no negativo.
-        $this->assertSame(0, LoopsServicio::avance(580, 300, 600, false)['pct']);
-        // Meta ya superada al empezar.
-        $this->assertTrue(LoopsServicio::avance(280, 300, 280, false)['llegado']);
+        $h = LoopsServicio::hitos(self::t(2600), false);
+        $this->assertSame([1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500], array_column($h['hechos'], 'valor'));
+        $this->assertSame(5000, $h['siguiente']);
+
+        $h = LoopsServicio::hitos([], false);
+        $this->assertSame([0, 1, 0], [$h['total'], $h['siguiente'], $h['pct']]);
+    }
+
+    public function testEnHorasLosHitosSonHorasEnteras(): void
+    {
+        $h = LoopsServicio::hitos(self::t(1490), true);
+        $this->assertSame(1500, $h['siguiente']);
+        $this->assertSame(98, $h['pct']);
+        $this->assertCount(4, LoopsServicio::hitos(self::t(1490, 10), true)['hechos']);
+    }
+
+    public function testSeLeeComoSeDice(): void
+    {
+        $this->assertSame('24 h 50 min', LoopsServicio::cuanto(1490, 'horas'));
+        $this->assertSame('25 h', LoopsServicio::cuanto(1500, 'horas'));
+        $this->assertSame('0 min', LoopsServicio::cuanto(0, 'horas'));
+        $this->assertSame('1 vez', LoopsServicio::cuanto(1, 'veces'));
+        $this->assertSame('1 sesión', LoopsServicio::cuanto(1, 'sesiones'));
+        $this->assertSame('1.200 correos', LoopsServicio::cuanto(1200, 'correos'));
+    }
+
+    public function testLoQueQuedaSeEscribeEnHoras(): void
+    {
+        $q = $this->getPrivateMethodInvoker(LoopsServicio::class, 'quedan');
+        $this->assertSame([1510, 1530, 3000, null], [$q('25:10', 'horas'), $q('25,5', 'horas'), $q('50', 'horas'), $q('', 'horas')]);
+        $this->assertSame(340, $q('340', 'correos'));
     }
 
     public function testLosDiasSonDeCalendario(): void
