@@ -1308,7 +1308,11 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
     // modal intermedio, fase 55) — es la única pantalla de la bitácora desde
     // la fase 50 (se quitó la versión imprimible: solo la editable).
     $routes->GET('placa/(:num)/bitacora/editar', 'Web::bitacoraEditar/$1');
+    // Dejar la placa (o crearla) como dice el proyecto .ctp de Chitubox.
+    $routes->GET('placas/chitubox', 'Web::placaChitubox');
+    $routes->POST('placas/chitubox', 'Web::placasPonerChitubox');
     $routes->GET('placa/(:num)/chitubox', 'Web::placaChitubox/$1');
+    $routes->POST('placa/(:num)/chitubox/deshacer', 'Web::placaDeshacerChitubox/$1');
     $routes->GET('placa/(:num)/bitacora/dual', 'Web::bitacoraDual/$1');
     $routes->POST('placa/(:num)/bitacora', 'Web::bitacoraGuardar/$1');
     $routes->GET('placa/(:num)/enviar', 'Web::placaEnviarForm/$1');

@@ -2287,14 +2287,14 @@ class Web extends BaseController
      * Son valores de partida, no un registro de lo que pasó: se sobreescriben
      * en cuanto se toca la bitácora.
      */
-    private function herenciaDeLaPlacaAnterior(): array
+    private function herenciaDeLaPlacaAnterior(bool $delCarrito = true): array
     {
         $ultima = $this->placaModel->orderBy('creado_en', 'DESC')->orderBy('id', 'DESC')->first();
         if (!$ultima) {
             return [];
         }
 
-        $origenId = (int) session(self::SESION_CARRITO_ORIGEN);
+        $origenId = $delCarrito ? (int) session(self::SESION_CARRITO_ORIGEN) : 0;
         $modelo = $origenId ? ($this->placaModel->find($origenId) ?? $ultima) : $ultima;
 
         return array_filter([
@@ -3119,21 +3119,27 @@ class Web extends BaseController
         return view(session('piezas_bitacora_nueva') !== false ? 'piezas/bitacora_nueva' : 'piezas/bitacora_editar', $this->datosDeLaBitacora($placa) + ['vecinas' => $this->vecinasDePlaca($placa)]);
     }
 
-    /** Lo apuntado en esta placa y en las vecinas, para compararlo en el navegador con un .ctp de Chitubox. Solo lee. */
-    public function placaChitubox(int $id)
+    /**
+     * Lo apuntado en esta placa y en las vecinas, para que el navegador lo
+     * cruce con un .ctp de Chitubox. Solo lee. Sin placa (desde el listado),
+     * las últimas, o las cercanas a ?cerca= si el fichero trae número.
+     */
+    public function placaChitubox(int $id = 0)
     {
-        if (!$this->placaModel->find($id)) {
+        if ($id && !$this->placaModel->find($id)) {
             return $this->response->setStatusCode(404)->setJSON(['ok' => false]);
         }
 
-        $placas = [];
-        $vecinas = $this->placaModel->select('id, nombre, inventario_sincronizado_en')
-            ->orderBy('ABS(CAST(id AS SIGNED) - ' . $id . ')', '', false)->findAll(15);
+        $placas  = [];
+        $cerca   = $id ?: ((int) $this->request->getGet('cerca') ?: 4294967295);
+        $vecinas = $this->placaModel->select('id, nombre, impresa_en, inventario_sincronizado_en')
+            ->orderBy('ABS(CAST(id AS SIGNED) - ' . $cerca . ')', '', false)->findAll(15);
         foreach ($vecinas as $p) {
             $placas[(int) $p['id']] = [
                 'id'     => (int) $p['id'],
                 'nombre' => $p['nombre'],
                 'alta'   => $p['inventario_sincronizado_en'] !== null,
+                'impresa' => $p['impresa_en'] !== null,
                 'lineas' => [],
             ];
         }
@@ -3153,14 +3159,14 @@ class Web extends BaseController
             return array_values(array_unique($sal));
         };
 
-        $lineas = $this->placaVersionModel->select('piezas_placas_versiones.placa_id, piezas_placas_versiones.cantidad, ve.variante_id')
+        $lineas = $this->placaVersionModel->select('piezas_placas_versiones.placa_id, piezas_placas_versiones.cantidad, ve.variante_id, ve.numero')
             ->join('piezas_versiones ve', 've.id = piezas_placas_versiones.version_id')
-            ->whereIn('piezas_placas_versiones.placa_id', array_keys($placas))->findAll();
+            ->whereIn('piezas_placas_versiones.placa_id', array_keys($placas) ?: [0])->findAll();
         $usadas = [];
         foreach ($lineas as $l) {
             $vid  = (int) $l['variante_id'];
             $comp = $componentes($vid);
-            $placas[(int) $l['placa_id']]['lineas'][] = ['variante_id' => $vid, 'cantidad' => (int) $l['cantidad'], 'componentes' => $comp];
+            $placas[(int) $l['placa_id']]['lineas'][] = ['variante_id' => $vid, 'version' => (int) $l['numero'], 'cantidad' => (int) $l['cantidad'], 'componentes' => $comp];
             array_push($usadas, $vid, ...$comp);
         }
 
@@ -3168,6 +3174,11 @@ class Web extends BaseController
             ->join('piezas_familias f', 'f.id = piezas_variantes.familia_id')
             ->groupStart()->groupStart()->where('piezas_variantes.borrado_en', null)->where('f.borrado_en', null)->groupEnd()
             ->orWhereIn('piezas_variantes.id', $usadas ?: [0])->groupEnd()->findAll();
+
+        $numeros = [];
+        foreach ($this->versionModel->select('variante_id, numero')->findAll() as $ve) {
+            $numeros[(int) $ve['variante_id']][] = (int) $ve['numero'];
+        }
 
         $fotos = [];
         foreach ($this->renderModel->select('id, variante_id, hash_imagen')->where('version_id IS NOT NULL', null, false)
@@ -3179,8 +3190,75 @@ class Web extends BaseController
             'ok'       => true,
             'placa_id' => $id,
             'placas'   => array_values($placas),
-            'catalogo' => array_map(static fn (array $v) => ['id' => (int) $v['id'], 'foto' => $fotos[(int) $v['id']] ?? null] + $v, $catalogo),
+            'catalogo' => array_map(static fn (array $v) => [
+                'id' => (int) $v['id'], 'foto' => $fotos[(int) $v['id']] ?? null, 'versiones' => $numeros[(int) $v['id']] ?? [],
+            ] + $v, $catalogo),
         ]);
+    }
+
+    /**
+     * Deja una o dos placas (proyecto doble) como dice el .ctp, que ya viene
+     * leído del navegador. id 0 = placa nueva. Si ya estaba dada de alta, su
+     * stock se recuadra, igual que al corregirla a mano.
+     */
+    public function placasPonerChitubox()
+    {
+        $pedidas = json_decode((string) $this->request->getPost('placas'), true);
+        if (!is_array($pedidas) || $pedidas === [] || count($pedidas) > 2) {
+            return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'mensaje' => 'No ha llegado ninguna placa.']);
+        }
+        foreach ($pedidas as $p) {
+            if (!empty($p['id']) ? !$this->placaModel->find((int) $p['id']) : empty($p['lineas'])) {
+                return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'mensaje' => 'Esa placa ya no existe, o no lleva ninguna pieza que conozca.']);
+            }
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+        $fichero    = new \App\Services\PiezaPlacaFichero();
+        $inventario = new PiezaInventario();
+        $hechas     = [];
+        foreach ($pedidas as $p) {
+            $id    = (int) ($p['id'] ?? 0);
+            $nueva = !$id;
+            if ($nueva) {
+                $nombre    = trim((string) ($p['nombre'] ?? '')) ?: 'Placa ' . date('d/m/Y H:i');
+                $impresora = preg_match('/\b(OLD|NEW)\b/', $nombre, $m) ? $m[1] : null;
+                $id        = (int) $this->placaModel->insert(
+                    ['nombre' => mb_substr($nombre, 0, 150), 'impresora' => $impresora] + $this->herenciaDeLaPlacaAnterior(false), true);
+                $this->placaModel->update($id, ['nombre' => $this->nombreConImpresora($id, $nombre, $impresora)]);
+            }
+            $antes = $inventario->variantesDePlaca($id);
+            $hecho = $fichero->poner($id, (array) ($p['lineas'] ?? []), (array) ($p['quitar'] ?? []));
+            $inventario->resincronizarSiDadaDeAlta($id, $antes);
+            $hechas[] = $hecho + ['id' => $id, 'nueva' => $nueva, 'nombre' => $this->placaModel->find($id)['nombre']];
+        }
+        $db->transComplete();
+        if (!$db->transStatus()) {
+            return $this->response->setStatusCode(500)->setJSON(['ok' => false, 'mensaje' => 'No se ha podido guardar. No ha cambiado nada.']);
+        }
+
+        return $this->response->setJSON(['ok' => true, 'placas' => $hechas]);
+    }
+
+    /** Vuelve a las líneas que tenía la placa antes de ponerla como el fichero. */
+    public function placaDeshacerChitubox(int $id)
+    {
+        $foto = json_decode((string) $this->request->getPost('antes'), true);
+        if (!$this->placaModel->find($id) || !is_array($foto)) {
+            return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'mensaje' => 'No se ha podido deshacer.']);
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+        $inventario = new PiezaInventario();
+        $antes      = $inventario->variantesDePlaca($id);
+        (new \App\Services\PiezaPlacaFichero())->restaurar($id, $foto);
+        $inventario->resincronizarSiDadaDeAlta($id, $antes);
+        $db->transComplete();
+
+        return $this->response->setStatusCode($db->transStatus() ? 200 : 500)
+            ->setJSON(['ok' => $db->transStatus(), 'mensaje' => 'No se ha podido deshacer.']);
     }
 
     public function bitacoraDual(int $id)

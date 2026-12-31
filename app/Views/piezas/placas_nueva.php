@@ -4,6 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
+<link rel="stylesheet" href="<?= base_url('assets/css/piezas-bitacora.css') ?>?v=12">
 <link rel="stylesheet" href="<?= base_url('assets/css/piezas-placas.css') ?>?v=9">
 <?php
     $meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -156,6 +157,7 @@
     <div class="fv-top">
         <nav class="fv-crumbs"><a href="<?= site_url('piezas') ?>">Piezas</a><i class="bi bi-chevron-right"></i><span>Placas</span></nav>
         <div class="fv-acciones">
+            <label class="fv-gbtn on bt-chi-b" title="Elige el proyecto .ctp: crea la placa con las piezas, copias y versiones que lleva."><i class="bi bi-layers"></i> Nueva desde Chitubox<input type="file" accept=".ctp" data-chitubox-fichero></label>
             <a href="<?= site_url('piezas/informe-impresas') ?>" class="fv-gbtn"><i class="bi bi-send"></i> Informe</a>
             <a href="<?= site_url('piezas/galeria') ?>" class="fv-gbtn"><i class="bi bi-grid-3x3-gap"></i> Galería</a>
             <a href="<?= site_url('piezas/pedidos') ?>" class="fv-gbtn"><i class="bi bi-cart-check"></i> Pedidos</a>
@@ -182,6 +184,10 @@
     <?php if (session('error')): ?>
         <div class="fv-flash fv-flash-err"><i class="bi bi-exclamation-triangle"></i> <?= esc(session('error')) ?></div>
     <?php endif; ?>
+
+    <div class="bt-chi" data-chitubox data-url="<?= site_url('piezas/placas/chitubox') ?>" data-placa="0"
+                    data-url-poner="<?= site_url('piezas/placas/chitubox') ?>" data-url-placa="<?= site_url('piezas/placa/0/bitacora/editar') ?>"
+                    data-csrf-name="<?= csrf_token() ?>" data-csrf-hash="<?= csrf_hash() ?>" aria-live="polite" hidden></div>
 
     <?php if (!$hayPlacas): ?>
         <p class="fv-vacio">Todavía no hay ninguna placa. En cuanto guardes o descargues alguna desde la galería, aparecerá aquí.</p>
@@ -513,6 +519,7 @@
     <?php endif; ?>
 </div>
 
+<script src="<?= base_url('assets/js/piezas-chitubox.js') ?>?v=5"></script>
 <script>
 (function () {
     var raiz = document.getElementById('pl');

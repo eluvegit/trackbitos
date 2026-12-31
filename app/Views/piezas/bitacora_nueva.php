@@ -374,14 +374,17 @@ if (window.top !== window.self) {
                 <div class="fv-ph">
                     <h3>Qué lleva</h3>
                     <span class="cuenta"><?= count($piezas) ?> piezas · <span data-total-copias><?= $copias ?></span> copias</span>
-                    <label class="fv-gbtn der bt-chi-b" title="Elige el proyecto .ctp: compara sus piezas y copias con las de esta placa. No cambia nada."><i class="bi bi-layers"></i> Comparar con Chitubox<input type="file" accept=".ctp" data-chitubox-fichero></label>
+                    <label class="fv-gbtn der bt-chi-b" title="Elige el proyecto .ctp: añade lo que falte y corrige piezas, copias y versiones según lo que hay de verdad en la placa. Se puede deshacer."><i class="bi bi-layers"></i> Rellenar desde Chitubox<input type="file" accept=".ctp" data-chitubox-fichero></label>
                     <?php if (!empty($versionesNuevas)): ?>
                         <button type="button" class="fv-gbtn on solo-antes" data-actualizar-versiones title="Pasa todas las piezas de esta placa a su última versión para imprimir"><i class="bi bi-arrow-up-circle"></i> Actualizar todas (<?= count($versionesNuevas) ?>)</button>
                     <?php endif; ?>
                 </div>
-                <div class="bt-chi" data-chitubox data-url="<?= site_url('piezas/placa/' . $idPlaca . '/chitubox') ?>" aria-live="polite" hidden></div>
+                <div class="bt-chi" data-chitubox data-url="<?= site_url('piezas/placa/' . $idPlaca . '/chitubox') ?>" data-url-deshacer="<?= site_url('piezas/placa/' . $idPlaca . '/chitubox/deshacer') ?>"
+                    data-placa="<?= $idPlaca ?>"
+                    data-url-poner="<?= site_url('piezas/placas/chitubox') ?>" data-url-placa="<?= site_url('piezas/placa/0/bitacora/editar') ?>"
+                    data-csrf-name="<?= csrf_token() ?>" data-csrf-hash="<?= csrf_hash() ?>" aria-live="polite" hidden></div>
                 <?php if (empty($piezas)): ?>
-                    <p class="fv-vacio">Ninguna de esas versiones existe ya.</p>
+                    <p class="fv-vacio">Esta placa no lleva piezas todavía. Rellénala desde Chitubox o añádelas a mano.</p>
                 <?php else: ?>
                     <div class="bt-pz">
                         <div class="bt-pz-h"><span></span><span>Pieza</span><span class="c">Copias</span><span class="c solo-despues">Fallidas</span><span class="c solo-despues">Serv.</span><span></span></div>
@@ -503,7 +506,7 @@ if (window.top !== window.self) {
 
 <?= view('piezas/_visor_atras') ?>
 <?= view('piezas/_bitacora_nueva_js', ['idPlaca' => $idPlaca, 'idForm' => $idForm]) ?>
-<script src="<?= base_url('assets/js/piezas-chitubox.js') ?>?v=2"></script>
+<script src="<?= base_url('assets/js/piezas-chitubox.js') ?>?v=5"></script>
 
 <style>
     .bt-partes { margin-top: .3rem; font-size: .85rem; }
