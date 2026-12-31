@@ -5,29 +5,26 @@ namespace App\Database\Migrations;
 use CodeIgniter\Database\Migration;
 
 /**
- * Capacidad REAL de cada USB, medida por el agente, 2026-12-12: un
- * «64 GB» de caja deja ~61,9 GB útiles, y el reparto de Nivel 2/3 llenaba
- * hasta la cifra tecleada a mano → no cabía al copiar.
- *   · silo_unidades.capacidad_medida_en — primera versión; el mismo día
- *     pasó a llamarse `vinculada_en` (2026-12-12-000002), cuando el alta de
- *     un USB pasó a ser vincular su disco (`silo --alta`). Este fichero se
- *     queda como se ejecutó en producción.
+ * Alta de USB = acto físico (2026-12-12): `silo --alta` con el disco
+ * conectado crea la unidad (o vincula una ya existente), mide su capacidad
+ * real y le escribe su `.silo_unit.json`.
+ *   · silo_unidades.vinculada_en — cuándo se vinculó y midió su disco
+ *     físico; `capacidad_bytes` es entonces su capacidad útil (total menos
+ *     una reserva), no la cifra de la caja (un «64 GB» deja ~62). NULL =
+ *     unidad sin disco: no entra en el reparto de Nivel 2/3 ni en
+ *     `silo --copiar`.
  */
 class AddCapacidadMedidaASiloUnidades extends Migration
 {
     public function up()
     {
-        if (!$this->db->fieldExists('capacidad_medida_en', 'silo_unidades') && !$this->db->fieldExists('vinculada_en', 'silo_unidades')) {
-            $this->forge->addColumn('silo_unidades', [
-                'capacidad_medida_en' => ['type' => 'DATETIME', 'null' => true, 'after' => 'capacidad_bytes'],
-            ]);
-        }
+        $this->forge->addColumn('silo_unidades', [
+            'vinculada_en' => ['type' => 'DATETIME', 'null' => true, 'after' => 'capacidad_bytes'],
+        ]);
     }
 
     public function down()
     {
-        if ($this->db->fieldExists('capacidad_medida_en', 'silo_unidades')) {
-            $this->forge->dropColumn('silo_unidades', 'capacidad_medida_en');
-        }
+        $this->forge->dropColumn('silo_unidades', 'vinculada_en');
     }
 }
