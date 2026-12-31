@@ -14,6 +14,7 @@ use App\Models\SiloUnidadBucketModel;
 use App\Models\SiloUnidadModel;
 use App\Models\SiloVocabularioModel;
 use App\Services\SiloCopiaService;
+use App\Services\SiloMedia;
 use App\Services\SiloPropagacionService;
 use App\Services\SiloService;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -394,16 +395,73 @@ class Web extends BaseController
         }
         unset($t);
 
+        $ficheros = $this->ficheroModel->deLaPieza($id);
+
         return view('silo/show', [
             'pieza'         => $pieza,
+            'media'         => (new SiloMedia())->deLaPieza((string) $pieza['id_negocio'], $ficheros),
             'atributos'     => $this->atributoModel->deLaPieza($id),
             'ubicaciones'   => $this->ubicacionModel->deLaPieza($id),
             'reubicaciones' => $reubicaciones,
             'categoria'     => $pieza['categoria_id'] ? $this->vocabularioModel->find($pieza['categoria_id']) : null,
-            'ficheros'      => $this->ficheroModel->deLaPieza($id),
+            'ficheros'      => $ficheros,
             'proxies'       => $this->proxyModel->deLaPieza($id),
             'desde'         => $desde,
         ]);
+    }
+
+    /**
+     * Copia web de un fichero (foto, vídeo o, con ?resumen=1, su resumen).
+     * El vídeo va a trozos (Range): así se puede saltar a cualquier punto y
+     * uno de 1 GB no ocupa el servidor de una sentada.
+     */
+    public function media(int $ficheroId)
+    {
+        $fichero = $this->ficheroModel->find($ficheroId);
+        $pieza   = $fichero ? $this->piezaModel->find($fichero['pieza_id']) : null;
+        $ruta    = $pieza ? (new SiloMedia())->ruta(
+            (string) $pieza['id_negocio'],
+            $fichero['nombre'],
+            $fichero['tipo'],
+            (bool) $this->request->getGet('resumen')
+        ) : null;
+        if ($ruta === null) {
+            throw PageNotFoundException::forPageNotFound('Copia no encontrada');
+        }
+
+        // La galería pide decenas a la vez: sin soltar la sesión irían en fila.
+        session_write_close();
+
+        $total = filesize($ruta);
+        $etag  = '"' . md5($ruta . '|' . $total . '|' . filemtime($ruta)) . '"';
+        $video = $fichero['tipo'] === 'video';
+
+        $this->response
+            ->setHeader('Cache-Control', 'private, max-age=31536000')
+            ->setHeader('ETag', $etag)
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setContentType($video ? 'video/webm' : 'image/avif', '');
+
+        if ($this->request->getHeaderLine('If-None-Match') === $etag) {
+            return $this->response->setStatusCode(304);
+        }
+        if (! $video) {
+            return $this->response->setBody(file_get_contents($ruta));
+        }
+
+        // Sin Range también se contesta a trozos: Chrome siempre lo manda.
+        $rango = SiloMedia::rango($this->request->getHeaderLine('Range') ?: 'bytes=0-', $total)
+            ?? [0, min($total, SiloMedia::TROZO) - 1];
+        if ($rango === false) {
+            return $this->response->setStatusCode(416)->setHeader('Content-Range', "bytes */{$total}");
+        }
+        [$desde, $hasta] = $rango;
+
+        return $this->response
+            ->setStatusCode(206)
+            ->setHeader('Accept-Ranges', 'bytes')
+            ->setHeader('Content-Range', "bytes {$desde}-{$hasta}/{$total}")
+            ->setBody(file_get_contents($ruta, false, null, $desde, $hasta - $desde + 1));
     }
 
     public function edit(int $id)

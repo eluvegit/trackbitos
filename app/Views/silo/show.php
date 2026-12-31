@@ -35,7 +35,9 @@
     <div class="alert alert-success py-2"><?= esc(session('success')) ?></div>
 <?php endif; ?>
 
-<?php if (!empty($proxies)): ?>
+<?php if (!empty($media)): ?>
+    <?= $this->include('silo/_galeria_media') ?>
+<?php elseif (!empty($proxies)): ?>
     <div class="d-flex flex-wrap gap-2 mb-3">
         <?php foreach ($proxies as $p): ?>
             <div class="position-relative" style="width: 160px;">
@@ -161,6 +163,8 @@
 <?php if (empty($ficheros)): ?>
     <p class="text-muted">Sin ficheros registrados todavía.</p>
 <?php else: ?>
+    <details class="mt-3" <?= empty($media) ? 'open' : '' ?>>
+    <summary class="text-muted small mb-2">Lista de ficheros (<?= count($ficheros) ?>)</summary>
     <div class="table-responsive">
         <table class="table table-sm align-middle silo-tabla-control">
             <thead>
@@ -190,6 +194,7 @@
             </tbody>
         </table>
     </div>
+    </details>
 <?php endif; ?>
 
 </div>

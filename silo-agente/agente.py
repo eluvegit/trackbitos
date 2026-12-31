@@ -1927,6 +1927,7 @@ def modo_daemon(config: dict, intervalo: int) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--web", nargs="?", const="convertir", choices=["convertir", "subir", "ver"], help="copias comprimidas para verlas en Trackbitos: convierte lo nuevo; `--web subir` además las sube a Hostinger; `--web ver` solo cuenta lo que falta")
     parser.add_argument("--dry-run", action="store_true", help="escanea y muestra el resultado, no llama a la API de escaneo")
     parser.add_argument("--solo-handshake", action="store_true", help="solo resuelve unidades + tareas pendientes, no escanea disco")
     parser.add_argument("--daemon", action="store_true", help="se queda corriendo, sondeando cada --intervalo segundos; solo escanea cuando la web pide un escaneo (botón en /silo/unidades)")
@@ -1940,6 +1941,11 @@ def main() -> int:
     parser.add_argument("--alta", action="store_true", help="da de alta los discos de copia conectados (USB de nivel 2/3 o espejo): crea la unidad en la web o la vincula a una existente, mide su capacidad real y le escribe su .silo_unit.json")
     parser.add_argument("--purgar", action="store_true", help="con --copiar/--renombrar: borra de la copia las carpetas y ficheros que ya no le tocan (pide escribir BORRAR)")
     args = parser.parse_args()
+
+    if args.web:
+        # Aparte del agente: usa su propio Python (Pillow) y no habla con la API.
+        venv = Path("C:/ServBay/silo-conversion/v/Scripts/python.exe")
+        raise SystemExit(subprocess.run([str(venv), str(Path(__file__).resolve().parent / "copias-web" / "copias.py"), args.web]).returncode)
 
     config = cargar_config()
 

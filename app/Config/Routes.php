@@ -1376,6 +1376,7 @@ $routes->group('silo', ['filter' => 'admin', 'namespace' => 'App\Controllers\Sil
     $routes->POST('unidades/(:num)/solicitar-escaneo', 'Web::solicitarEscaneo/$1');
     $routes->GET('unidades/(:num)', 'Web::verUnidad/$1');
 
+    $routes->GET('media/(:num)', 'Web::media/$1');
     $routes->GET('(:num)', 'Web::show/$1');
     $routes->GET('(:num)/editar', 'Web::edit/$1');
     $routes->POST('(:num)/actualizar', 'Web::update/$1');

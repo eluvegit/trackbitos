@@ -106,3 +106,22 @@ La clave es el **ID de negocio**: en Copia 2/3 las carpetas se llaman
 el Maestro (`silo`) antes de copiar para que la web tenga sus nombres y
 ficheros al día. Las unidades de copia no hace falta ponerlas en
 `config.json` (si están, el escaneo normal las salta).
+
+## Copias para verlas en la web: `silo --web`
+
+Copias comprimidas (fotos AVIF y vídeos AV1, a 720p) que se ven en la ficha
+de cada pieza, `/silo/<id>`. Código en `copias-web/`; resultado en
+`C:\ServBay\silo-fotos` y `C:\ServBay\silo-videos`, como
+`<ID>/<nombre original>.avif|.webm` (más `.resumen.webm`, 1 min, si el vídeo
+pasa de 5 min). Esa ruta es la única relación con el catálogo: no hay tabla.
+
+Al añadir carpetas a `J:\`:
+
+1. `silo` — las mete en el catálogo.
+2. `silo --web subir` — convierte lo nuevo y sube a Hostinger lo que falte.
+
+`silo --web` convierte sin subir y `silo --web ver` solo cuenta. Se puede
+cortar y repetir. En el servidor van a `writable/silo-web/` (fuera de
+`public/`, solo con sesión de admin). De `J:\` solo lee, y no borra copias de
+ficheros que ya no estén: avisa. Las subcarpetas y los DNG, RAF y PSD no se
+convierten: el agente tampoco los cataloga como foto.
