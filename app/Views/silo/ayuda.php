@@ -147,6 +147,7 @@
     <a href="<?= site_url('silo') ?>">Silo</a> / Ayuda
 </div>
 <h1 class="silo-control-titulo">Ayuda del <strong>Silo</strong></h1>
+<p><a class="btn btn-sm silo-btn-accent" href="<?= site_url('silo/ayuda/sesion') ?>"><i class="bi bi-list-ol"></i> Incorporar o cambiar una sesión, paso a paso</a></p>
 
 <div class="ayuda-buscador">
     <div class="position-relative">
@@ -296,7 +297,7 @@
             <ol>
                 <li>Bórrala (o muévela fuera) del Maestro.</li>
                 <li><code>silo</code> → desaparece del catálogo y queda un aviso <i>carpeta desaparecida</i>.</li>
-                <li>En los USB queda como «sobrante»: <code>silo --copiar --purgar</code> la borra (te pide escribir BORRAR).</li>
+                <li>En los USB queda como «sobrante»: <code>silo --copiar A64-1 --purgar</code> la borra (te pide escribir BORRAR). Nombra el USB: si no tiene nada más pendiente, sin nombre no lo pide.</li>
             </ol>
             <div class="ayuda-ojo">Si solo quieres que deje de ingestarse sin borrarla, ponle <code>_</code> delante del nombre (ver <a href="#ignoradas">carpetas ignoradas</a>).</div>
         </article>

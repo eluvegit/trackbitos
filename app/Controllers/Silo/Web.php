@@ -276,6 +276,14 @@ class Web extends BaseController
         return view('silo/ayuda');
     }
 
+    /** Procedimiento: de una sesión en otro disco a verla en la web, y qué repetir si cambia. */
+    public function ayudaSesion()
+    {
+        $max = $this->piezaModel->select('MAX(CAST(id_negocio AS UNSIGNED)) AS id_max', false)->first();
+
+        return view('silo/ayuda_sesion', ['ultimoId' => (int) ($max['id_max'] ?? 0) ?: null]);
+    }
+
     /** "Mi PC": todas las unidades como discos del explorador, para entrar en cada una. */
     public function miPc()
     {
