@@ -239,7 +239,7 @@ class Web extends BaseController
         $tipo  = in_array($tipo, $tipos, true) ? $tipo : null;
 
         $porUnidad = $this->eventoModel->ultimoEscaneoPorUnidad();
-        $unidades  = $porUnidad ? array_column($this->unidadModel->whereIn('id', array_keys($porUnidad))->findAll(), null, 'id') : [];
+        $unidades  = array_column($this->unidadModel->findAll(), null, 'id');
 
         // Un problema del historial está resuelto si ya no salió en el
         // último escaneo de su unidad (cada pasada lo vuelve a registrar
@@ -263,6 +263,7 @@ class Web extends BaseController
             'unidades'        => $unidades,
             'historial'       => $historial,
             'tipo'            => $tipo,
+            'tiposConEventos' => array_column($this->eventoModel->select('tipo')->groupBy('tipo')->findAll(), 'tipo'),
             'idsSinExplicar'  => (new SiloIdService())->sinExplicar(),
             'catalogoMasNuevo' => $this->eventoModel->catalogoMasNuevoRecientes(),
         ]);

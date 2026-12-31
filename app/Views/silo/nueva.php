@@ -1,6 +1,9 @@
 <?= $this->extend('layouts/default') ?>
 <?= $this->section('content') ?>
-<?= $this->include('silo/_estilos_control') ?>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<?php foreach (['ficha-variante.css', 'silo-suave.css'] as $h): ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/' . $h) . '?v=' . @filemtime(FCPATH . 'assets/css/' . $h) ?>">
+<?php endforeach; ?>
 <?php
 /**
  * Preparar una sesión: preguntas de una en una. Sin JS salen todas
@@ -8,114 +11,120 @@
  * SiloIdService::montar(); aquí solo se va enseñando.
  */
 $v       = static fn (string $c): string => esc((string) ($datos[$c] ?? ''), 'attr');
-$fallo   = static fn (string $c): string => isset($errores[$c]) ? '<div class="text-danger small mt-2">' . esc($errores[$c]) . '</div>' : '';
+$fallo   = static fn (string $c): string => isset($errores[$c]) ? '<div class="sv-error" role="alert">' . esc($errores[$c]) . '</div>' : '';
 $tipoF   = $datos['fecha_tipo'] ?? 'dia';
 $fechas  = ['dia' => 'Sé el día', 'mes' => 'Solo el mes', 'anio' => 'Solo el año', 'nada' => 'No lo sé'];
 $contenido = $datos['contenido'] ?? [];
 $accion  = $reserva ? 'silo/nueva/' . $id . '/corregir' : 'silo/nueva';
 $chips   = static function (string $campo, array $lista, int $max): string {
-    $h = '<div class="sn-chips">';
+    $h = '<div class="sv-chips">';
     foreach (array_slice($lista, 0, $max) as $n) {
-        $h .= '<button type="button" class="sn-chip" data-campo="' . $campo . '" data-valor="' . esc($n, 'attr') . '">' . esc($n) . '</button>';
+        $h .= '<button type="button" class="sv-chip" data-campo="' . $campo . '" data-valor="' . esc($n, 'attr') . '">' . esc($n) . '</button>';
     }
 
     return $h . '</div>';
 };
 ?>
-<style>
-    .sn { max-width: 40rem; }
-    .sn fieldset { margin-bottom: 1.5rem; }
-    .sn legend { font-size: 1.35rem; font-weight: 600; margin-bottom: .25rem; }
-    .sn-nota { color: var(--bs-secondary-color); font-size: .9rem; margin-bottom: .9rem; }
-    .sn-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
-    .sn-chip { border: 1px solid var(--bs-border-color); background: transparent; color: var(--bs-body-color); border-radius: 999px; padding: .35rem .85rem; font-size: .88rem; }
-    .sn-chip:hover, .sn-chip.puesto { border-color: var(--silo-accent, #fbbf24); color: var(--bs-emphasis-color); }
-    .sn-chip.puesto { background: rgba(251, 191, 36, .15); }
-    .sn-nombre { font-family: var(--bs-font-monospace); font-size: .85rem; background: var(--bs-tertiary-bg); border-radius: .5rem; padding: .7rem .85rem; overflow-wrap: anywhere; margin-bottom: 1.25rem; }
-    .sn-pie { display: flex; gap: .5rem; align-items: center; }
-    .sn-cuenta { margin-left: auto; font-size: .85rem; color: var(--bs-secondary-color); }
-</style>
 
-<div class="silo-control-breadcrumb">
-    <span class="silo-control-dot"></span>
-    <a href="<?= site_url('silo') ?>">Silo</a> / <?= $reserva ? 'Corregir ' . esc($id) : 'Preparar una sesión' ?>
-</div>
-<h1 class="silo-control-titulo"><?= $reserva ? 'Corregir <strong>' . esc($id) . '</strong>' : 'Preparar una <strong>sesión</strong>' ?></h1>
-
-<form class="sn" id="sn" method="post" action="<?= site_url($accion) ?>" autocomplete="off">
+<form class="fv sv" id="sn" method="post" action="<?= site_url($accion) ?>" autocomplete="off">
     <?= csrf_field() ?>
-    <?php if ($errores): ?><div class="alert alert-danger py-2">Falta algo por corregir.</div><?php endif; ?>
+    <div class="sv-cab">
+        <div class="fv-top">
+            <nav class="fv-crumbs">
+                <a href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i>
+                <?php if ($reserva): ?><a href="<?= site_url('silo/nueva/' . $id) ?>"><?= esc($id) ?></a><i class="bi bi-chevron-right"></i><span class="t1">Corregir</span><?php else: ?><span class="t1">Nueva sesión</span><?php endif; ?>
+            </nav>
+            <div class="fv-acciones"><a class="fv-gbtn" href="<?= site_url('silo/ayuda/sesion') ?>"><i class="bi bi-question-circle"></i>Ayuda</a></div>
+        </div>
+        <h1><?= $reserva ? 'Corregir sesión' : 'Nueva sesión' ?></h1>
+    </div>
 
-    <div class="small text-muted mb-1">La carpeta se llamará</div>
-    <div class="sn-nombre" id="sn-nombre" aria-live="polite"><?= esc($id) ?> …</div>
-
-    <fieldset data-paso <?= isset($errores['fecha']) ? 'data-fallo' : '' ?>>
-        <legend>¿Cuándo fue?</legend>
-        <p class="sn-nota">La fecha de la sesión, no la de hoy.</p>
-        <div class="btn-group flex-wrap mb-3" role="group" aria-label="Qué sabes de la fecha">
+    <div class="sv-cuerpo">
+    <div class="sv-campos">
+    <fieldset data-paso="calendar-event" <?= isset($errores['fecha']) ? 'data-fallo' : '' ?>>
+        <legend><i class="bi bi-calendar-event" aria-hidden="true"></i>¿Cuándo fue?</legend>
+        <p class="sv-nota">La fecha de la sesión, no la de hoy.</p>
+        <div class="sv-chips antes" role="group" aria-label="Qué sabes de la fecha">
             <?php foreach ($fechas as $k => $texto): ?>
                 <input type="radio" class="btn-check" name="fecha_tipo" id="ft-<?= $k ?>" value="<?= $k ?>" <?= $tipoF === $k ? 'checked' : '' ?>>
-                <label class="btn btn-outline-secondary" for="ft-<?= $k ?>"><?= $texto ?></label>
+                <label class="sv-chip" for="ft-<?= $k ?>"><?= $texto ?></label>
             <?php endforeach; ?>
         </div>
-        <input class="form-control" type="date" name="fecha_dia" value="<?= $v('fecha_dia') ?>" aria-label="Día" data-fecha="dia">
-        <input class="form-control" type="month" name="fecha_mes" value="<?= $v('fecha_mes') ?>" placeholder="2026-07" aria-label="Mes" data-fecha="mes">
-        <input class="form-control" type="number" name="fecha_anio" value="<?= $v('fecha_anio') ?>" min="1900" max="<?= date('Y') ?>" placeholder="2019" aria-label="Año" data-fecha="anio">
+        <input class="fv-input" type="date" name="fecha_dia" value="<?= $v('fecha_dia') ?>" aria-label="Día" data-fecha="dia">
+        <input class="fv-input" type="month" name="fecha_mes" value="<?= $v('fecha_mes') ?>" placeholder="2026-07" aria-label="Mes" data-fecha="mes">
+        <input class="fv-input" type="number" name="fecha_anio" value="<?= $v('fecha_anio') ?>" min="1900" max="<?= date('Y') ?>" placeholder="2019" aria-label="Año" data-fecha="anio">
         <?= $fallo('fecha') ?>
     </fieldset>
 
-    <fieldset data-paso data-oblig="categoria" <?= isset($errores['categoria']) ? 'data-fallo' : '' ?>>
-        <legend>¿De qué tipo es?</legend>
-        <p class="sn-nota">Elige una de las que ya usas, o escribe otra.</p>
-        <input class="form-control" name="categoria" value="<?= $v('categoria') ?>" aria-label="Categoría">
-        <div class="small text-warning-emphasis mt-2" id="sn-cat-nueva" hidden>Esta categoría no existe todavía: se creará nueva.</div>
+    <fieldset data-paso="folder2" data-oblig="categoria" <?= isset($errores['categoria']) ? 'data-fallo' : '' ?>>
+        <legend><i class="bi bi-folder2" aria-hidden="true"></i>¿De qué tipo es?</legend>
+        <p class="sv-nota">Elige una de las que ya usas, o escribe otra.</p>
+        <input class="fv-input" name="categoria" value="<?= $v('categoria') ?>" aria-label="Categoría">
+        <div class="sv-aviso" id="sn-cat-nueva" hidden>Esta categoría no existe todavía: se creará nueva.</div>
         <?= $chips('categoria', $usados['categoria'], 30) ?>
         <?= $fallo('categoria') ?>
     </fieldset>
 
-    <fieldset data-paso data-oblig="tema" <?= isset($errores['tema']) ? 'data-fallo' : '' ?>>
-        <legend>¿Qué es?</legend>
-        <p class="sn-nota">Un nombre corto: «Sesión De Danza», «Cumpleaños De Marta».</p>
-        <input class="form-control" name="tema" value="<?= $v('tema') ?>" list="sn-temas" aria-label="Tema">
+    <fieldset data-paso="camera" data-oblig="tema" <?= isset($errores['tema']) ? 'data-fallo' : '' ?>>
+        <legend><i class="bi bi-camera" aria-hidden="true"></i>¿Qué es?</legend>
+        <p class="sv-nota">Un nombre corto: «Sesión De Danza», «Cumpleaños De Marta». Marca también qué lleva.</p>
+        <input class="fv-input" name="tema" value="<?= $v('tema') ?>" list="sn-temas" aria-label="Tema">
         <datalist id="sn-temas"><?php foreach ($usados['tema'] as $n): ?><option value="<?= esc($n, 'attr') ?>"><?php endforeach; ?></datalist>
-        <div class="mt-3">Lleva:</div>
-        <?php foreach (['Fotos', 'Vídeos', 'Montajes'] as $i => $c): ?>
-            <div class="form-check form-check-inline mt-1">
-                <input class="form-check-input" type="checkbox" name="contenido[]" value="<?= $c ?>" id="sn-c<?= $i ?>" <?= in_array($c, $contenido, true) ? 'checked' : '' ?>>
-                <label class="form-check-label" for="sn-c<?= $i ?>"><?= $c ?></label>
-            </div>
-        <?php endforeach; ?>
+        <div class="sv-chips" role="group" aria-label="Qué lleva">
+            <?php foreach (['Fotos', 'Vídeos', 'Montajes'] as $i => $c): ?>
+                <input class="btn-check" type="checkbox" name="contenido[]" value="<?= $c ?>" id="sn-c<?= $i ?>" <?= in_array($c, $contenido, true) ? 'checked' : '' ?>>
+                <label class="sv-chip" for="sn-c<?= $i ?>"><?= $c ?></label>
+            <?php endforeach; ?>
+        </div>
         <?= $fallo('tema') ?>
     </fieldset>
 
-    <fieldset data-paso <?= isset($errores['lugar']) ? 'data-fallo' : '' ?>>
-        <legend>¿Dónde?</legend>
-        <p class="sn-nota">Opcional. Sin comas: «Arte Por Danza (Jerez)».</p>
-        <input class="form-control" name="lugar" value="<?= $v('lugar') ?>" list="sn-lugares" aria-label="Lugar">
+    <fieldset data-paso="geo-alt" <?= isset($errores['lugar']) ? 'data-fallo' : '' ?>>
+        <legend><i class="bi bi-geo-alt" aria-hidden="true"></i>¿Dónde? <small>Opcional</small></legend>
+        <p class="sv-nota">Sin comas: «Arte Por Danza (Jerez)».</p>
+        <input class="fv-input" name="lugar" value="<?= $v('lugar') ?>" list="sn-lugares" aria-label="Lugar">
         <datalist id="sn-lugares"><?php foreach ($usados['lugar'] as $n): ?><option value="<?= esc($n, 'attr') ?>"><?php endforeach; ?></datalist>
-        <?= $chips('lugar', $usados['lugar'], 12) ?>
+        <?= $chips('lugar', $usados['lugar'], 8) ?>
         <?= $fallo('lugar') ?>
     </fieldset>
 
-    <fieldset data-paso <?= isset($errores['personas']) ? 'data-fallo' : '' ?>>
-        <legend>¿Quién sale?</legend>
-        <p class="sn-nota">Opcional. Si son varias personas, sepáralas con comas.</p>
-        <input class="form-control" name="personas" value="<?= $v('personas') ?>" aria-label="Personas">
-        <?= $chips('personas', $usados['persona'], 16) ?>
+    <fieldset data-paso="people" <?= isset($errores['personas']) ? 'data-fallo' : '' ?>>
+        <legend><i class="bi bi-people" aria-hidden="true"></i>¿Quién sale? <small>Opcional</small></legend>
+        <p class="sv-nota">Si son varias personas, sepáralas con comas.</p>
+        <input class="fv-input" name="personas" value="<?= $v('personas') ?>" aria-label="Personas">
+        <?= $chips('personas', $usados['persona'], 10) ?>
         <?= $fallo('personas') ?>
     </fieldset>
 
-    <fieldset data-paso>
-        <legend>¿En qué carpeta está ahora?</legend>
-        <p class="sn-nota">Opcional: si no la pones, te la pedirá el comando. En el Explorador: clic derecho en la carpeta → «Copiar como ruta de acceso».</p>
-        <input class="form-control" name="origen" value="<?= $v('origen') ?>" placeholder="E:\Sesiones\Danza Lucia" aria-label="Carpeta de origen">
+    <fieldset data-paso="hdd">
+        <legend><i class="bi bi-hdd" aria-hidden="true"></i>¿En qué carpeta está ahora? <small>Opcional</small></legend>
+        <p class="sv-nota">Si no la pones, te la pedirá el comando. En el Explorador: clic derecho en la carpeta → «Copiar como ruta de acceso».</p>
+        <input class="fv-input" name="origen" value="<?= $v('origen') ?>" placeholder="E:\Sesiones\Danza Lucia" aria-label="Carpeta de origen">
     </fieldset>
 
-    <div class="sn-pie">
-        <button type="button" class="btn btn-outline-secondary" id="sn-atras" hidden>Atrás</button>
-        <button type="button" class="btn btn-warning" id="sn-sigue" hidden>Siguiente</button>
-        <button type="submit" class="btn btn-warning" id="sn-fin"><?= $reserva ? 'Guardar' : 'Reservar este ID' ?></button>
-        <span class="sn-cuenta" id="sn-cuenta"></span>
+    </div>
+
+    <?php $apartados = [['Cuándo', 'calendar-event'], ['Tipo', 'folder2'], ['Qué es', 'camera'], ['Dónde', 'geo-alt'], ['Quién', 'people'], ['Carpeta', 'hdd']]; ?>
+    <div class="sv-lado sv-ficha" id="sn-lado">
+        <div class="sv-ahorcado" id="sn-nombre" role="group" aria-label="Así se llamará la carpeta">
+            <span class="sv-hueco lleno fijo"><span class="sv-letras"><?php foreach (str_split($id) as $c): ?><i><?= esc($c) ?></i><?php endforeach; ?></span><small><?= $reserva ? 'ID' : 'ID nuevo' ?></small></span>
+            <?php foreach (array_slice($apartados, 0, 5) as $i => [$t]): ?>
+                <?php if ($i > 1): ?><span class="sv-coma" aria-hidden="true">,</span><?php endif; ?>
+                <button type="button" class="sv-hueco" data-ir="<?= $i ?>" data-nombre="<?= $t ?>"><span class="sv-letras" aria-hidden="true"></span><small><?= $t ?></small></button>
+            <?php endforeach; ?>
+        </div>
+        <nav class="sv-tira" id="sn-tira" aria-label="Pasos" hidden>
+            <?php foreach ($apartados as $i => [$t, $icono]): ?>
+                <button type="button" data-ir="<?= $i ?>"><i class="bi bi-<?= $icono ?>"></i><span><?= $t ?></span></button>
+            <?php endforeach; ?>
+        </nav>
+    </div>
+
+    <div class="sv-pie" id="sn-pie">
+        <button type="button" class="fv-btn" id="sn-atras" hidden>Atrás</button>
+        <button type="button" class="fv-btn fv-btn-pri" id="sn-sigue" hidden>Siguiente</button>
+        <button type="submit" class="fv-btn fv-btn-pri" id="sn-fin"><?= $reserva ? 'Guardar' : 'Reservar este ID' ?></button>
+    </div>
     </div>
 </form>
 
@@ -125,23 +134,55 @@ $chips   = static function (string $campo, array $lista, int $max): string {
     const pasos = [...f.querySelectorAll('[data-paso]')];
     const categorias = <?= json_encode(array_map('mb_strtolower', $usados['categoria']), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;
     let n = Math.max(0, pasos.findIndex(p => 'fallo' in p.dataset));
+    const ancho = matchMedia('(min-width: 992px)');
+    const tira = [...$('sn-tira').children], huecos = [...f.querySelectorAll('button.sv-hueco')];
+    const antes = huecos.map(() => '');
     const val = c => f.elements[c].value.trim().replace(/\s+/g, ' ');
     const lista = s => s.split(',').map(x => x.trim()).filter(Boolean);
 
+    // Como en el ahorcado: una raya por letra. Cada palabra va junta para que
+    // el nombre solo salte de línea entre palabras.
+    function pintarHueco(b, letras, previas) {
+        const caja = b.firstElementChild;
+        if (letras === previas) return;
+        let k = 0;
+        caja.replaceChildren(...letras.split(' ').map(palabra => {
+            const w = document.createElement('span');
+            [...palabra].forEach(c => {
+                const l = document.createElement('i');
+                if (c !== '_') { l.textContent = c; if (previas[k] !== c) l.className = 'cae'; }
+                w.append(l);
+                k += c.length;
+            });
+            k++;
+            return w;
+        }));
+    }
     function nombre() {
         const t = f.elements.fecha_tipo.value;
         f.querySelectorAll('[data-fecha]').forEach(i => { i.hidden = i.dataset.fecha !== t; });
         const fecha = t === 'nada' ? 'sinfecha' : val('fecha_' + t).replace(/-/g, '');
         const lleva = [...f.querySelectorAll('[name="contenido[]"]:checked')].map(c => c.value).join(' + ');
-        const campos = [val('categoria'), val('tema') + (lleva ? ' (' + lleva + ')' : ''), val('lugar'), ...lista(val('personas'))];
-        while (campos.length && !campos[campos.length - 1]) campos.pop();
-        $('sn-nombre').textContent = [<?= json_encode($id) ?>, fecha || '¿fecha?', campos.join(', ') || '…'].join(' ');
+        const puesto = [fecha, val('categoria'), val('tema'), val('lugar'), lista(val('personas')).join(', ')];
+        // Rayas de cada hueco: la fecha tiene las suyas justas; el resto, a ojo.
+        const rayas = [{ dia: 8, mes: 6, anio: 4, nada: 8 }[t], 7, 11, 8, 7];
+        huecos.forEach((b, i) => {
+            const v = puesto[i], aqui = i === n;
+            // Lo que falta se ve mientras está vacío o se está escribiendo.
+            let letras = v + '_'.repeat(!v || aqui ? Math.max(0, rayas[i] - v.length) : 0);
+            if (i === 2 && (lleva || !v || aqui)) letras += ' (' + (lleva || '_____') + ')';
+            pintarHueco(b, letras, antes[i]);
+            antes[i] = letras;
+            b.classList.toggle('lleno', !!v);
+            b.setAttribute('aria-label', b.dataset.nombre + ': ' + (v ? v + (i === 2 && lleva ? ' (' + lleva + ')' : '') : 'sin rellenar'));
+        });
+        [...puesto, val('origen')].forEach((v, i) => tira[i].classList.toggle('hecho', !!v));
         $('sn-cat-nueva').hidden = !val('categoria') || categorias.includes(val('categoria').toLowerCase());
-        f.querySelectorAll('.sn-chip').forEach(b => {
+        f.querySelectorAll('.sv-chip[data-campo]').forEach(b => {
             const c = b.dataset.campo, v = b.dataset.valor;
-            const puesto = c === 'personas' ? lista(val(c)).includes(v) : val(c) === v;
-            b.classList.toggle('puesto', puesto);
-            b.setAttribute('aria-pressed', puesto);
+            const si = c === 'personas' ? lista(val(c)).includes(v) : val(c) === v;
+            b.classList.toggle('puesto', si);
+            b.setAttribute('aria-pressed', si);
         });
     }
     function completo(p) {
@@ -151,19 +192,26 @@ $chips   = static function (string $campo, array $lista, int $max): string {
         campo.setCustomValidity(campo.value.trim() ? '' : 'Rellena esto para seguir.');
         return campo.reportValidity();
     }
+    // En pantalla ancha se ve todo a la vez; en el móvil, un paso cada vez.
     function pintar(foco) {
-        pasos.forEach((p, i) => { p.hidden = i !== n; });
-        $('sn-atras').hidden = n === 0;
-        $('sn-sigue').hidden = n === pasos.length - 1;
-        $('sn-fin').hidden = n !== pasos.length - 1;
-        $('sn-cuenta').textContent = (n + 1) + ' de ' + pasos.length;
-        if (foco) { const i = [...pasos[n].querySelectorAll('input:not([type=radio]):not([type=checkbox])')].find(x => !x.hidden); if (i) i.focus(); }
+        const todo = ancho.matches, ultimo = n === pasos.length - 1;
+        pasos.forEach((p, i) => { p.hidden = !todo && i !== n; });
+        todo ? $('sn-lado').append($('sn-pie')) : $('sn-lado').after($('sn-pie'));
+        $('sn-atras').hidden = todo || n === 0;
+        $('sn-sigue').hidden = todo || ultimo;
+        $('sn-fin').hidden = !todo && !ultimo;
+        marcar();
+        if (foco) { const i = [...pasos[n].querySelectorAll('.fv-input')].find(x => !x.hidden) || pasos[n].querySelector(':checked'); if (i) i.focus(); }
+    }
+    function marcar() {
+        nombre();
+        [...tira, ...huecos].forEach(b => { +b.dataset.ir === n ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
     }
     const seguir = () => { if (completo(pasos[n])) { n++; pintar(true); } };
 
     f.addEventListener('input', e => { e.target.setCustomValidity(''); nombre(); });
     f.addEventListener('click', e => {
-        const b = e.target.closest('.sn-chip');
+        const b = e.target.closest('.sv-chip[data-campo]');
         if (!b) return;
         const i = f.elements[b.dataset.campo], v = b.dataset.valor;
         if (b.dataset.campo === 'personas') {
@@ -178,6 +226,17 @@ $chips   = static function (string $campo, array $lista, int $max): string {
     f.addEventListener('keydown', e => {
         if (e.key === 'Enter' && e.target.matches('input') && n < pasos.length - 1) { e.preventDefault(); seguir(); }
     });
+    f.addEventListener('focusin', e => { const i = pasos.indexOf(e.target.closest('[data-paso]')); if (i >= 0 && i !== n) { n = i; marcar(); } });
+    ancho.addEventListener('change', () => pintar(false));
+    $('sn-tira').hidden = false;
+    [...tira, ...huecos].forEach(b => b.addEventListener('click', () => {
+        const i = +b.dataset.ir;
+        if (ancho.matches) { n = i; pintar(true); return; }
+        // Hacia delante solo si lo de en medio está relleno.
+        while (n < i && completo(pasos[n])) { n++; pintar(false); }
+        if (n > i) n = i;
+        pintar(false);
+    }));
     $('sn-sigue').addEventListener('click', seguir);
     $('sn-atras').addEventListener('click', () => { n--; pintar(true); });
     f.addEventListener('submit', e => {
@@ -186,8 +245,7 @@ $chips   = static function (string $campo, array $lista, int $max): string {
         $('sn-fin').disabled = true;   // un doble clic reservaría dos ID
     });
     window.addEventListener('pageshow', () => { $('sn-fin').disabled = false; });
-    nombre();
-    pintar(false);
+    pintar(ancho.matches);
 })();
 </script>
 <?= $this->endSection() ?>

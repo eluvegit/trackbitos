@@ -1,0 +1,107 @@
+/* Ayuda de Silo (silo/ayuda y silo/ayuda/sesion). Se apoya en
+   ficha-variante.css y silo-suave.css. En PC, índice fijo a la izquierda. */
+.sy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.sy > *, .sy-cuerpo { min-width: 0; }
+.sy-indice { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sy-indice::-webkit-scrollbar { display: none; }
+.sy-indice a { flex: none; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 12px; border-radius: 12px; color: var(--fv-text-2); font-size: 13px; font-weight: 500; }
+.sy-indice a:hover { background: var(--fv-hover); color: var(--fv-text); }
+.sy-indice a.on { background: var(--fv-accent-weak); color: #ff9470; }
+.sy-indice i { font-size: 15px; }
+.sy-indice a.sub { display: none; }
+
+.sv.ayuda a:not([class]) { color: var(--fv-accent-hover); text-decoration: underline; text-decoration-color: rgb(255 106 61 / .4); text-underline-offset: 3px; }
+.sv.ayuda a:not([class]):hover { text-decoration-color: currentColor; }
+.sv.ayuda code { font-family: var(--fv-mono); font-size: .9em; color: var(--fv-text); overflow-wrap: anywhere; }
+.sv.ayuda :is(p, li, td, th) { font-size: 14px; line-height: 1.55; }
+.sv.ayuda :is(p, ul, ol) { margin: 0 0 10px; }
+.sv.ayuda :is(ul, ol) { padding-left: 20px; }
+.sv.ayuda li { margin-bottom: 5px; }
+.sv.ayuda li::marker { color: var(--fv-text-2); }
+.sv.ayuda table { width: 100%; border-collapse: collapse; margin-bottom: 10px; color: inherit; }
+.sv.ayuda :is(td, th) { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--fv-border); background: none; color: inherit; vertical-align: top; text-align: left; }
+.sv.ayuda tr:last-child > * { border-bottom: 0; }
+.sv.ayuda thead th { font-size: 12px; font-weight: 500; color: var(--fv-text-2); }
+.sv.ayuda [id] { scroll-margin-top: 24px; }
+
+/* buscador */
+.sy-buscar { position: relative; }
+.sy-buscar > i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--fv-text-2); }
+.sv.ayuda .sy-buscar .fv-input { height: 50px; padding-left: 44px; border-radius: 16px; font-size: 16px; }
+
+/* comandos, ejemplos y notas */
+.ayuda-cmd, .ps-cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 0 8px; padding: 5px 6px 5px 14px; border-radius: 12px; background: var(--fv-inset); }
+.sv.ayuda :is(.ayuda-cmd, .ps-cmd) code { flex: 1; min-width: 0; font-size: 14px; }
+.ayuda-cmd-nota { flex-basis: 100%; padding-bottom: 5px; font-size: 13px; color: var(--fv-text-2); }
+.sv.ayuda :is(.ayuda-copiar, .ps-cmd button) { flex: none; width: 36px; height: 34px; display: grid; place-items: center; border-radius: 9px; color: var(--fv-text-2); }
+.sv.ayuda :is(.ayuda-copiar, .ps-cmd button):hover { background: var(--fv-hover); color: var(--fv-text); }
+.ayuda-ejemplo, .ps-nombre { margin: 0 0 10px; padding: 11px 14px; border-radius: 12px; background: var(--fv-inset); font-family: var(--fv-mono); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ayuda-ojo, .sv.ayuda .ps-ojo { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: rgb(245 165 36 / .09); font-size: 13px; line-height: 1.5; }
+
+/* ---------- silo/ayuda ---------- */
+.ayuda-atajos { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 24px; }
+.ayuda-seccion { margin-bottom: 34px; }
+.sv.ayuda .sy-cuerpo h2 { margin-bottom: 14px; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.ayuda-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.ayuda-ficha { min-width: 0; padding: 18px 20px; border: 1px solid var(--fv-border); border-radius: var(--sv-r); background: var(--fv-panel); }
+.ayuda-ficha:target { border-color: var(--fv-accent); }
+.ayuda-ficha h3 { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 0 12px; margin: 0 0 10px; font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.ayuda-ficha h3 > i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--fv-accent-weak); color: var(--fv-accent); }
+.ayuda-ficha > :last-child { margin-bottom: 0; }
+.sv.ayuda .ayuda-corto { color: var(--fv-text-2); }
+.ayuda-ficha details { margin-top: 8px; padding: 0 14px; border-radius: 12px; background: var(--fv-inset); }
+.ayuda-ficha summary { padding: 9px 0; font-size: 13px; font-weight: 500; color: var(--fv-text-2); cursor: pointer; }
+.ayuda-ficha summary:hover { color: var(--fv-text); }
+.ayuda-flujo { display: grid; gap: 10px; margin: 4px 0 14px; }
+.ayuda-flecha { display: none; }
+.ayuda-paso, .ayuda-nivel { padding: 13px 14px; border-radius: 14px; background: var(--fv-inset); font-size: 13px; line-height: 1.5; color: var(--fv-text-2); }
+.ayuda-paso b, .ayuda-nivel > b:first-child { font-size: 14px; font-weight: 600; color: var(--fv-text); }
+.ayuda-paso > b { display: block; }
+.ayuda-paso-num { font-family: var(--fv-mono); font-weight: 600; color: var(--fv-accent); }
+.ayuda-niveles { display: grid; gap: 10px; }
+.ayuda-sin-resultados { display: none; padding: 40px 0; text-align: center; color: var(--fv-text-2); }
+.ayuda-oculta { display: none !important; }
+
+/* ---------- silo/ayuda/sesion ---------- */
+.sy-cuerpo > section { margin-bottom: 34px; }
+.ps-tres { display: grid; gap: 14px; margin-bottom: 14px; }
+.sv.ayuda .ps-tres .sv-panel { margin: 0; }
+.sv.ayuda .sy-cuerpo .ps-tres h2 { margin-bottom: 10px; font-size: 16px; letter-spacing: -.01em; }
+.sv.ayuda .ps-tres .sv-panel > :last-child { margin-bottom: 0; }
+.ps-plegable > summary { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border: 1px solid var(--fv-border); border-radius: var(--sv-r); background: var(--fv-panel); cursor: pointer; list-style: none; }
+.ps-plegable > summary::-webkit-details-marker { display: none; }
+.sv.ayuda .ps-plegable > summary h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+.ps-plegable > summary small { display: block; font-size: 13px; color: var(--fv-text-2); }
+.ps-plegable > summary:hover, .ps-caso:hover { border-color: rgb(255 106 61 / .4); }
+.ps-plegable[open] > summary { margin-bottom: 20px; }
+.sv.ayuda ol.ps-pasos { list-style: none; margin: 0; padding: 0; }
+.ps-pasos > li { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 16px; padding-bottom: 22px; }
+.ps-pasos > li:not(:last-child)::before { content: ""; position: absolute; left: 19px; top: 38px; bottom: 0; width: 1px; background: var(--fv-border-2); }
+.ps-num { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--fv-accent-weak); color: var(--fv-accent); font-family: var(--fv-mono); font-weight: 600; }
+.ps-paso-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 38px; margin-bottom: 6px; }
+.ps-paso-cab h3 { font-size: 16px; font-weight: 600; }
+.ps-donde { margin-left: auto; font-size: 13px; color: var(--fv-text-2); }
+.ps-bien { display: flex; gap: 9px; padding: 10px 14px; border-radius: 12px; background: rgb(62 207 142 / .08); font-size: 13px; line-height: 1.5; }
+.ps-bien .bi-check2-circle { margin-top: 3px; color: var(--fv-ok); }
+.ps-id { font-family: var(--fv-mono); font-size: 18px; color: var(--fv-accent); }
+.ps-tabla { overflow-x: auto; margin-bottom: 14px; }
+.ps-tabla th { white-space: nowrap; font-weight: 600; }
+.ps-resumen td { white-space: nowrap; }
+.ps-caso { margin-bottom: 8px; border: 1px solid var(--fv-border); border-radius: 18px; background: var(--fv-panel); }
+.ps-caso > summary { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 18px 8px 10px; font-weight: 600; cursor: pointer; list-style: none; }
+.ps-caso > summary::-webkit-details-marker { display: none; }
+.ps-caso > summary > i:first-child { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--fv-accent-weak); color: var(--fv-accent); }
+.sv.ayuda summary .bi-chevron-down { margin-left: auto; color: var(--fv-text-2); transition: transform .15s; }
+.sv.ayuda details[open] > summary > .bi-chevron-down { transform: rotate(180deg); }
+.ps-caso > div { padding: 2px 20px 10px 58px; }
+@media (max-width: 575.98px) { .ps-donde { width: 100%; margin: 0; } .ps-caso > div { padding-left: 18px; } }
+@media (prefers-reduced-motion: reduce) { .sv.ayuda summary .bi-chevron-down { transition: none; } }
+
+@media (min-width: 992px) {
+    .sy { grid-template-columns: 210px minmax(0, 1fr); gap: 32px; align-items: start; }
+    .sy-indice { position: sticky; top: 16px; flex-direction: column; gap: 2px; max-height: calc(100vh - 32px); overflow-y: auto; }
+    .sy-indice a.sub { display: flex; min-height: 30px; padding: 3px 12px 3px 37px; font-weight: 400; }
+    .ayuda-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ayuda-flujo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .ayuda-niveles, .ps-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

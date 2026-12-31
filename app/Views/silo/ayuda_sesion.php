@@ -1,6 +1,9 @@
 <?= $this->extend('layouts/default') ?>
 <?= $this->section('content') ?>
-<?= $this->include('silo/_estilos_control') ?>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<?php foreach (['ficha-variante.css', 'silo-suave.css', 'silo-ayuda.css'] as $h): ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/' . $h) . '?v=' . @filemtime(FCPATH . 'assets/css/' . $h) ?>">
+<?php endforeach; ?>
 <?php
     /*
      * Procedimiento: de una sesión acabada en otro disco a verla en la web, y
@@ -180,89 +183,49 @@
     ];
 ?>
 
-<style>
-    .ps { max-width: 60rem; }
-    .ps p, .ps li, .ps td, .ps th { font-size: .92rem; line-height: 1.55; }
-    .ps p { margin-bottom: .6rem; }
-    .ps ul, .ps ol { padding-left: 1.2rem; margin-bottom: .6rem; }
-    .ps li { margin-bottom: .25rem; }
-    .ps code { color: var(--bs-emphasis-color); word-break: break-word; }
-    .ps section { margin-bottom: 2.5rem; }
-    .ps-intro { color: var(--bs-secondary-color); max-width: 44rem; }
-    .ps-saltos { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 2rem; }
-
-    .ps-pasos { list-style: none; padding: 0 !important; margin: 0; }
-    .ps-pasos > li { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 0 .9rem; margin: 0; padding-bottom: 1.6rem; position: relative; scroll-margin-top: 5rem; }
-    .ps-pasos > li:not(:last-child)::before { content: ''; position: absolute; left: 1.2rem; top: 2.4rem; bottom: 0; width: 1px; background: var(--bs-border-color); }
-    .ps-num { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid var(--silo-accent, #fbbf24); display: grid; place-items: center; font-weight: 700; color: var(--bs-emphasis-color); }
-    .ps-paso-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-height: 2.4rem; margin-bottom: .4rem; }
-    .ps-paso-cab h3 { font-size: 1.05rem; font-weight: 650; margin: 0; }
-    .ps-donde { margin-left: auto; font-size: .78rem; color: var(--bs-secondary-color); white-space: nowrap; }
-    .ps-bien { display: flex; gap: .5rem; font-size: .88rem; padding: .5rem .75rem; border-radius: .5rem; background: var(--bs-tertiary-bg); }
-    .ps-bien i.bi-check2-circle { color: var(--bs-success); }
-    .ps-ojo { border-left: 3px solid var(--silo-accent, #fbbf24); padding-left: .7rem; }
-    .ps-id { font-size: 1.15rem; }
-
-    .ps-cmd { display: flex; align-items: center; background: var(--bs-tertiary-bg); border-radius: .5rem; padding: .2rem .3rem .2rem .8rem; margin-bottom: .5rem; }
-    .ps-cmd code { font-size: .92rem; }
-    .ps-cmd button { margin-left: auto; border: 0; background: transparent; color: var(--bs-secondary-color); min-width: 2.4rem; min-height: 2.2rem; border-radius: .4rem; }
-    .ps-cmd button:hover { color: var(--bs-emphasis-color); }
-    .ps-nombre { font-family: var(--bs-font-monospace); font-size: .85rem; background: var(--bs-tertiary-bg); border-radius: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; overflow-wrap: anywhere; }
-
-    .ps-tabla { overflow-x: auto; margin-bottom: .6rem; }
-    .ps-tabla table { width: 100%; border-collapse: collapse; }
-    .ps-tabla th, .ps-tabla td { padding: .45rem .75rem .45rem 0; border-bottom: 1px solid var(--bs-border-color); vertical-align: top; text-align: left; }
-    .ps-tabla th { white-space: nowrap; font-weight: 600; }
-    .ps-tabla thead th { font-size: .8rem; color: var(--bs-secondary-color); }
-
-    .ps-resumen td { white-space: nowrap; }
-
-    .ps-caso { border: 1px solid var(--bs-border-color); border-radius: .75rem; margin-bottom: .6rem; scroll-margin-top: 5rem; }
-    .ps-caso summary { display: flex; align-items: center; gap: .7rem; padding: .8rem 1rem; cursor: pointer; font-weight: 600; list-style: none; }
-    .ps-caso summary::-webkit-details-marker { display: none; }
-    .ps-caso summary i:first-child { color: var(--silo-accent, #fbbf24); }
-    .ps-caso summary .bi-chevron-down { margin-left: auto; transition: transform .15s; }
-    .ps-caso[open] summary .bi-chevron-down { transform: rotate(180deg); }
-    .ps-caso > div { padding: 0 1rem .6rem; }
-    @media (max-width: 575.98px) { .ps-donde { margin-left: 0; width: 100%; } }
-    @media (prefers-reduced-motion: reduce) { .ps-caso summary .bi-chevron-down { transition: none; } }
-</style>
-
-<div class="silo-control-breadcrumb">
-    <span class="silo-control-dot"></span>
-    <a href="<?= site_url('silo') ?>">Silo</a> / <a href="<?= site_url('silo/ayuda') ?>">Ayuda</a> / Incorporar una sesión
+<div class="fv sv ayuda">
+<div class="sv-cab">
+    <div class="fv-top">
+        <nav class="fv-crumbs"><a class="miga" href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i><a class="miga" href="<?= site_url('silo/ayuda') ?>">Ayuda</a><i class="bi bi-chevron-right"></i><span class="t1">Sesiones</span></nav>
+    </div>
+    <h1>Meter o cambiar una sesión</h1>
 </div>
-<h1 class="silo-control-titulo">Incorporar una <strong>sesión</strong></h1>
 
-<div class="ps">
-    <p class="ps-intro">Tienes una sesión acabada en otro disco y quieres guardarla en Silo y verla en la web. Sirve igual para recuerdos, viajes o encargos.</p>
-    <nav class="ps-saltos" aria-label="Apartados">
-        <a class="btn btn-sm silo-btn-accent" href="#guiado">Es nueva</a>
-        <a class="btn btn-sm silo-btn-ghost" href="#cambios">Ya estaba y la he cambiado</a>
-        <a class="btn btn-sm silo-btn-ghost" href="#fallos">Algo no sale</a>
-    </nav>
-
+<div class="sy">
+<nav class="sy-indice" aria-label="Apartados">
+    <a class="ir" href="#guiado"><i class="bi bi-plus-circle"></i>Es nueva</a>
+    <a class="ir" href="#pasos"><i class="bi bi-list-ol"></i>A mano</a>
+    <a class="ir" href="#cambios"><i class="bi bi-pencil"></i>La he cambiado</a>
+    <?php foreach ($casos as [$id, $titulo]): ?><a class="ir sub" href="#<?= $id ?>"><?= esc($titulo) ?></a><?php endforeach; ?>
+    <a class="ir" href="#fallos"><i class="bi bi-life-preserver"></i>Algo no sale</a>
+</nav>
+<div class="sy-cuerpo ps">
     <section id="guiado">
-        <div class="silo-seccion-header-row">
-            <h2 class="silo-seccion-titulo">Sesión nueva, lo normal</h2>
-            <div class="silo-seccion-linea"></div>
+        <h2>Es nueva</h2>
+        <div class="ps-tres">
+            <div class="sv-panel">
+                <h2><i class="bi bi-folder2-open"></i>1. Déjala lista</h2>
+                <p>En una carpeta del otro disco, <b>todo suelto, sin subcarpetas</b>.</p>
+                <p><a href="#paso-preparar">Qué meter y qué no</a></p>
+            </div>
+            <div class="sv-panel">
+                <h2><i class="bi bi-window"></i>2. Prepárala en la web</h2>
+                <p>Te reserva el ID y monta el nombre de la carpeta.</p>
+                <p><?= $a('silo/nueva', 'Abrir Nueva sesión') ?></p>
+            </div>
+            <div class="sv-panel destaca">
+                <h2><i class="bi bi-terminal"></i>3. Pega el comando</h2>
+                <p>Con el Maestro en <b>J:</b>, en PowerShell. Por ejemplo:</p>
+                <?= $cmd('silo --nueva ' . $siguiente) ?>
+            </div>
         </div>
-        <ol>
-            <li>Deja la sesión en una carpeta del otro disco, <b>todo suelto, sin subcarpetas</b> (<a href="#paso-preparar">detalles</a>).</li>
-            <li>Rellena <?= $a('silo/nueva', 'Preparar una sesión') ?>. Te reserva el ID y monta el nombre.</li>
-            <li>Con el Maestro conectado en <b>J:</b>, pega en PowerShell el comando que te da, por ejemplo:</li>
-        </ol>
-        <?= $cmd('silo --nueva ' . $siguiente) ?>
         <p>Copia la carpeta al Maestro, compara cada fichero con el original, le pone el nombre y la mete en el catálogo. Al final pregunta si la sube a Hostinger y si hace las copias en los USB. Si se corta, repite el mismo comando.</p>
         <p>Sin número, <code>silo --nueva</code> enseña las que tengas preparadas. El original no se toca: bórralo tú cuando se cumpla <a href="#paso-limpiar">esto</a>.</p>
     </section>
 
     <section id="pasos">
-        <div class="silo-seccion-header-row">
-            <h2 class="silo-seccion-titulo">Lo mismo, a mano</h2>
-            <div class="silo-seccion-linea"></div>
-        </div>
-        <p>Por si el comando falla o quieres hacerlo tú. Los pasos 6 a 9 valen también si le dijiste que no a sus preguntas.</p>
+        <details class="ps-plegable">
+        <summary><div><h2>Lo mismo, a mano</h2><small>Los nueve pasos, por si el comando falla. Los pasos 6 a 9 valen también si le dijiste que no a sus preguntas.</small></div><i class="bi bi-chevron-down"></i></summary>
         <ol class="ps-pasos">
             <?php foreach ($pasos as $i => [$id, $titulo, $donde, $html, $bien]): ?>
                 <li id="paso-<?= $id ?>">
@@ -278,13 +241,11 @@
                 </li>
             <?php endforeach; ?>
         </ol>
+        </details>
     </section>
 
     <section id="cambios">
-        <div class="silo-seccion-header-row">
-            <h2 class="silo-seccion-titulo">Ya estaba y la he cambiado</h2>
-            <div class="silo-seccion-linea"></div>
-        </div>
+        <h2>Ya estaba y la he cambiado</h2>
         <p>Los cambios se hacen siempre en la carpeta de <code>J:\</code>, nunca en un USB ni en la web. Si la has retocado en otro disco, lleva primero el resultado a <code>J:\</code>. Después, según el cambio y en este orden:</p>
         <div class="ps-tabla ps-resumen" tabindex="0" role="region" aria-label="Qué ejecutar según el cambio">
             <table>
@@ -303,7 +264,8 @@
         </div>
 
         <label class="visually-hidden" for="ps-q">Buscar un caso</label>
-        <input type="search" class="form-control mb-3" id="ps-q" placeholder="Busca tu caso: retocar, renombrar, vídeo, borrar…" autocomplete="off">
+        <div class="sy-buscar" style="margin-bottom: 12px"><i class="bi bi-search"></i>
+        <input type="search" class="fv-input" id="ps-q" placeholder="Busca tu caso: retocar, renombrar, vídeo, borrar…" autocomplete="off"></div>
         <?php foreach ($casos as [$id, $titulo, $icono, $claves, $html]): ?>
             <details class="ps-caso" id="<?= $id ?>" data-claves="<?= esc($claves, 'attr') ?>">
                 <summary><i class="bi <?= $icono ?>"></i> <?= esc($titulo) ?> <i class="bi bi-chevron-down"></i></summary>
@@ -314,10 +276,7 @@
     </section>
 
     <section id="fallos">
-        <div class="silo-seccion-header-row">
-            <h2 class="silo-seccion-titulo">Algo no sale</h2>
-            <div class="silo-seccion-linea"></div>
-        </div>
+        <h2>Algo no sale</h2>
         <div class="ps-tabla">
             <table>
                 <thead><tr><th>Qué pasa</th><th>Qué hacer</th></tr></thead>
@@ -330,6 +289,8 @@
         </div>
         <p>Para lo demás (USB nuevos, reparto, restaurar), la <?= $a('silo/ayuda', 'ayuda general de Silo') ?>.</p>
     </section>
+</div>
+</div>
 </div>
 
 <script>
@@ -346,6 +307,8 @@
         document.getElementById('ps-vacio').hidden = n > 0;
     }
     function abrir(hash) {
+        const paso = /^#(pasos$|paso-)/.test(hash) && document.querySelector(hash);
+        if (paso) { document.querySelector('.ps-plegable').open = true; paso.scrollIntoView(); return; }
         const c = casos.find(x => '#' + x.id === hash);
         if (!c) return;
         if (c.hidden) { q.value = ''; filtrar(); }
@@ -353,7 +316,7 @@
         c.scrollIntoView();
     }
     q.addEventListener('input', filtrar);
-    document.querySelectorAll('.ps a[href^="#"]').forEach(a => a.addEventListener('click', () => setTimeout(() => abrir(a.hash))));
+    document.querySelectorAll('.sy a[href^="#"]').forEach(a => a.addEventListener('click', () => setTimeout(() => abrir(a.hash))));
     abrir(location.hash);
 
     document.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', async () => {

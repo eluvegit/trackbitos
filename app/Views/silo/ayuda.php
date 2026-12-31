@@ -1,7 +1,10 @@
 <?= $this->extend('layouts/default') ?>
 <?= $this->section('content') ?>
 
-<?= $this->include('silo/_estilos_control') ?>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<?php foreach (['ficha-variante.css', 'silo-suave.css', 'silo-ayuda.css'] as $h): ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/' . $h) . '?v=' . @filemtime(FCPATH . 'assets/css/' . $h) ?>">
+<?php endforeach; ?>
 
 <?php
     // Bloque de comando copiable. $nota es una aclaración corta opcional.
@@ -14,161 +17,33 @@
     $pag = static fn (string $ruta, string $texto): string => '<a href="' . esc(site_url($ruta), 'attr') . '">' . esc($texto) . '</a>';
 ?>
 
-<style>
-    .ayuda-buscador {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        background: var(--bs-body-bg);
-        padding: .75rem 0 .5rem;
-        margin-bottom: 1rem;
-        border-bottom: 1px solid var(--bs-border-color);
-    }
-    .ayuda-buscador .form-control {
-        font-size: 1.05rem;
-        padding: .65rem .9rem .65rem 2.4rem;
-    }
-    .ayuda-buscador .bi-search {
-        position: absolute;
-        left: .85rem;
-        top: 50%;
-        transform: translateY(-50%);
-        color: var(--bs-secondary-color);
-    }
-    .ayuda-atajos { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
-    .ayuda-atajos button {
-        font-size: .75rem;
-        border: 1px solid var(--bs-border-color);
-        background: transparent;
-        color: var(--bs-secondary-color);
-        border-radius: 999px;
-        padding: .1rem .6rem;
-    }
-    .ayuda-atajos button:hover { color: var(--bs-emphasis-color); border-color: var(--bs-emphasis-color); }
-    .ayuda-indice { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .8rem; margin-top: .5rem; }
-    .ayuda-indice a { color: var(--bs-secondary-color); text-decoration: none; }
-    .ayuda-indice a:hover { color: var(--bs-emphasis-color); }
-
-    .ayuda-seccion { margin-bottom: 2.25rem; scroll-margin-top: 8rem; }
-    .ayuda-rejilla {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-        gap: 1rem;
-    }
-    .ayuda-ficha {
-        border: 1px solid var(--bs-border-color);
-        border-radius: .75rem;
-        padding: .9rem 1rem;
-        background: var(--bs-body-bg);
-        scroll-margin-top: 8rem;
-    }
-    .ayuda-ficha:target { border-color: var(--silo-accent, #fbbf24); box-shadow: 0 0 0 .2rem rgba(251, 191, 36, .25); }
-    .ayuda-ficha h3 { font-size: .98rem; font-weight: 650; margin: 0 0 .35rem; display: flex; gap: .45rem; align-items: baseline; }
-    .ayuda-ficha h3 i { color: var(--silo-accent, #fbbf24); }
-    .ayuda-ficha h3 a.ayuda-ancla { margin-left: auto; color: var(--bs-secondary-color); opacity: 0; text-decoration: none; font-size: .8rem; }
-    .ayuda-ficha:hover h3 a.ayuda-ancla { opacity: 1; }
-    .ayuda-corto { font-size: .86rem; color: var(--bs-secondary-color); margin-bottom: .55rem; }
-    .ayuda-ficha ol, .ayuda-ficha ul { padding-left: 1.15rem; margin-bottom: .5rem; font-size: .88rem; }
-    .ayuda-ficha li { margin-bottom: .2rem; }
-    .ayuda-ficha p { font-size: .88rem; margin-bottom: .5rem; }
-    .ayuda-ficha details { font-size: .84rem; margin-top: .4rem; }
-    .ayuda-ficha details summary { color: var(--bs-secondary-color); cursor: pointer; }
-    .ayuda-ficha details[open] summary { margin-bottom: .35rem; }
-    .ayuda-ficha table { font-size: .82rem; margin-bottom: .5rem; }
-
-    .ayuda-cmd {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: .25rem .5rem;
-        background: var(--bs-tertiary-bg);
-        border-radius: .45rem;
-        padding: .3rem .4rem .3rem .65rem;
-        margin: .3rem 0;
-    }
-    .ayuda-cmd code { color: var(--bs-emphasis-color); font-size: .84rem; word-break: break-all; }
-    .ayuda-cmd-nota { flex-basis: 100%; font-size: .76rem; color: var(--bs-secondary-color); }
-    .ayuda-copiar {
-        margin-left: auto;
-        border: 0;
-        background: transparent;
-        color: var(--bs-secondary-color);
-        padding: 0 .3rem;
-    }
-    .ayuda-copiar:hover { color: var(--bs-emphasis-color); }
-
-    .ayuda-ejemplo {
-        font-family: var(--bs-font-monospace);
-        font-size: .8rem;
-        background: var(--bs-tertiary-bg);
-        border-radius: .45rem;
-        padding: .45rem .65rem;
-        margin: .3rem 0 .5rem;
-        white-space: pre-wrap;
-        word-break: break-word;
-    }
-    .ayuda-ojo {
-        font-size: .82rem;
-        border-left: 3px solid var(--silo-accent, #fbbf24);
-        padding: .2rem 0 .2rem .6rem;
-        margin: .45rem 0;
-    }
-
-    .ayuda-flujo { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; margin: .25rem 0 1rem; }
-    .ayuda-paso {
-        flex: 1 1 9rem;
-        border: 1px solid var(--bs-border-color);
-        border-radius: .65rem;
-        padding: .6rem .7rem;
-        font-size: .8rem;
-        position: relative;
-    }
-    .ayuda-paso b { display: block; font-size: .86rem; margin-bottom: .15rem; }
-    .ayuda-paso .ayuda-paso-num {
-        font-family: var(--bs-font-monospace);
-        font-weight: 700;
-        color: var(--silo-accent, #fbbf24);
-        font-size: .72rem;
-    }
-    .ayuda-paso code { font-size: .75rem; }
-    .ayuda-flecha { align-self: center; color: var(--bs-secondary-color); }
-    @media (max-width: 575.98px) { .ayuda-flecha { display: none; } }
-
-    .ayuda-niveles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .6rem; }
-    .ayuda-nivel { border-radius: .6rem; padding: .6rem .75rem; border: 1px solid var(--bs-border-color); font-size: .82rem; }
-    .ayuda-nivel b { font-size: .9rem; }
-
-    .ayuda-sin-resultados { display: none; text-align: center; color: var(--bs-secondary-color); padding: 2rem 0; }
-    .ayuda-oculta { display: none !important; }
-</style>
-
-<div class="silo-control-breadcrumb">
-    <span class="silo-control-dot"></span>
-    <a href="<?= site_url('silo') ?>">Silo</a> / Ayuda
+<div class="fv sv ayuda">
+<div class="sv-cab">
+    <div class="fv-top">
+        <nav class="fv-crumbs"><a class="miga" href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i><span class="t1">Ayuda</span></nav>
+    </div>
+    <div class="sv-titular">
+        <h1>Ayuda de Silo</h1>
+        <a class="fv-btn" href="<?= site_url('silo/ayuda/sesion') ?>"><i class="bi bi-list-ol"></i>Meter o cambiar una sesión, paso a paso</a>
+    </div>
 </div>
-<h1 class="silo-control-titulo">Ayuda del <strong>Silo</strong></h1>
-<p><a class="btn btn-sm silo-btn-accent" href="<?= site_url('silo/ayuda/sesion') ?>"><i class="bi bi-list-ol"></i> Incorporar o cambiar una sesión, paso a paso</a></p>
 
-<div class="ayuda-buscador">
-    <div class="position-relative">
-        <i class="bi bi-search"></i>
-        <input type="search" id="ayuda-q" class="form-control" autocomplete="off"
-               placeholder="¿Qué quieres hacer? Ej.: copiar a un USB, espejo, un año no cabe…  (atajo: /)">
-    </div>
-    <div class="ayuda-atajos">
-        <?php foreach (['copiar usb', 'escanear', 'nombre carpeta', 'espejo', 'reparto', 'pendiente', 'renombrar', 'restaurar', 'comandos'] as $atajo): ?>
-            <button type="button" data-atajo="<?= esc($atajo, 'attr') ?>"><?= esc($atajo) ?></button>
-        <?php endforeach; ?>
-    </div>
-    <nav class="ayuda-indice">
-        <a href="#empieza">Empieza aquí</a>
-        <a href="#como">Cómo se hace</a>
-        <a href="#conceptos">Conceptos</a>
-        <a href="#comandos">Comandos</a>
-        <a href="#paginas">Páginas de la web</a>
-        <a href="#problemas">Problemas frecuentes</a>
-        <a href="#glosario">Glosario</a>
-    </nav>
+<div class="sy">
+<nav class="sy-indice" aria-label="Apartados">
+    <?php foreach (['empieza' => ['Empieza aquí', 'play-circle'], 'como' => ['Cómo se hace', 'list-check'], 'conceptos' => ['Conceptos', 'lightbulb'], 'comandos' => ['Comandos', 'terminal'], 'paginas' => ['Páginas', 'signpost-split'], 'problemas' => ['Problemas', 'life-preserver'], 'glosario' => ['Glosario', 'book']] as $ancla => [$t, $ico]): ?>
+        <a class="ir" href="#<?= $ancla ?>"><i class="bi bi-<?= $ico ?>"></i><?= $t ?></a>
+    <?php endforeach; ?>
+</nav>
+<div class="sy-cuerpo">
+<div class="sy-buscar">
+    <i class="bi bi-search"></i>
+    <input type="search" id="ayuda-q" class="fv-input" autocomplete="off" aria-label="Buscar en la ayuda"
+           placeholder="¿Qué quieres hacer? Copiar a un USB, espejo, un año no cabe…">
+</div>
+<div class="ayuda-atajos">
+    <?php foreach (['copiar usb', 'escanear', 'nombre carpeta', 'espejo', 'reparto', 'pendiente', 'renombrar', 'restaurar', 'comandos'] as $atajo): ?>
+        <button type="button" class="sv-chip" data-atajo="<?= esc($atajo, 'attr') ?>"><?= esc($atajo) ?></button>
+    <?php endforeach; ?>
 </div>
 
 <p class="ayuda-sin-resultados" id="ayuda-vacio">
@@ -179,16 +54,11 @@
 <div id="ayuda-secciones">
 <!-- ───────────────────────── EMPIEZA AQUÍ ───────────────────────── -->
 <section class="ayuda-seccion" id="empieza">
-    <div class="silo-seccion-header-row">
-        <span class="silo-seccion-num">00</span>
-        <h6 class="silo-seccion-titulo">EMPIEZA AQUÍ</h6>
-        <span class="silo-seccion-sub">EL SISTEMA EN 30 SEGUNDOS</span>
-        <div class="silo-seccion-linea"></div>
-    </div>
+    <h2>Empieza aquí</h2>
 
     <div class="ayuda-rejilla">
         <article class="ayuda-ficha" id="resumen" style="grid-column: 1 / -1;" data-claves="resumen funciona sistema flujo general idea que es silo">
-            <h3><i class="bi bi-diagram-3"></i> Cómo funciona todo, de un vistazo <a class="ayuda-ancla" href="#resumen">#</a></h3>
+            <h3><i class="bi bi-diagram-3"></i><span>Cómo funciona todo, de un vistazo</span></h3>
             <p class="ayuda-corto">Tus fotos y vídeos viven en carpetas en un disco <b>Maestro</b>. Silo las cataloga y las reparte en copias de seguridad en USB, por años y por temática.</p>
             <div class="ayuda-flujo">
                 <div class="ayuda-paso"><span class="ayuda-paso-num">1</span><b>Ordenas el Maestro</b>Una carpeta por evento, con su nombre bien puesto (ID + fecha + categoría…).</div>
@@ -205,7 +75,7 @@
         </article>
 
         <article class="ayuda-ficha" id="niveles" style="grid-column: 1 / -1;" data-claves="niveles nivel 1 2 3 maestro año temática categoria copia 1 copia 2 copia 3 tres copias">
-            <h3><i class="bi bi-layers"></i> Los tres niveles (las tres copias) <a class="ayuda-ancla" href="#niveles">#</a></h3>
+            <h3><i class="bi bi-layers"></i><span>Los tres niveles (las tres copias)</span></h3>
             <p class="ayuda-corto">Cada carpeta acaba en tres sitios, cada uno ordenado a su manera.</p>
             <div class="ayuda-niveles">
                 <div class="ayuda-nivel"><b>Nivel 1 · Maestro</b><br>El original, la fuente de la verdad. Carpetas sueltas en la raíz, ordenadas por ID. Es el <b>único que se escanea</b>. Puede tener <a href="#espejo">espejos</a>.</div>
@@ -218,16 +88,11 @@
 
 <!-- ───────────────────────── CÓMO SE HACE ───────────────────────── -->
 <section class="ayuda-seccion" id="como">
-    <div class="silo-seccion-header-row">
-        <span class="silo-seccion-num">01</span>
-        <h6 class="silo-seccion-titulo">CÓMO SE HACE</h6>
-        <span class="silo-seccion-sub">TAREAS PASO A PASO</span>
-        <div class="silo-seccion-linea"></div>
-    </div>
+    <h2>Cómo se hace</h2>
 
     <div class="ayuda-rejilla">
         <article class="ayuda-ficha" id="como-preparar" data-claves="instalar configurar primera vez config.json token api agente python preparar empezar">
-            <h3><i class="bi bi-gear"></i> Preparar el agente la primera vez <a class="ayuda-ancla" href="#como-preparar">#</a></h3>
+            <h3><i class="bi bi-gear"></i><span>Preparar el agente la primera vez</span></h3>
             <p class="ayuda-corto">El agente es <code>silo-agente/agente.py</code>; el comando <code>silo</code> de PowerShell lo lanza desde cualquier carpeta.</p>
             <ol>
                 <li>Copia <code>config.example.json</code> como <code>config.json</code> en <code>silo-agente/</code>.</li>
@@ -247,7 +112,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-alta-maestro" data-claves="alta unidad maestro disco nuevo nivel 1 registrar añadir disco">
-            <h3><i class="bi bi-device-hdd"></i> Dar de alta un disco Maestro <a class="ayuda-ancla" href="#como-alta-maestro">#</a></h3>
+            <h3><i class="bi bi-device-hdd"></i><span>Dar de alta un disco Maestro</span></h3>
             <p class="ayuda-corto">Antes de escanear, el disco tiene que existir en la web.</p>
             <ol>
                 <li>Ve a <?= $pag('silo/unidades', 'Unidades') ?> → en <b>Nivel Maestro</b>, «Añadir unidad».</li>
@@ -258,7 +123,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-escanear" data-claves="escanear escaneo ingesta leer disco actualizar catalogo silo pasada daemon solicitar">
-            <h3><i class="bi bi-arrow-repeat"></i> Escanear el Maestro <a class="ayuda-ancla" href="#como-escanear">#</a></h3>
+            <h3><i class="bi bi-arrow-repeat"></i><span>Escanear el Maestro</span></h3>
             <p class="ayuda-corto">Lleva a la web lo que hay en el disco: carpetas nuevas, cambios, renombres y borrados.</p>
             <?= $cmd('silo', 'Pasada normal: escanea los Maestros de config.json. Solo manda lo que ha cambiado.') ?>
             <?= $cmd('silo --dry-run', 'Ensayo: enseña lo que detectaría, sin tocar la web.') ?>
@@ -268,8 +133,10 @@
         </article>
 
         <article class="ayuda-ficha" id="como-carpeta-nueva" data-claves="carpeta nueva añadir fotos videos crear pieza nueva meter contenido">
-            <h3><i class="bi bi-folder-plus"></i> Añadir una carpeta nueva <a class="ayuda-ancla" href="#como-carpeta-nueva">#</a></h3>
-            <p class="ayuda-corto">Se hace en el disco, no en la web.</p>
+            <h3><i class="bi bi-folder-plus"></i><span>Añadir una carpeta nueva</span></h3>
+            <p class="ayuda-corto">Lo normal: prepárala en <?= $pag('silo/nueva', 'Nueva sesión') ?>, que reserva el ID y monta el nombre, y pega el comando que te da.</p>
+            <?= $cmd('silo --nueva', 'Copia al Maestro la que tengas preparada, la comprueba, le pone el nombre y la cataloga.') ?>
+            <p><b>A mano:</b></p>
             <ol>
                 <li>Crea la carpeta en la <b>raíz</b> del Maestro con un <a href="#nombre-carpeta">nombre válido</a> y el siguiente ID libre del año (p. ej. <code>260016</code>).</li>
                 <li>Mete dentro las fotos y los vídeos, <b>sin subcarpetas</b>. A los vídeos ponles <code>+</code> delante (<code>+MVI_0042.mp4</code>).</li>
@@ -279,7 +146,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-reclasificar" data-claves="corregir cambiar categoria tema lugar personas renombrar carpeta reclasificar fecha mal">
-            <h3><i class="bi bi-pencil-square"></i> Corregir el nombre, la fecha o la categoría de una carpeta <a class="ayuda-ancla" href="#como-reclasificar">#</a></h3>
+            <h3><i class="bi bi-pencil-square"></i><span>Corregir el nombre, la fecha o la categoría de una carpeta</span></h3>
             <p class="ayuda-corto">El nombre de la carpeta del Maestro manda. Renómbrala ahí y vuelve a escanear.</p>
             <ol>
                 <li>Renombra la carpeta en el Maestro. <b>No cambies el ID</b> (los 6 primeros dígitos): es lo que la une a su ficha.</li>
@@ -293,7 +160,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-borrar" data-claves="borrar eliminar carpeta quitar pieza desaparecida">
-            <h3><i class="bi bi-trash"></i> Borrar una carpeta <a class="ayuda-ancla" href="#como-borrar">#</a></h3>
+            <h3><i class="bi bi-trash"></i><span>Borrar una carpeta</span></h3>
             <ol>
                 <li>Bórrala (o muévela fuera) del Maestro.</li>
                 <li><code>silo</code> → desaparece del catálogo y queda un aviso <i>carpeta desaparecida</i>.</li>
@@ -303,7 +170,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-alta-usb" data-claves="alta usb nuevo nivel 2 nivel 3 espejo añadir unidad copia capacidad pendrive registrar vincular medir pegatina letra">
-            <h3><i class="bi bi-usb-drive"></i> Dar de alta un USB nuevo (Nivel 2, 3 o espejo) <a class="ayuda-ancla" href="#como-alta-usb">#</a></h3>
+            <h3><i class="bi bi-usb-drive"></i><span>Dar de alta un USB nuevo (Nivel 2, 3 o espejo)</span></h3>
             <p class="ayuda-corto">Se hace con el disco conectado, desde la terminal: no desde la web.</p>
             <?= $cmd('silo --alta', 'Lánzalo y ve conectando los USB de uno en uno: detecta cada uno al conectarlo y solo pregunta por ese.') ?>
             <ol>
@@ -329,7 +196,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-recalcular" data-claves="recalcular reparto boton redistribuir reorganizar usb años nivel 2 nivel 3 pendiente">
-            <h3><i class="bi bi-arrow-repeat"></i> Recalcular el reparto <a class="ayuda-ancla" href="#como-recalcular">#</a></h3>
+            <h3><i class="bi bi-arrow-repeat"></i><span>Recalcular el reparto</span></h3>
             <p class="ayuda-corto">Vuelve a decidir qué años van a cada USB y coloca lo que estaba pendiente.</p>
             <p><b>Cuándo:</b> al dar de alta o quitar un USB, o cuando ha crecido mucho el contenido y hay cosas <a href="#pendiente">pendientes de almacenar</a>.</p>
             <ol>
@@ -343,7 +210,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-copiar" data-claves="copiar usb copia fisica pasar llevar volcar propagar nivel 2 3 conectar pendrive">
-            <h3><i class="bi bi-box-arrow-in-down"></i> Copiar a los USB <a class="ayuda-ancla" href="#como-copiar">#</a></h3>
+            <h3><i class="bi bi-box-arrow-in-down"></i><span>Copiar a los USB</span></h3>
             <p class="ayuda-corto">Lleva a cada USB (y a cada espejo) lo que la web dice que le toca.</p>
             <?= $cmd('silo --copiar', 'Te dice qué USB conectar, uno a uno («Conecta Nivel 2 #1 … y pulsa Enter»).') ?>
             <?= $cmd('silo --copiar A64-1 A64-2', 'Solo esas unidades, por el nombre de su pegatina. Sirve también para comprobar rápido que están al día.') ?>
@@ -366,20 +233,20 @@
         </article>
 
         <article class="ayuda-ficha" id="como-solo-renombrar" data-claves="renombrar solo nombres sin copiar rapido usb cambio de nombre">
-            <h3><i class="bi bi-input-cursor-text"></i> Pasar solo los renombres a los USB <a class="ayuda-ancla" href="#como-solo-renombrar">#</a></h3>
+            <h3><i class="bi bi-input-cursor-text"></i><span>Pasar solo los renombres a los USB</span></h3>
             <p class="ayuda-corto">Has corregido nombres en el Maestro y quieres que los USB los tengan igual, sin copiar nada.</p>
             <?= $cmd('silo --renombrar', 'No necesita el Maestro conectado. También admite ids: silo --renombrar 55') ?>
         </article>
 
         <article class="ayuda-ficha" id="como-purgar" data-claves="purgar borrar sobrantes limpiar usb sobra liberar espacio">
-            <h3><i class="bi bi-eraser"></i> Limpiar lo que sobra en un USB <a class="ayuda-ancla" href="#como-purgar">#</a></h3>
+            <h3><i class="bi bi-eraser"></i><span>Limpiar lo que sobra en un USB</span></h3>
             <p class="ayuda-corto">Tras un reparto nuevo o tras borrar algo del Maestro, en un USB quedan carpetas que ya no le tocan.</p>
             <?= $cmd('silo --copiar --purgar', 'Copia lo pendiente y además borra lo sobrante. Pide escribir BORRAR.') ?>
             <?= $cmd('silo --copiar --purgar --dry-run', 'Primero, para ver qué borraría.') ?>
         </article>
 
         <article class="ayuda-ficha" id="como-espejo" data-claves="espejo crear copia exacta maestro duplicado clon segundo disco">
-            <h3><i class="bi bi-files"></i> Crear un espejo del Maestro <a class="ayuda-ancla" href="#como-espejo">#</a></h3>
+            <h3><i class="bi bi-files"></i><span>Crear un espejo del Maestro</span></h3>
             <p class="ayuda-corto">Un segundo disco idéntico al Maestro. Qué es: <a href="#espejo">ver concepto</a>.</p>
             <ol>
                 <li><?= $pag('silo/unidades', 'Unidades') ?> → «Añadir unidad» en <b>Nivel Maestro</b>.</li>
@@ -390,13 +257,13 @@
         </article>
 
         <article class="ayuda-ficha" id="como-verificar" data-claves="verificar corrupcion integridad hash bit rot comprobar ficheros dañados n3">
-            <h3><i class="bi bi-shield-check"></i> Comprobar que nada se ha corrompido <a class="ayuda-ancla" href="#como-verificar">#</a></h3>
+            <h3><i class="bi bi-shield-check"></i><span>Comprobar que nada se ha corrompido</span></h3>
             <p class="ayuda-corto">Relee y calcula el hash de <b>todos</b> los ficheros. Es lento: hazlo de vez en cuando (cada mes o trimestre).</p>
             <?= $cmd('silo --verificar', 'Avisa de ficheros con el mismo tamaño y la misma fecha pero otro contenido.') ?>
         </article>
 
         <article class="ayuda-ficha" id="como-restaurar" data-claves="restaurar catalogo base de datos recuperar perdida backup servidor caido replica">
-            <h3><i class="bi bi-life-preserver"></i> Restaurar el catálogo desde un disco <a class="ayuda-ancla" href="#como-restaurar">#</a></h3>
+            <h3><i class="bi bi-life-preserver"></i><span>Restaurar el catálogo desde un disco</span></h3>
             <p class="ayuda-corto">Si se pierde o se estropea la base de datos del Silo, cualquier disco tocado lleva una copia.</p>
             <?= $cmd('silo --restaurar-catalogo 55', 'Desde tu PC, con el disco #55 conectado. Pide escribir RESTAURAR.') ?>
             <?= $cmd('php spark silo:restaurar <ruta>/.catalogo.sql.gz', 'Desde el servidor. Con --si no pregunta.') ?>
@@ -404,7 +271,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-etiquetar" data-claves="etiquetar contenido fotos videos montajes etiqueta tema">
-            <h3><i class="bi bi-tag"></i> Añadir «(Fotos)», «(Vídeos)»… a los nombres <a class="ayuda-ancla" href="#como-etiquetar">#</a></h3>
+            <h3><i class="bi bi-tag"></i><span>Añadir «(Fotos)», «(Vídeos)»… a los nombres</span></h3>
             <p class="ayuda-corto">Herramienta puntual: propone añadir al tema de cada carpeta lo que contiene de verdad.</p>
             <?= $cmd('silo --etiquetar-contenido', 'Solo enseña la propuesta.') ?>
             <?= $cmd('silo --etiquetar-contenido --aplicar', 'Renombra en el disco. Después, escanea con silo.') ?>
@@ -412,7 +279,7 @@
         </article>
 
         <article class="ayuda-ficha" id="como-revisar" data-claves="revisar datos faltan ocupa mas grande ranking vocabulario sin uso limpiar terminos">
-            <h3><i class="bi bi-clipboard-check"></i> Repasar el catálogo <a class="ayuda-ancla" href="#como-revisar">#</a></h3>
+            <h3><i class="bi bi-clipboard-check"></i><span>Repasar el catálogo</span></h3>
             <ul>
                 <li><b>Qué le falta a cada carpeta</b> (temática, lugar, personas, nombre mal formado): <?= $pag('silo/datos-faltan', 'Datos que faltan') ?>.</li>
                 <li><b>Qué ocupa más</b>: <?= $pag('silo/ranking', 'Ranking') ?>, con filtro por foto, vídeo u otro.</li>
@@ -424,16 +291,11 @@
 
 <!-- ───────────────────────── CONCEPTOS ───────────────────────── -->
 <section class="ayuda-seccion" id="conceptos">
-    <div class="silo-seccion-header-row">
-        <span class="silo-seccion-num">02</span>
-        <h6 class="silo-seccion-titulo">CONCEPTOS</h6>
-        <span class="silo-seccion-sub">CÓMO ESTÁ PENSADO</span>
-        <div class="silo-seccion-linea"></div>
-    </div>
+    <h2>Conceptos</h2>
 
     <div class="ayuda-rejilla">
         <article class="ayuda-ficha" id="pieza" data-claves="pieza carpeta id negocio identificador numero aannnn correlativo">
-            <h3><i class="bi bi-folder2"></i> Pieza e ID de negocio <a class="ayuda-ancla" href="#pieza">#</a></h3>
+            <h3><i class="bi bi-folder2"></i><span>Pieza e ID de negocio</span></h3>
             <p class="ayuda-corto">Una <b>pieza</b> es una carpeta del Maestro. Su <b>ID</b> la identifica para siempre.</p>
             <ul>
                 <li>Formato <code>AAnnnn</code>: los 2 dígitos del año en que la metes en Silo (no el del contenido) y 4 correlativos que empiezan de nuevo cada año. <code>260015</code> = la 15.ª que metiste en 2026.</li>
@@ -444,7 +306,7 @@
         </article>
 
         <article class="ayuda-ficha" id="nombre-carpeta" data-claves="nombre carpeta formato patron como nombrar convencion comas categoria tema lugar personas sinfecha fecha">
-            <h3><i class="bi bi-type"></i> Nombre de una carpeta del Maestro: cómo se pone <a class="ayuda-ancla" href="#nombre-carpeta">#</a></h3>
+            <h3><i class="bi bi-type"></i><span>Nombre de una carpeta del Maestro: cómo se pone</span></h3>
             <div class="ayuda-ejemplo">ID  FECHA     CATEGORÍA, tema, lugar, persona, persona…
 260099 20070101 Recuerdos, Cumpleaños, Sevilla, Ana, Luis</div>
             <ul>
@@ -464,7 +326,7 @@
         </article>
 
         <article class="ayuda-ficha" id="ignoradas" data-claves="ignorar saltar no se ingesta prefijo guion bajo lista negra no aparece carpeta trabajo borrador">
-            <h3><i class="bi bi-eye-slash"></i> Qué carpetas se ignoran <a class="ayuda-ancla" href="#ignoradas">#</a></h3>
+            <h3><i class="bi bi-eye-slash"></i><span>Qué carpetas se ignoran</span></h3>
             <p class="ayuda-corto">En la raíz del Maestro puede haber otras cosas; estas no se catalogan:</p>
             <ul>
                 <li>Nombre que empieza por <code>_</code>, <code>.</code> o <code>~</code> (borradores, RAW, carpetas de trabajo).</li>
@@ -475,7 +337,7 @@
         </article>
 
         <article class="ayuda-ficha" id="nombre-copias" data-claves="nombre en copias usb corchetes fecha primero id al final cubo">
-            <h3><i class="bi bi-sort-down"></i> Cómo se llaman las carpetas en los USB <a class="ayuda-ancla" href="#nombre-copias">#</a></h3>
+            <h3><i class="bi bi-sort-down"></i><span>Cómo se llaman las carpetas en los USB</span></h3>
             <p class="ayuda-corto">En los niveles 2 y 3 la fecha va primero y el ID al final, entre corchetes.</p>
             <div class="ayuda-ejemplo">Maestro:  260015 20030603 Recuerdos, University Day
 USB año:  2003/20030603 Recuerdos, University Day [260015]
@@ -484,7 +346,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="espejo" data-claves="espejo que es copia exacta maestro mismos nombres hash origen al dia">
-            <h3><i class="bi bi-files"></i> Espejo <a class="ayuda-ancla" href="#espejo">#</a></h3>
+            <h3><i class="bi bi-files"></i><span>Espejo</span></h3>
             <p class="ayuda-corto">Una copia <b>exacta</b> del Maestro en otro disco: mismos nombres, en la raíz, sin cubos.</p>
             <ul>
                 <li>Es una unidad de Nivel 1 con «Espejo de» apuntando a su Maestro.</li>
@@ -496,7 +358,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="reparto-n2" data-claves="reparto nivel 2 años usb como se reparte tramo consecutivos optimo capacidad orden fragmentar huecos">
-            <h3><i class="bi bi-calendar-range"></i> Reparto por años (Nivel 2) <a class="ayuda-ancla" href="#reparto-n2">#</a></h3>
+            <h3><i class="bi bi-calendar-range"></i><span>Reparto por años (Nivel 2)</span></h3>
             <p class="ayuda-corto">Reparte los años entre los USB de Nivel 2 que tienes dados de alta.</p>
             <ul>
                 <li>Cada USB guarda <b>años seguidos</b> (2009-2012). Nunca 2003 junto con 2019.</li>
@@ -512,7 +374,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
             </ul>
             <details>
                 <summary>Estados de un tramo</summary>
-                <table class="table table-sm mb-0">
+                <table>
                     <tr><td><b>ok</b></td><td>Cabe en su USB.</td></tr>
                     <tr><td><b>excede</b></td><td>Ese año él solo es más grande que cualquiera de tus USB. Hace falta uno más grande.</td></tr>
                     <tr><td><b>sin unidad</b></td><td>Cabría, pero no queda ningún USB libre. Da de alta otro.</td></tr>
@@ -522,7 +384,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="reparto-n3" data-claves="reparto nivel 3 tematica categoria usb disco como se reparte varias categorias automatico">
-            <h3><i class="bi bi-bookmarks"></i> Reparto por temática (Nivel 3) <a class="ayuda-ancla" href="#reparto-n3">#</a></h3>
+            <h3><i class="bi bi-bookmarks"></i><span>Reparto por temática (Nivel 3)</span></h3>
             <p class="ayuda-corto">Cada disco de Nivel 3 guarda una o varias categorías enteras. Una categoría nunca se parte entre dos discos.</p>
             <ul>
                 <li><b>Sin categoría puesta</b> (deja vacío «Año o categoría» y pon la capacidad): el reparto le asigna <b>varias categorías</b> que quepan, eligiendo la mejor combinación igual que en <a href="#reparto-n2">Nivel 2</a> (lo mínimo pendiente, lo mínimo a recopiar, los mínimos huecos). Sin capacidad no entra en el reparto.</li>
@@ -533,15 +395,15 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="pendiente" data-claves="pendiente de almacenar no cabe sin sitio tarjeta falta usb">
-            <h3><i class="bi bi-hourglass-split"></i> «Pendiente de almacenar» <a class="ayuda-ancla" href="#pendiente">#</a></h3>
+            <h3><i class="bi bi-hourglass-split"></i><span>«Pendiente de almacenar»</span></h3>
             <p class="ayuda-corto">Lo que ya está en el Maestro pero no cabe en ningún USB de ese nivel.</p>
             <p>Lo ves en una tarjeta discontinua al final de Nivel 2 y Nivel 3 en <?= $pag('silo/unidades', 'Unidades') ?>. <b>Solución:</b> da de alta un USB donde quepa y pulsa <a href="#como-recalcular">Recalcular reparto</a>.</p>
         </article>
 
         <article class="ayuda-ficha" id="ficheros-control" data-claves="ficheros control ocultos silo_unit json manifest catalogo sql gz silo_proxies raiz disco">
-            <h3><i class="bi bi-file-earmark-code"></i> Ficheros ocultos en la raíz de cada disco <a class="ayuda-ancla" href="#ficheros-control">#</a></h3>
+            <h3><i class="bi bi-file-earmark-code"></i><span>Ficheros ocultos en la raíz de cada disco</span></h3>
             <p class="ayuda-corto">Los escribe el agente. <b>No los borres.</b></p>
-            <table class="table table-sm mb-0">
+            <table>
                 <tr><td><code>.silo_unit.json</code></td><td>El DNI del disco: qué unidad es. Por eso se reconoce solo.</td></tr>
                 <tr><td><code>.silo_manifest.json</code></td><td>La lista de lo que hay (tamaño, fecha, hash), para detectar cambios al momento.</td></tr>
                 <tr><td><code>.catalogo.sql.gz</code><br><code>.catalogo.meta.json</code></td><td><a href="#replica">Réplica del catálogo</a> y su fecha y versión.</td></tr>
@@ -551,9 +413,9 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="deteccion" data-claves="deteccion cambios n0 n1 n2 n3 rapido hash manifiesto como sabe que cambio">
-            <h3><i class="bi bi-speedometer2"></i> Cómo sabe qué ha cambiado (sin tardar) <a class="ayuda-ancla" href="#deteccion">#</a></h3>
+            <h3><i class="bi bi-speedometer2"></i><span>Cómo sabe qué ha cambiado (sin tardar)</span></h3>
             <p class="ayuda-corto">Cuatro niveles, del instantáneo al lento. Solo abre un fichero si hay sospecha.</p>
-            <table class="table table-sm mb-0">
+            <table>
                 <tr><td><b>N0</b></td><td>Instantáneo: ¿el disco coincide con lo que la web cree? Si coincide, ya está.</td></tr>
                 <tr><td><b>N1</b></td><td>Segundos: mira tamaño y fecha de cada fichero, sin abrirlos.</td></tr>
                 <tr><td><b>N2</b></td><td>Solo calcula el hash de los ficheros sospechosos (otra fecha, mismo tamaño).</td></tr>
@@ -562,7 +424,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="proxies" data-claves="miniaturas proxies previsualizacion ffmpeg fotogramas thumbnails imagenes">
-            <h3><i class="bi bi-images"></i> Miniaturas (proxies) <a class="ayuda-ancla" href="#proxies">#</a></h3>
+            <h3><i class="bi bi-images"></i><span>Miniaturas (proxies)</span></h3>
             <p class="ayuda-corto">Hasta 10 fotos y 10 fotogramas de vídeo por carpeta, para ver qué hay dentro sin abrir los originales.</p>
             <ul>
                 <li>Las genera el agente con <code>ffmpeg</code> al escanear: en las carpetas nuevas y cuando cambian sus fotos o vídeos.</li>
@@ -572,13 +434,13 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="replica" data-claves="replica catalogo copia seguridad base de datos red de seguridad sql">
-            <h3><i class="bi bi-database-check"></i> Réplica del catálogo <a class="ayuda-ancla" href="#replica">#</a></h3>
+            <h3><i class="bi bi-database-check"></i><span>Réplica del catálogo</span></h3>
             <p class="ayuda-corto">Cada disco que toca el agente guarda una copia del catálogo del Silo (solo datos, sin fotos; pesa poco).</p>
             <p class="mb-0">Es una red de seguridad: con cualquier disco puedes reconstruir la web. Cómo: <a href="#como-restaurar">restaurar</a>.</p>
         </article>
 
         <article class="ayuda-ficha" id="correcciones" data-claves="tareas correccion renombrar_copia mover_copia reubicacion confirmar hecha cola">
-            <h3><i class="bi bi-list-check"></i> Tareas y correcciones de copias <a class="ayuda-ancla" href="#correcciones">#</a></h3>
+            <h3><i class="bi bi-list-check"></i><span>Tareas y correcciones de copias</span></h3>
             <p class="ayuda-corto">Cuando renombras algo que ya estaba copiado en un USB, la web anota qué hay que cambiar en él.</p>
             <ul>
                 <li><b>renombrar_copia</b>: misma carpeta del USB, otro nombre.</li>
@@ -592,18 +454,14 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
 
 <!-- ───────────────────────── COMANDOS ───────────────────────── -->
 <section class="ayuda-seccion" id="comandos">
-    <div class="silo-seccion-header-row">
-        <span class="silo-seccion-num">03</span>
-        <h6 class="silo-seccion-titulo">COMANDOS</h6>
-        <span class="silo-seccion-sub">CHULETA</span>
-        <div class="silo-seccion-linea"></div>
-    </div>
+    <h2>Comandos</h2>
 
     <div class="ayuda-rejilla">
         <article class="ayuda-ficha" id="cmd-agente" data-claves="comandos agente silo terminal powershell chuleta lista opciones flags">
-            <h3><i class="bi bi-terminal"></i> Agente <code>silo</code> (en tu PC) <a class="ayuda-ancla" href="#cmd-agente">#</a></h3>
+            <h3><i class="bi bi-terminal"></i><span>Agente <code>silo</code> (en tu PC)</span></h3>
             <p class="ayuda-corto">Se ejecuta en PowerShell desde cualquier carpeta. Añade <code>--dry-run</code> para ensayar sin tocar nada.</p>
             <?= $cmd('silo', 'Escanea los Maestros de config.json.') ?>
+            <?= $cmd('silo --nueva', 'Mete en el Maestro una sesión preparada en la web.') ?>
             <?= $cmd('silo --dry-run', 'Ensayo: no toca nada.') ?>
             <?= $cmd('silo --solo-handshake', 'Comprueba la conexión y que se reconocen las unidades.') ?>
             <?= $cmd('silo --daemon', 'Espera órdenes de la web («Solicitar escaneo»). --intervalo N para el sondeo.') ?>
@@ -617,7 +475,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="cmd-spark" data-claves="comandos spark servidor php chuleta planificar propagar restaurar reclasificar simular">
-            <h3><i class="bi bi-hdd-network"></i> Comandos del servidor (<code>php spark</code>) <a class="ayuda-ancla" href="#cmd-spark">#</a></h3>
+            <h3><i class="bi bi-hdd-network"></i><span>Comandos del servidor (<code>php spark</code>)</span></h3>
             <p class="ayuda-corto">Se ejecutan en la carpeta de la web. Casi nunca hacen falta: la web y el agente ya lo hacen solos.</p>
             <?= $cmd('php spark silo:planificar-nivel2', 'Enseña el reparto por años. --aplicar = botón «Recalcular reparto».') ?>
             <?= $cmd('php spark silo:planificar-nivel3', 'Enseña el reparto por temática. --aplicar = botón «Recalcular reparto» (solo Nivel 3).') ?>
@@ -631,18 +489,15 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
 
 <!-- ───────────────────────── PÁGINAS ───────────────────────── -->
 <section class="ayuda-seccion" id="paginas">
-    <div class="silo-seccion-header-row">
-        <span class="silo-seccion-num">04</span>
-        <h6 class="silo-seccion-titulo">PÁGINAS DE LA WEB</h6>
-        <span class="silo-seccion-sub">DÓNDE ESTÁ CADA COSA</span>
-        <div class="silo-seccion-linea"></div>
-    </div>
+    <h2>Páginas de la web</h2>
 
     <div class="ayuda-rejilla">
         <article class="ayuda-ficha" id="paginas-lista" style="grid-column: 1 / -1;" data-claves="paginas web menu donde esta catalogo unidades mi pc avisos tareas ranking vocabulario datos faltan">
-            <h3><i class="bi bi-signpost-split"></i> Mapa de la web <a class="ayuda-ancla" href="#paginas-lista">#</a></h3>
-            <table class="table table-sm mb-0">
+            <h3><i class="bi bi-signpost-split"></i><span>Mapa de la web</span></h3>
+            <table>
                 <tr><td><i class="bi bi-grid"></i> <?= $pag('silo', 'Catálogo') ?></td><td>Todas las piezas, con filtros y miniaturas. Desde aquí entras en cada ficha.</td></tr>
+                <tr><td><i class="bi bi-plus-circle"></i> <?= $pag('silo/nueva', 'Nueva sesión') ?></td><td>Reserva el ID, monta el nombre y te da el comando para meterla.</td></tr>
+                <tr><td><i class="bi bi-123"></i> <?= $pag('silo/ids', 'ID sin carpeta') ?></td><td>Sesiones preparadas y números que faltan, con su motivo.</td></tr>
                 <tr><td><i class="bi bi-hdd-stack"></i> <?= $pag('silo/unidades', 'Unidades') ?></td><td>Tus discos y USB por nivel: alta, edición, lo que ocupan, <b>Recalcular reparto</b>, solicitar escaneo y lo pendiente.</td></tr>
                 <tr><td><i class="bi bi-pc-display"></i> <?= $pag('silo/mi-pc', 'Mi PC') ?></td><td>Cada unidad como un disco del explorador, para reconocerla y entrar.</td></tr>
                 <tr><td><i class="bi bi-bell"></i> <?= $pag('silo/avisos', 'Avisos') ?></td><td>Lo que dejó el último escaneo: carpetas saltadas, ID repetidos, errores, sobrantes, catálogo más nuevo en un disco…</td></tr>
@@ -657,16 +512,11 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
 
 <!-- ───────────────────────── PROBLEMAS ───────────────────────── -->
 <section class="ayuda-seccion" id="problemas">
-    <div class="silo-seccion-header-row">
-        <span class="silo-seccion-num">05</span>
-        <h6 class="silo-seccion-titulo">PROBLEMAS FRECUENTES</h6>
-        <span class="silo-seccion-sub">SÍNTOMA → SOLUCIÓN</span>
-        <div class="silo-seccion-linea"></div>
-    </div>
+    <h2>Problemas frecuentes</h2>
 
     <div class="ayuda-rejilla">
         <article class="ayuda-ficha" id="p-no-aparece" data-claves="carpeta no aparece no sale no se ingesta falta escaneo problema">
-            <h3><i class="bi bi-question-circle"></i> Escaneo y la carpeta no aparece <a class="ayuda-ancla" href="#p-no-aparece">#</a></h3>
+            <h3><i class="bi bi-question-circle"></i><span>Escaneo y la carpeta no aparece</span></h3>
             <ul>
                 <li>Mira <?= $pag('silo/avisos', 'Avisos') ?>: dirá por qué se ha saltado.</li>
                 <li>Lo habitual: el nombre no sigue el <a href="#nombre-carpeta">formato</a> (falta el ID o la fecha), empieza por <code>_ . ~</code>, o está en la lista negra.</li>
@@ -675,12 +525,12 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="p-excede" data-claves="excede no cabe año grande usb pequeño exceso rojo problema">
-            <h3><i class="bi bi-exclamation-triangle"></i> «Excede»: un año no cabe en ningún USB <a class="ayuda-ancla" href="#p-excede">#</a></h3>
+            <h3><i class="bi bi-exclamation-triangle"></i><span>«Excede»: un año no cabe en ningún USB</span></h3>
             <p>Ese año, él solo, pesa más que tu USB más grande. Como los años no se parten, necesitas uno <b>más grande</b> para ese año: dalo de alta y <a href="#como-recalcular">recalcula</a>.</p>
         </article>
 
         <article class="ayuda-ficha" id="p-pendiente" data-claves="pendiente no baja sigue pendiente no se coloca problema">
-            <h3><i class="bi bi-hourglass"></i> «Pendiente de almacenar» no baja <a class="ayuda-ancla" href="#p-pendiente">#</a></h3>
+            <h3><i class="bi bi-hourglass"></i><span>«Pendiente de almacenar» no baja</span></h3>
             <ul>
                 <li>Pulsa <b>Recalcular reparto</b>: lo pendiente solo se recoloca al pulsarlo.</li>
                 <li>Nivel 2: ¿el USB tiene <b>capacidad</b> puesta? Sin capacidad no entra en el reparto.</li>
@@ -689,12 +539,12 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="p-copia-error" data-claves="error copiar no casa base de datos fichero distinto maestro copia falla problema">
-            <h3><i class="bi bi-x-octagon"></i> La copia da error: el fichero no coincide <a class="ayuda-ancla" href="#p-copia-error">#</a></h3>
+            <h3><i class="bi bi-x-octagon"></i><span>La copia da error: el fichero no coincide</span></h3>
             <p>Has cambiado algo en el Maestro después del último escaneo. Ejecuta <code>silo</code> y luego otra vez <code>silo --copiar</code>.</p>
         </article>
 
         <article class="ayuda-ficha" id="p-usb-desconocido" data-claves="usb no reconoce no lo encuentra disco desconocido identificar problema">
-            <h3><i class="bi bi-usb-symbol"></i> <code>silo --copiar</code> no reconoce un USB <a class="ayuda-ancla" href="#p-usb-desconocido">#</a></h3>
+            <h3><i class="bi bi-usb-symbol"></i><span><code>silo --copiar</code> no reconoce un USB</span></h3>
             <ul>
                 <li>Si es nuevo, falta darlo de alta: <code>silo --alta</code> con él conectado.</li>
                 <li>Si lo has formateado o has borrado los ficheros ocultos, lo mismo: <code>silo --alta</code> y elige en la lista qué unidad era.</li>
@@ -702,22 +552,22 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         </article>
 
         <article class="ayuda-ficha" id="p-etiqueta" data-claves="etiqueta usb no coincide nombre años desactualizada problema">
-            <h3><i class="bi bi-tag"></i> La etiqueta del USB no coincide con sus años <a class="ayuda-ancla" href="#p-etiqueta">#</a></h3>
+            <h3><i class="bi bi-tag"></i><span>La etiqueta del USB no coincide con sus años</span></h3>
             <p>El reparto nunca cambia las etiquetas que pones tú. Lo fiable son los años que enseña la tarjeta; cambia la etiqueta a mano si quieres.</p>
         </article>
 
         <article class="ayuda-ficha" id="p-id-duplicado" data-claves="id duplicado repetido mismo numero dos carpetas problema">
-            <h3><i class="bi bi-files-alt"></i> Aviso de ID duplicado <a class="ayuda-ancla" href="#p-id-duplicado">#</a></h3>
+            <h3><i class="bi bi-files-alt"></i><span>Aviso de ID duplicado</span></h3>
             <p>Dos carpetas del Maestro empiezan por el mismo ID. Renombra una con el siguiente ID libre de su año y escanea.</p>
         </article>
 
         <article class="ayuda-ficha" id="p-catalogo-nuevo" data-claves="catalogo mas nuevo disco por delante aviso base de datos perdida revertida problema">
-            <h3><i class="bi bi-database-exclamation"></i> «Catálogo más nuevo» en un disco <a class="ayuda-ancla" href="#p-catalogo-nuevo">#</a></h3>
+            <h3><i class="bi bi-database-exclamation"></i><span>«Catálogo más nuevo» en un disco</span></h3>
             <p>Un disco tiene una réplica más reciente que la web: la base de datos se ha perdido o ha vuelto atrás. Revisa y, si toca, <a href="#como-restaurar">restaura</a> desde ese disco.</p>
         </article>
 
         <article class="ayuda-ficha" id="p-espejo-detras" data-claves="espejo por detras desactualizado no al dia problema">
-            <h3><i class="bi bi-hourglass-split"></i> Espejo «por detrás del Maestro» <a class="ayuda-ancla" href="#p-espejo-detras">#</a></h3>
+            <h3><i class="bi bi-hourglass-split"></i><span>Espejo «por detrás del Maestro»</span></h3>
             <p>El Maestro ha cambiado desde la última copia. Conecta los dos y ejecuta <code>silo --copiar</code> (o <code>silo --copiar &lt;id del espejo&gt;</code>).</p>
         </article>
     </div>
@@ -725,11 +575,7 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
 
 <!-- ───────────────────────── GLOSARIO ───────────────────────── -->
 <section class="ayuda-seccion" id="glosario">
-    <div class="silo-seccion-header-row">
-        <span class="silo-seccion-num">06</span>
-        <h6 class="silo-seccion-titulo">GLOSARIO</h6>
-        <div class="silo-seccion-linea"></div>
-    </div>
+    <h2>Glosario</h2>
 
     <div class="ayuda-rejilla">
         <?php
@@ -758,6 +604,10 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
         <?php endforeach; ?>
     </div>
 </section>
+</div>
+
+</div>
+</div>
 </div>
 
 <script>
@@ -839,6 +689,13 @@ USB tema: recuerdos/20030603 Recuerdos, University Day [260015]</div>
                 setTimeout(() => { b.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1200);
             } catch (e) {}
         }));
+
+        // El índice marca el apartado que se está leyendo.
+        const indice = new Map(Array.from(document.querySelectorAll('.sy-indice a')).map(a => [a.hash.slice(1), a]));
+        const visto = new IntersectionObserver(es => es.forEach(e => {
+            if (e.isIntersecting) indice.forEach((a, id) => a.classList.toggle('on', id === e.target.id));
+        }), { rootMargin: '-15% 0px -75% 0px' });
+        secciones.forEach(x => visto.observe(x));
 
         const q = new URLSearchParams(location.search).get('q');
         if (q) {
