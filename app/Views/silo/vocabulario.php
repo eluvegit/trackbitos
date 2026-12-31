@@ -1,59 +1,77 @@
 <?= $this->extend('layouts/default') ?>
 <?= $this->section('content') ?>
-
-<?= $this->include('silo/_estilos_control') ?>
-
-<div class="silo-control-breadcrumb">
-    <span class="silo-control-dot"></span>
-    <a href="<?= site_url('silo') ?>">Silo</a> / Vocabulario
-</div>
-<h1 class="silo-control-titulo">Vocabulario</h1>
-
-<?php if (session('success')): ?>
-    <div class="alert alert-success py-2"><?= esc(session('success')) ?></div>
-<?php endif; ?>
-<?php if (session('error')): ?>
-    <div class="alert alert-danger py-2"><?= esc(session('error')) ?></div>
-<?php endif; ?>
-
-<?php $etiquetas = ['categoria' => 'Categorías', 'evento' => 'Eventos', 'lugar' => 'Lugares', 'persona' => 'Personas', 'tema' => 'Temas']; ?>
-
-<?php $indice = 0; ?>
-<?php foreach ($porTipo as $tipo => $items): $indice++; ?>
-    <div class="mb-4">
-        <div class="silo-seccion-header-row">
-            <span class="silo-seccion-num"><?= sprintf('%02d', $indice) ?></span>
-            <h6 class="silo-seccion-titulo"><?= esc(mb_strtoupper($etiquetas[$tipo] ?? $tipo)) ?></h6>
-            <div class="silo-seccion-linea"></div>
-        </div>
-        <?php if (empty($items)): ?>
-            <p class="text-muted small">Ninguno todavía.</p>
-        <?php else: ?>
-            <?php $paramFiltro = $tipo === 'categoria' ? 'categoria_id' : 'atributo_id'; ?>
-            <div class="d-flex flex-wrap gap-2">
-                <?php foreach ($items as $item): ?>
-                    <?php $sinUso = ($item['usos'] ?? 0) === 0; ?>
-                    <?php $enlace = site_url('silo') . '?' . http_build_query([$paramFiltro => $item['id']]); ?>
-                    <span class="badge rounded-pill d-inline-flex align-items-center gap-1 fw-normal <?= $sinUso ? 'bg-body-secondary text-muted border' : 'text-bg-light border' ?>"
-                          title="<?= $sinUso ? 'Sin uso' : $item['usos'] . ' pieza(s) — pinchar para ver' ?>">
-                        <a href="<?= esc($enlace, 'attr') ?>" class="text-reset text-decoration-none">
-                            <?= esc($item['nombre']) ?>
-                            <span class="opacity-50" style="font-size:.75em;"><?= (int) ($item['usos'] ?? 0) ?></span>
-                        </a>
-                        <?php if ($sinUso): ?>
-                            <form method="post" action="<?= site_url('silo/vocabulario/' . $item['id'] . '/borrar') ?>"
-                                  onsubmit="return confirm('¿Borrar «<?= esc($item['nombre'], 'js') ?>»? No se puede deshacer.');" class="d-inline lh-1">
-                                <?= csrf_field() ?>
-                                <button type="submit" class="btn btn-link btn-sm p-0 text-danger lh-1" title="Borrar (sin uso)">
-                                    <i class="bi bi-x-circle"></i>
-                                </button>
-                            </form>
-                        <?php endif; ?>
-                    </span>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
-    </div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<?php foreach (['ficha-variante.css', 'silo-suave.css', 'silo-portada.css', 'silo-listas.css'] as $h): ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/' . $h) . '?v=' . @filemtime(FCPATH . 'assets/css/' . $h) ?>">
 <?php endforeach; ?>
+<?php
+/**
+ * Vocabulario: las palabras que salen de los nombres de carpeta. Pinchar una
+ * enseña sus carpetas; las que no usa ninguna se pueden borrar.
+ *
+ * @var array $porTipo tipo => SiloVocabularioModel::porTipoConUsos()
+ */
+$titulos = ['categoria' => ['Categorías', 'collection'], 'evento' => ['Eventos', 'calendar-event'], 'lugar' => ['Lugares', 'geo-alt'], 'persona' => ['Personas', 'people'], 'tema' => ['Temas', 'folder2']];
+$sinUso  = 0;
+foreach ($porTipo as $items) {
+    $sinUso += count(array_filter($items, static fn ($i) => (int) $i['usos'] === 0));
+}
+?>
+<div class="fv sv">
+    <div class="sv-cab">
+        <div class="fv-top"><?= silo_migas(['Vocabulario']) ?></div>
+        <h1>Vocabulario</h1>
+    </div>
 
+    <?php foreach (['success' => 'ok', 'error' => 'err'] as $clave => $clase): ?>
+        <?php if (session($clave)): ?><div class="fv-flash fv-flash-<?= $clase ?>" role="status"><?= esc(session($clave)) ?></div><?php endif; ?>
+    <?php endforeach; ?>
+
+    <div class="sl-buscar">
+        <div class="sy-buscar"><i class="bi bi-search"></i><input type="search" class="fv-input" id="sl-q" autocomplete="off" aria-label="Buscar en el vocabulario" placeholder="Un lugar, una persona, un tema"></div>
+        <?php if ($sinUso): ?><button type="button" class="sv-chip" id="sl-sin" aria-pressed="false">Sin usar <b><?= $sinUso ?></b></button><?php endif; ?>
+    </div>
+
+    <div class="sl-voc">
+        <?php foreach ($porTipo as $tipo => $items): ?>
+            <?php if (! $items) { continue; } ?>
+            <section class="sv-panel" data-tipo="<?= esc($tipo, 'attr') ?>">
+                <h2><i class="bi bi-<?= $titulos[$tipo][1] ?? 'tag' ?>"></i><?= esc($titulos[$tipo][0] ?? $tipo) ?><small><?= count($items) ?></small></h2>
+                <ul>
+                    <?php foreach ($items as $item): ?>
+                        <?php $usos = (int) $item['usos']; ?>
+                        <li class="<?= $usos ? '' : 'nada' ?>" data-t="<?= esc($item['nombre'], 'attr') ?>">
+                            <?php if ($usos): ?>
+                                <a href="<?= esc(site_url('silo') . '?' . http_build_query([$tipo === 'categoria' ? 'categoria_id' : 'atributo_id' => $item['id']]), 'attr') ?>" title="<?= esc(($item['descripcion'] ?? '') ?: 'Ver sus carpetas', 'attr') ?>"><?= esc($item['nombre']) ?><b><?= $usos ?></b></a>
+                            <?php else: ?>
+                                <span><?= esc($item['nombre']) ?></span>
+                                <form method="post" action="<?= site_url('silo/vocabulario/' . $item['id'] . '/borrar') ?>" onsubmit="return confirm('¿Borrar «' + this.closest('li').dataset.t + '»? No se puede deshacer.')">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" title="Borrar: no la usa ninguna carpeta" aria-label="Borrar <?= esc($item['nombre'], 'attr') ?>"><i class="bi bi-x-lg"></i></button>
+                                </form>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endforeach; ?>
+    </div>
+    <div class="sv-panel sv-vacio" id="sl-vacio" hidden>Nada con ese nombre.</div>
+</div>
+<script>
+(function () {
+    const q = document.getElementById('sl-q'), sin = document.getElementById('sl-sin');
+    const normal = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const filas = [...document.querySelectorAll('.sl-voc li')].map(li => [li, normal(li.dataset.t)]);
+    function filtrar() {
+        const t = normal(q.value.trim()), solo = sin && sin.classList.contains('puesto');
+        filas.forEach(([li, texto]) => { li.hidden = !texto.includes(t) || (solo && !li.classList.contains('nada')); });
+        let hay = false;
+        document.querySelectorAll('.sl-voc section').forEach(s => { s.hidden = !s.querySelector('li:not([hidden])'); hay = hay || !s.hidden; });
+        document.getElementById('sl-vacio').hidden = hay;
+    }
+    q.addEventListener('input', filtrar);
+    if (sin) sin.addEventListener('click', () => { sin.setAttribute('aria-pressed', sin.classList.toggle('puesto')); filtrar(); });
+})();
+</script>
 <?= $this->endSection() ?>

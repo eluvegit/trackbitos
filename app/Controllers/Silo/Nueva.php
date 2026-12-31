@@ -18,6 +18,7 @@ class Nueva extends BaseController
 
     public function __construct()
     {
+        helper('silo');
         $this->ids = new SiloIdService();
         if (! $this->ids->listo()) {
             throw PageNotFoundException::forPageNotFound('Falta ejecutar «php spark migrate».');
@@ -97,6 +98,14 @@ class Nueva extends BaseController
             usort($lista, static fn ($a, $b) => $b['usos'] <=> $a['usos']);
             $usados[$tipo] = array_column($lista, 'nombre');
         }
+        // Los temas se guardan con su «(Fotos)» al final, pero aquí eso se
+        // marca aparte: se sugieren sin ello y sin repetir.
+        $temas = [];
+        foreach ($usados['tema'] as $t) {
+            $t = silo_nombre_sin_contenido($t);
+            $temas[mb_strtolower($t)] ??= $t;
+        }
+        $usados['tema'] = array_values(array_filter($temas));
 
         return view('silo/nueva', [
             'reserva' => $reserva, 'datos' => $datos, 'errores' => $errores, 'usados' => $usados,

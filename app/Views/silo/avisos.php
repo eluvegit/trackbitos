@@ -54,9 +54,8 @@ $unidadNombre = static function ($id) use ($unidades): string {
     if (! $u) {
         return $id ? 'Unidad ' . (int) $id : '';
     }
-    $etiqueta = trim((string) $u['etiqueta']);
 
-    return $etiqueta !== '' ? silo_nombre_sin_contenido($etiqueta) : 'Nivel ' . (int) $u['nivel'] . ' #' . (int) $u['numero'];
+    return silo_unidad_nombre($u);
 };
 // «408 ingestada(s), 0 error(es).» → «408 en el catálogo»: sin ceros ni «(s)».
 $resumen = static function (?string $detalle): string {
@@ -97,7 +96,7 @@ foreach ($historial as $e) {
 <div class="fv sv">
     <div class="sv-cab">
         <div class="fv-top">
-            <nav class="fv-crumbs"><a href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i><span class="t1">Avisos</span></nav>
+            <?= silo_migas(['Avisos']) ?>
             <div class="fv-acciones">
                 <a class="fv-gbtn" href="<?= site_url('silo/tareas') ?>"><i class="bi bi-list-check"></i>Tareas</a>
                 <a class="fv-gbtn" href="<?= site_url('silo/ids') ?>"><i class="bi bi-123"></i>ID sin carpeta</a>

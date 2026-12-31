@@ -1,184 +1,124 @@
 <?= $this->extend('layouts/default') ?>
 <?= $this->section('content') ?>
-
-<?= $this->include('silo/_estilos_control') ?>
-
-<div class="silo-control-breadcrumb">
-    <span class="silo-control-dot"></span>
-    <a href="<?= site_url('dashboard') ?>">Dashboard</a> / <a href="<?= site_url('silo') ?>">Silo</a> / Datos que faltan
-</div>
-<h1 class="silo-control-titulo">Datos que <strong>faltan</strong></h1>
-
-<p class="text-muted small">
-    Piezas a las que les falta algo en la clasificación. Se mira lo que hay asignado
-    (categoría + temática/lugar/personas), que es justo lo que se corrige en
-    «Reclasificar» — el nombre de carpeta no se toca. Las piezas completas no salen aquí.
-    Las dos últimas pestañas repasan la etiqueta de contenido «(Fotos + Vídeos + Montajes)»
-    que se escribe al final de la temática.
-</p>
-
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<?php foreach (['ficha-variante.css', 'silo-suave.css', 'silo-portada.css', 'silo-listas.css'] as $h): ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/' . $h) . '?v=' . @filemtime(FCPATH . 'assets/css/' . $h) ?>">
+<?php endforeach; ?>
 <?php
-$pestanas = [
-    'sin_tematica'           => ['Sin temática', 'bi-collection'],
-    'sin_lugar'              => ['Sin lugar', 'bi-geo-alt'],
-    'sin_personas'           => ['Sin personas', 'bi-people'],
-    'mal'                    => ['Mal en general', 'bi-exclamation-triangle'],
-    'sin_etiqueta_contenido' => ['Sin etiqueta (Fotos/Vídeos)', 'bi-tag'],
-    'contenido_descuadra'    => ['Contenido no cuadra', 'bi-exclamation-diamond'],
-];
-
-// Primera pestaña con contenido (si están todas vacías, la primera).
-$activa = array_key_first($pestanas);
-foreach ($pestanas as $clave => $_) {
-    if (!empty($grupos[$clave])) { $activa = $clave; break; }
-}
-
-$pintarLista = static function (array $piezas, bool $conMotivos = false): string {
-    if ($piezas === []) {
-        return '<p class="text-success-emphasis mb-0"><i class="bi bi-check2-circle me-1"></i>Nada pendiente aquí.</p>';
-    }
-
-    $html = '<div class="list-group">';
-    foreach ($piezas as $p) {
-        $html .= '<a href="' . site_url('silo/' . $p['id'] . '/editar') . '" '
-            . 'class="list-group-item list-group-item-action d-flex align-items-center gap-2">'
-            . '<i class="bi bi-folder2 text-warning fs-5"></i>'
-            . '<span class="flex-grow-1 d-flex flex-wrap align-items-center gap-1" '
-            . 'title="' . esc($p['nombre_carpeta'], 'attr') . '">'
-            . silo_badges_carpeta($p) . '</span>';
-
-        if ($conMotivos && !empty($p['motivos'])) {
-            foreach ($p['motivos'] as $motivo) {
-                $html .= '<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle fw-normal">'
-                    . esc($motivo) . '</span>';
-            }
-        }
-
-        $html .= '<span class="text-muted small text-nowrap">#' . esc($p['id_negocio']) . '</span>'
-            . '<i class="bi bi-pencil-square text-muted"></i>'
-            . '</a>';
-    }
-
-    return $html . '</div>';
-};
-
 /**
- * Listado de las dos pestañas de contenido, con un subfiltro de "pills" por
- * combinación (Todas · Fotos · Vídeos · Fotos + Vídeos…). `$modo` decide qué
- * enseña cada fila:
- *   - 'falta_etiqueta': `combo` = lo que la carpeta contiene de verdad
- *     (para poder añadir el paréntesis correcto de golpe).
- *   - 'descuadra':      `combo` = lo que declara y NO está en disco.
+ * Carpetas a las que les falta algún dato. Todo sale del nombre de la
+ * carpeta en el Maestro y cada escaneo lo vuelve a leer, así que se corrige
+ * ahí: por eso cada fila deja copiar el nombre.
+ *
+ * @var array $grupos   SiloPiezaModel::datosQueFaltan()
+ * @var array $portadas SiloProxyModel::primeras()
  */
-$pintarContenido = static function (array $piezas, string $modo): string {
-    if ($piezas === []) {
-        return '<p class="text-success-emphasis mb-0"><i class="bi bi-check2-circle me-1"></i>Nada pendiente aquí.</p>';
-    }
-
-    // Recuento por combinación, ordenado: menos "+" primero, alfabético,
-    // "sin detectar" ('') al final.
-    $combos = [];
-    foreach ($piezas as $p) {
-        $k          = $p['combo'] ?? '';
-        $combos[$k] = ($combos[$k] ?? 0) + 1;
-    }
-    uksort($combos, static function ($a, $b) {
-        if ($a === '') { return 1; }
-        if ($b === '') { return -1; }
-        return [substr_count($a, '+'), $a] <=> [substr_count($b, '+'), $b];
-    });
-
-    $ayuda = $modo === 'descuadra'
-        ? 'Filtrar por lo que declara y falta en disco'
-        : 'Filtrar por lo que contiene la carpeta';
-
-    $html = '<div data-df-filtro>'
-        . '<div class="small text-muted mb-1">' . esc($ayuda) . '</div>'
-        . '<div class="d-flex flex-wrap gap-1 mb-3">'
-        . '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill active" data-combo="__all__">'
-        . 'Todas <span class="badge rounded-pill text-bg-secondary ms-1">' . count($piezas) . '</span></button>';
-
-    foreach ($combos as $combo => $n) {
-        $html .= '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" '
-            . 'data-combo="' . esc($combo, 'attr') . '">'
-            . esc(silo_contenido_combo_label($combo))
-            . ' <span class="badge rounded-pill text-bg-light border ms-1">' . $n . '</span></button>';
-    }
-    $html .= '</div><div class="list-group">';
-
-    foreach ($piezas as $p) {
-        $combo = $p['combo'] ?? '';
-        $html .= '<a href="' . site_url('silo/' . $p['id'] . '/editar') . '" '
-            . 'class="list-group-item list-group-item-action d-flex align-items-center gap-2 df-fila" '
-            . 'data-combo="' . esc($combo, 'attr') . '">'
-            . '<i class="bi bi-folder2 text-warning fs-5"></i>'
-            . '<span class="flex-grow-1 d-flex flex-wrap align-items-center gap-1" '
-            . 'title="' . esc($p['nombre_carpeta'], 'attr') . '">'
-            . silo_badges_carpeta($p) . '</span>';
-
-        if ($modo === 'descuadra') {
-            $html .= '<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle fw-normal text-nowrap">falta</span>'
-                . silo_badges_contenido_claves($p['contenido_falta'] ?? []);
-        } elseif (!empty($p['contenido_real'])) {
-            $html .= silo_badges_contenido_claves($p['contenido_real']);
-        } else {
-            $html .= '<span class="badge bg-body-secondary text-muted border fw-normal text-nowrap">sin fotos ni vídeos</span>';
-        }
-
-        $html .= '<span class="text-muted small text-nowrap">#' . esc($p['id_negocio']) . '</span>'
-            . '<i class="bi bi-pencil-square text-muted"></i>'
-            . '</a>';
-    }
-
-    return $html . '</div></div>';
-};
+$pestanas = [
+    'sin_tematica'           => ['Sin temática', ''],
+    'sin_lugar'              => ['Sin lugar', ''],
+    'sin_personas'           => ['Sin personas', ''],
+    'mal'                    => ['Nombre mal', 'Les falta la categoría o la fecha, o el nombre no sigue el formato.'],
+    'sin_etiqueta_contenido' => ['Sin (Fotos) o (Vídeos)', 'Al final de la temática falta decir qué llevan. A la derecha, lo que hay de verdad en la carpeta.'],
+    'contenido_descuadra'    => ['El contenido no cuadra', 'El nombre dice que llevan algo que no está en la carpeta. A la derecha, lo que falta.'],
+];
+$total  = array_sum(array_map('count', $grupos));
+$activa = array_key_first(array_filter($grupos)) ?? 'sin_tematica';
 ?>
-
-<ul class="nav nav-tabs mb-3 flex-wrap" role="tablist">
-    <?php foreach ($pestanas as $clave => [$titulo, $icono]): ?>
-        <?php $n = count($grupos[$clave] ?? []); ?>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link <?= $clave === $activa ? 'active' : '' ?>"
-                    id="tab-<?= $clave ?>" data-bs-toggle="tab" data-bs-target="#pane-<?= $clave ?>"
-                    type="button" role="tab">
-                <i class="bi <?= $icono ?> me-1"></i><?= esc($titulo) ?>
-                <span class="badge rounded-pill <?= $n > 0 ? 'text-bg-secondary' : 'text-bg-light border' ?> ms-1"><?= $n ?></span>
-            </button>
-        </li>
-    <?php endforeach; ?>
-</ul>
-
-<div class="tab-content">
-    <?php foreach ($pestanas as $clave => $_): ?>
-        <div class="tab-pane fade <?= $clave === $activa ? 'show active' : '' ?>"
-             id="pane-<?= $clave ?>" role="tabpanel" aria-labelledby="tab-<?= $clave ?>">
-            <?php if ($clave === 'sin_etiqueta_contenido'): ?>
-                <?= $pintarContenido($grupos[$clave] ?? [], 'falta_etiqueta') ?>
-            <?php elseif ($clave === 'contenido_descuadra'): ?>
-                <?= $pintarContenido($grupos[$clave] ?? [], 'descuadra') ?>
-            <?php else: ?>
-                <?= $pintarLista($grupos[$clave] ?? [], $clave === 'mal') ?>
-            <?php endif; ?>
+<div class="fv sv">
+    <div class="sv-cab">
+        <div class="fv-top">
+            <?= silo_migas(['Datos que faltan']) ?>
+            <div class="fv-acciones"><a class="fv-gbtn" href="<?= site_url('silo/ayuda') ?>#nombre-carpeta"><i class="bi bi-question-circle"></i>Cómo se escribe el nombre</a></div>
         </div>
-    <?php endforeach; ?>
+        <h1>Datos que faltan</h1>
+    </div>
+
+    <?php if (! $total): ?>
+        <div class="sv-panel sv-vacio"><i class="bi bi-check2-circle"></i>No falta nada: todas las carpetas están completas.</div>
+    <?php else: ?>
+    <div>
+        <p class="sl-explica">Se corrige en el nombre de la carpeta, en el Maestro, y después <code>silo</code>. Si lo cambias en la web, el siguiente escaneo lo deshace.</p>
+
+        <div class="sv-chips antes" role="group" aria-label="Qué falta">
+            <?php foreach ($pestanas as $clave => [$titulo]): ?>
+                <?php $n = count($grupos[$clave]); ?>
+                <button type="button" class="sv-chip <?= $clave === $activa ? 'puesto' : '' ?>" data-ver="<?= $clave ?>" aria-pressed="<?= $clave === $activa ? 'true' : 'false' ?>" <?= $n ? '' : 'disabled' ?>><?= $titulo ?> <b><?= $n ?></b></button>
+            <?php endforeach; ?>
+        </div>
+
+        <?php foreach ($pestanas as $clave => [$titulo, $ayuda]): ?>
+            <?php
+            if (! $grupos[$clave]) { continue; }
+            $combos = array_count_values(array_column($grupos[$clave], 'combo'));
+            uksort($combos, static fn ($a, $b) => [$a === '', substr_count($a, '+'), $a] <=> [$b === '', substr_count($b, '+'), $b]);
+            ?>
+            <section data-grupo="<?= $clave ?>" <?= $clave === $activa ? '' : 'hidden' ?>>
+                <?php if ($ayuda !== ''): ?><p class="sv-nota"><?= $ayuda ?></p><?php endif; ?>
+                <?php if (count($combos) > 1): ?>
+                    <div class="sv-chips antes" role="group" aria-label="Contenido">
+                        <button type="button" class="sv-chip puesto" data-combo="*">Todas <b><?= count($grupos[$clave]) ?></b></button>
+                        <?php foreach ($combos as $combo => $n): ?><button type="button" class="sv-chip" data-combo="<?= esc($combo, 'attr') ?>"><?= esc(silo_contenido_combo_label((string) $combo)) ?> <b><?= $n ?></b></button><?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+                <ul class="sl-lista">
+                    <?php foreach ($grupos[$clave] as $p): ?>
+                        <?php
+                        $foto = $portadas[(int) $p['id']][0]['url'] ?? null;
+                        $nota = match ($clave) {
+                            'mal'                    => ucfirst(implode(', ', $p['motivos'])),
+                            'sin_etiqueta_contenido' => $p['combo'] === '' ? 'Sin fotos ni vídeos' : silo_contenido_combo_label($p['combo']),
+                            'contenido_descuadra'    => 'Falta: ' . silo_contenido_combo_label($p['combo']),
+                            default                  => '',
+                        };
+                        ?>
+                        <li class="sl-falta" data-combo="<?= esc($p['combo'] ?? '', 'attr') ?>">
+                            <a href="<?= site_url('silo/' . $p['id']) ?>">
+                                <span class="sp-foto"><?php if ($foto): ?><img src="<?= esc(silo_proxy_url($foto), 'attr') ?>" alt="" loading="lazy" decoding="async"><?php else: ?><i class="bi bi-folder2"></i><?php endif; ?></span>
+                                <span class="sp-txt">
+                                    <strong><?= esc(silo_titulo_carpeta(silo_carpeta_partes($p))) ?></strong>
+                                    <span class="sp-meta"><?= esc($p['nombre_carpeta']) ?></span>
+                                </span>
+                            </a>
+                            <?php if ($nota !== ''): ?><span class="fv-estado e-warn"><?= esc($nota) ?></span><?php endif; ?>
+                            <button type="button" class="fv-btn" data-copiar="<?= esc($p['nombre_carpeta'], 'attr') ?>"><i class="bi bi-clipboard"></i>Copiar nombre</button>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
 </div>
-
 <script>
-document.querySelectorAll('[data-df-filtro]').forEach(function (box) {
-    var pills = box.querySelectorAll('button[data-combo]');
-    var filas = box.querySelectorAll('.df-fila');
-    pills.forEach(function (pill) {
-        pill.addEventListener('click', function () {
-            pills.forEach(function (p) { p.classList.remove('active'); });
-            pill.classList.add('active');
-            var target = pill.getAttribute('data-combo');
-            filas.forEach(function (fila) {
-                var show = target === '__all__' || fila.getAttribute('data-combo') === target;
-                fila.classList.toggle('d-none', !show);
-            });
-        });
-    });
-});
-</script>
+(function () {
+    const marcar = (botones, b) => botones.forEach(x => { x.classList.toggle('puesto', x === b); x.setAttribute('aria-pressed', x === b); });
+    const pestanas = [...document.querySelectorAll('[data-ver]')];
+    function ver(b) {
+        marcar(pestanas, b);
+        document.querySelectorAll('[data-grupo]').forEach(s => { s.hidden = s.dataset.grupo !== b.dataset.ver; });
+    }
+    // La pestaña va en la dirección: al volver de una carpeta sigues donde estabas.
+    pestanas.forEach(b => b.addEventListener('click', () => { ver(b); history.replaceState(null, '', '#' + b.dataset.ver); }));
+    const puesta = pestanas.find(b => '#' + b.dataset.ver === location.hash && !b.disabled);
+    if (puesta) ver(puesta);
 
+    document.querySelectorAll('[data-grupo]').forEach(s => {
+        const botones = [...s.querySelectorAll('button[data-combo]')];
+        botones.forEach(b => b.addEventListener('click', () => {
+            marcar(botones, b);
+            s.querySelectorAll('li').forEach(li => { li.hidden = b.dataset.combo !== '*' && li.dataset.combo !== b.dataset.combo; });
+        }));
+    });
+
+    document.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(b.dataset.copiar);
+            const antes = b.innerHTML;
+            b.innerHTML = '<i class="bi bi-check2"></i>Copiado';
+            b.disabled = true;
+            setTimeout(() => { b.innerHTML = antes; b.disabled = false; }, 1200);
+        } catch (e) {}
+    }));
+})();
+</script>
 <?= $this->endSection() ?>

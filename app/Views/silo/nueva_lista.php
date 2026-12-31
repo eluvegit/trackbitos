@@ -39,11 +39,7 @@ $comando = static fn (string $c): string => '<div class="sv-comando"><code>' . e
 <div class="fv sv">
     <div class="sv-cab">
         <div class="fv-top">
-            <nav class="fv-crumbs">
-                <a href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i>
-                <a href="<?= site_url('silo/ids') ?>">Preparadas</a><i class="bi bi-chevron-right"></i>
-                <span class="t1"><?= esc($id) ?></span>
-            </nav>
+            <?= silo_migas(['silo/ids' => 'ID sin carpeta', $id]) ?>
             <div class="fv-acciones"><a class="fv-gbtn" href="<?= site_url('silo/ayuda/sesion') ?>"><i class="bi bi-question-circle"></i>Ayuda</a></div>
         </div>
         <h1><?= $dentro ? 'Ya está en el catálogo' : 'ID reservado' ?></h1>

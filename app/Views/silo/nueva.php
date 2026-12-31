@@ -30,10 +30,7 @@ $chips   = static function (string $campo, array $lista, int $max): string {
     <?= csrf_field() ?>
     <div class="sv-cab">
         <div class="fv-top">
-            <nav class="fv-crumbs">
-                <a href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i>
-                <?php if ($reserva): ?><a href="<?= site_url('silo/nueva/' . $id) ?>"><?= esc($id) ?></a><i class="bi bi-chevron-right"></i><span class="t1">Corregir</span><?php else: ?><span class="t1">Nueva sesión</span><?php endif; ?>
-            </nav>
+            <?= silo_migas($reserva ? ['silo/ids' => 'ID sin carpeta', 'silo/nueva/' . $id => $id, 'Corregir'] : ['Nueva sesión']) ?>
             <div class="fv-acciones"><a class="fv-gbtn" href="<?= site_url('silo/ayuda/sesion') ?>"><i class="bi bi-question-circle"></i>Ayuda</a></div>
         </div>
         <h1><?= $reserva ? 'Corregir sesión' : 'Nueva sesión' ?></h1>
@@ -209,7 +206,23 @@ $chips   = static function (string $campo, array $lista, int $max): string {
     }
     const seguir = () => { if (completo(pasos[n])) { n++; pintar(true); } };
 
-    f.addEventListener('input', e => { e.target.setCustomValidity(''); nombre(); });
+    // «Boda (Fotos + Vídeos)» escrito o pegado en el tema: el paréntesis pasa
+    // a las casillas, para que no salga dos veces en el nombre.
+    function sacarContenido(i) {
+        const m = i.value.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+        if (!m) return;
+        const sin = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/s$/, '');
+        const cajas = [...f.querySelectorAll('[name="contenido[]"]')];
+        const puestas = m[2].split(/[+,&]|\s+y\s+/i).map(t => cajas.find(c => sin(c.value) === sin(t)));
+        if (!puestas.every(Boolean)) return;   // «(Jerez)» es parte del tema
+        puestas.forEach(c => { c.checked = true; });
+        i.value = m[1];
+    }
+    f.addEventListener('input', e => {
+        if (e.target.name === 'tema') sacarContenido(e.target);
+        e.target.setCustomValidity('');
+        nombre();
+    });
     f.addEventListener('click', e => {
         const b = e.target.closest('.sv-chip[data-campo]');
         if (!b) return;

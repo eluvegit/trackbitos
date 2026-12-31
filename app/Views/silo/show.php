@@ -38,7 +38,7 @@ $datos   = [
 
 <div class="sg" id="sg">
     <header class="sg-cab">
-        <a class="sg-red" id="sgVolver" href="<?= $desde ? site_url('silo/unidades/' . $desde['id']) : site_url('silo/galeria') ?>" aria-label="Volver" title="Volver"><i class="bi bi-chevron-left"></i></a>
+        <a class="sg-red" id="sgVolver" href="<?= $desde ? site_url('silo/unidades/' . $desde['id']) : site_url('silo') ?>" aria-label="Volver" title="Volver"><i class="bi bi-chevron-left"></i></a>
         <div class="sg-tit">
             <h1><?= esc(silo_titulo_carpeta($partes)) ?></h1>
             <p><?= esc(implode(' · ', array_filter([$cuando, implode(', ', $partes['lugares']), implode(' y ', $cuantos)]))) ?></p>
@@ -148,8 +148,10 @@ $datos   = [
         </ol>
     <?php endif; ?>
 
+    <p class="sg-corrige">¿Hay algo mal? Cambia el nombre de la carpeta en el Maestro y ejecuta <code>silo</code>. <a href="<?= site_url('silo/ayuda/sesion') ?>#nombre-carpeta">Cómo se hace</a></p>
     <footer>
-        <a class="sg-pil sg-pil-ac" href="<?= site_url('silo/' . $pieza['id'] . '/editar') ?>"><i class="bi bi-pencil"></i> Reclasificar</a>
+        <?php // La fecha, el tema y lo demás salen del nombre en cada escaneo: se corrige en el Maestro, no aquí. ?>
+        <button type="button" class="sg-pil sg-pil-ac" id="sgCopiar" data-nombre="<?= esc($pieza['nombre_carpeta'], 'attr') ?>"><i class="bi bi-clipboard"></i> <span>Copiar nombre</span></button>
         <form method="post" action="<?= site_url('silo/' . $pieza['id'] . '/borrar') ?>" onsubmit="return confirm('¿Eliminar esta pieza del catálogo?')">
             <?= csrf_field() ?>
             <button type="submit" class="sg-pil sg-pil-mal"><i class="bi bi-trash"></i> Eliminar del catálogo</button>

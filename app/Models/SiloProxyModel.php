@@ -47,6 +47,20 @@ class SiloProxyModel extends Model
     }
 
     /**
+     * Solo la primera miniatura de cada pieza (foto antes que vídeo), con la
+     * misma forma que dePiezas(): pieza_id => [proxy].
+     */
+    public function primeras(array $piezaIds): array
+    {
+        $porPieza = [];
+        foreach ($piezaIds ? $this->whereIn('pieza_id', $piezaIds)->where('orden', 0)->orderBy('tipo', 'ASC')->findAll() : [] as $f) {
+            $porPieza[(int) $f['pieza_id']] ??= [$f];
+        }
+
+        return $porPieza;
+    }
+
+    /**
      * ¿Ya tiene algún proxy REAL (generado por el agente `.py` con ffmpeg,
      * `url` bajo `assets/silo/proxies/...`)? Los simulados de antes (URL
      * `https://picsum.photos/...`) no cuentan — así `Agente::escaneo()` sabe

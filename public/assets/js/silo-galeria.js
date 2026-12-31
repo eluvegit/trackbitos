@@ -116,11 +116,18 @@
     const hoja = $('sgHoja');
     $('sgInfo').onclick = () => hoja.showModal();
     $('sgHojaX').onclick = () => hoja.close();
+    $('sgCopiar').onclick = async e => {
+        const b = e.currentTarget, t = b.querySelector('span');
+        try { await navigator.clipboard.writeText(b.dataset.nombre); } catch { return; }
+        t.textContent = 'Copiado';
+        setTimeout(() => { t.textContent = 'Copiar nombre'; }, 1200);
+    };
     hoja.addEventListener('click', e => { if (e.target === hoja) hoja.close(); });   // fuera del panel
 
-    // Volver a «Recuerdos» por el historial: así sigue donde estaba.
+    // Volver a la página de Silo de la que vienes, por el historial: así sigue donde estaba, con sus filtros.
     $('sgVolver').addEventListener('click', e => {
-        if (new URL(document.referrer || location.href).pathname === new URL(e.currentTarget.href).pathname) { e.preventDefault(); history.back(); }
+        const de = new URL(document.referrer || location.href);
+        if (de.origin === location.origin && /\/silo(\/|$)/.test(de.pathname) && de.pathname !== location.pathname) { e.preventDefault(); history.back(); }
     });
     flechas($('sgDias'));
     flotantes($('sg'), $('sgVolver'));

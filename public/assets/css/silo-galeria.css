@@ -160,6 +160,9 @@ a.sg-fila:hover, button.sg-fila:hover { background: #2f2d33; }
 .sg-pend p { margin: 0 0 8px; overflow-wrap: anywhere; } .sg-pend p:last-child { margin: 0; }
 .sg-x { width: 44px; height: 44px; margin-top: -8px; border: 0; border-radius: 50%; background: none; color: var(--sg-tx2); }
 .sg-x:hover { background: #333136; color: #fff; }
+.sg-corrige { margin: 24px 0 0; font-size: 14px; line-height: 1.5; color: rgb(255 255 255 / .7); }
+.sg-corrige code { color: #fff; }
+.sg-corrige a { color: var(--sg-ac); }
 .sg-hoja footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .sg-pil { text-decoration: none; cursor: pointer; }
 .sg-pil-ac { background: var(--sg-ac); border-color: transparent; color: #1c0d05; }

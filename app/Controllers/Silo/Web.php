@@ -82,15 +82,15 @@ class Web extends BaseController
             : null;
 
         $piezas = $this->piezaModel->buscar($filtros);
+        // Las direcciones antiguas ?vista=lista y ?vista=galeria llevan a las de ahora.
         $vista  = $this->vistaSolicitada();
+        $vista  = ['lista' => 'lista2', 'galeria' => 'galeria2'][$vista] ?? $vista;
+        $ids    = array_column($piezas, 'id');
 
         return view('silo/index', [
             'piezas'           => $piezas,
-            // Solo la vista de miniaturas necesita los proxies (una consulta
-            // para todas las carpetas del listado).
-            'proxiesPorPieza'  => $vista === 'miniaturas'
-                ? $this->proxyModel->dePiezas(array_column($piezas, 'id'))
-                : [],
+            // El mosaico lleva varias miniaturas por carpeta; lo demás, una.
+            'proxiesPorPieza'  => $vista === 'miniaturas' ? $this->proxyModel->dePiezas($ids) : $this->proxyModel->primeras($ids),
             'categorias'       => $this->vocabularioModel->categoriasEnUso(),
             'anios'            => $this->piezaModel->aniosEnUso(),
             'filtros'          => $filtros,
@@ -196,8 +196,8 @@ class Web extends BaseController
      * "Datos que faltan": repasa todas las piezas y las agrupa por lo que
      * les falta (temática, lugar, personas) o por si el nombre está mal de
      * fondo (sin categoría/fecha, fuera de formato). Una pestaña por grupo;
-     * las piezas completas no aparecen. Cada fila enlaza a "Reclasificar"
-     * para corregirla al momento.
+     * las piezas completas no aparecen. Se corrige en el nombre de la carpeta
+     * del Maestro: cada escaneo vuelve a sacar los datos de ahí.
      */
     /**
      * Lista de tareas de Silo (cola silo_tareas): escaneos pedidos desde la
@@ -271,8 +271,11 @@ class Web extends BaseController
 
     public function datosFaltan()
     {
+        $grupos = $this->piezaModel->datosQueFaltan();
+
         return view('silo/datos_faltan', [
-            'grupos' => $this->piezaModel->datosQueFaltan(),
+            'grupos'   => $grupos,
+            'portadas' => $this->proxyModel->primeras(array_unique(array_column(array_merge(...array_values($grupos)), 'id'))),
         ]);
     }
 

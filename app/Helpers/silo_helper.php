@@ -651,3 +651,35 @@ if (!function_exists('silo_fecha_carpeta')) {
         return (empty($m[3]) || $m[3] === '00' ? '' : (int) $m[3] . ' de ') . $mes . ' de ' . $m[1];
     }
 }
+
+if (!function_exists('silo_migas')) {
+    /**
+     * Migas de las pantallas de Silo, siempre desde «Silo»: ruta => texto en
+     * los pasos intermedios y solo el texto en el último, que es donde estás.
+     */
+    function silo_migas(array $pasos): string
+    {
+        $ultimo = array_pop($pasos);
+        $html   = $ultimo === null
+            ? '<span class="t1" aria-current="page">Silo</span>'
+            : '<a class="miga" href="' . site_url('silo') . '">Silo</a>';
+        foreach ($pasos as $ruta => $texto) {
+            $html .= '<i class="bi bi-chevron-right"></i><a class="miga" href="' . site_url($ruta) . '">' . esc((string) $texto) . '</a>';
+        }
+        if ($ultimo !== null) {
+            $html .= '<i class="bi bi-chevron-right"></i><span class="t1" aria-current="page">' . esc((string) $ultimo) . '</span>';
+        }
+
+        return '<nav class="fv-crumbs" aria-label="Dónde estás">' . $html . '</nav>';
+    }
+}
+
+if (!function_exists('silo_unidad_nombre')) {
+    /** Una unidad por su pegatina (A64-1); sin ella, nivel y número. Espera etiqueta, nivel y numero. */
+    function silo_unidad_nombre(array $unidad): string
+    {
+        $etiqueta = trim((string) ($unidad['etiqueta'] ?? ''));
+
+        return $etiqueta !== '' ? silo_nombre_sin_contenido($etiqueta) : 'Nivel ' . (int) $unidad['nivel'] . ' #' . (int) $unidad['numero'];
+    }
+}

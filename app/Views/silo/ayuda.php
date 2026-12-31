@@ -20,10 +20,10 @@
 <div class="fv sv ayuda">
 <div class="sv-cab">
     <div class="fv-top">
-        <nav class="fv-crumbs"><a class="miga" href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i><span class="t1">Ayuda</span></nav>
+        <?= silo_migas(['Ayuda']) ?>
     </div>
     <div class="sv-titular">
-        <h1>Ayuda de Silo</h1>
+        <h1>Ayuda</h1>
         <a class="fv-btn" href="<?= site_url('silo/ayuda/sesion') ?>"><i class="bi bi-list-ol"></i>Meter o cambiar una sesión, paso a paso</a>
     </div>
 </div>

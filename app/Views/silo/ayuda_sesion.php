@@ -112,8 +112,7 @@
         ['nombre-carpeta', 'He corregido el tema, el lugar o las personas', 'bi-pencil', 'renombrar carpeta nombre sesion tema lugar personas titulo',
             '<p>Renombra la carpeta en <code>J:\</code> <b>sin tocar el ID</b>:</p>'
             . $cmd('silo') . $cmd('silo --renombrar')
-            . '<p>No hay que subir nada: las fotos de Hostinger van por ID. <code>--renombrar</code> pide los USB y les cambia el nombre, sin copiar y sin necesitar el Maestro.</p>
-            <p class="ps-ojo">No lo corrijas con «Reclasificar» en la web: el siguiente <code>silo</code> vuelve a poner lo que diga el nombre de la carpeta.</p>'],
+            . '<p>No hay que subir nada: las fotos de Hostinger van por ID. <code>--renombrar</code> pide los USB y les cambia el nombre, sin copiar y sin necesitar el Maestro.</p>'],
         ['fecha', 'He corregido la fecha o la categoría', 'bi-calendar-event', 'fecha año categoria cambiar mover sin fecha dias',
             '<p>Renombra la carpeta en <code>J:\</code>, sin tocar el ID:</p>'
             . $cmd('silo') . $cmd('silo --copiar --purgar')
@@ -186,7 +185,7 @@
 <div class="fv sv ayuda">
 <div class="sv-cab">
     <div class="fv-top">
-        <nav class="fv-crumbs"><a class="miga" href="<?= site_url('silo') ?>">Silo</a><i class="bi bi-chevron-right"></i><a class="miga" href="<?= site_url('silo/ayuda') ?>">Ayuda</a><i class="bi bi-chevron-right"></i><span class="t1">Sesiones</span></nav>
+        <?= silo_migas(['silo/ayuda' => 'Ayuda', 'Meter o cambiar una sesión']) ?>
     </div>
     <h1>Meter o cambiar una sesión</h1>
 </div>
