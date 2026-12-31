@@ -27,7 +27,7 @@
             <?php endif; ?>
         </a>
         <a href="<?= site_url('silo/ayuda') ?>" title="Ayuda"><i class="bi bi-question-circle"></i></a>
-        <a href="<?= site_url('silo/crear') ?>" class="text-success" title="Nueva pieza"><i class="bi bi-plus-circle"></i></a>
+        <a href="<?= site_url('silo/nueva') ?>" class="text-success" title="Preparar una sesión nueva"><i class="bi bi-plus-circle"></i></a>
     </span>
 </div>
 <h1 class="silo-control-titulo">Catálogo de <strong>Piezas</strong></h1>

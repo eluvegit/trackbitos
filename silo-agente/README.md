@@ -107,6 +107,15 @@ el Maestro (`silo`) antes de copiar para que la web tenga sus nombres y
 ficheros al día. Las unidades de copia no hace falta ponerlas en
 `config.json` (si están, el escaneo normal las salta).
 
+## Meter una sesión nueva: `silo --nueva [ID]`
+
+Se prepara en la web (`/silo/nueva`): reserva el ID y monta el nombre. Aquí
+`silo --nueva 260410` la copia al Maestro como `_silo-nueva-260410`, compara
+el hash de cada fichero con el original, le pone el nombre y escanea. Luego
+pregunta si subir (`--web subir`) y si copiar a los USB (`--copiar`). El
+original no se toca; si se corta, el mismo comando sigue. Solo copia ficheros
+sueltos (avisa si hay subcarpetas). Sin ID, lista las preparadas.
+
 ## Copias para verlas en la web: `silo --web`
 
 Copias comprimidas (fotos AVIF y vídeos AV1, a 720p) que se ven en la ficha

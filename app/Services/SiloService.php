@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\SiloContadorModel;
-use App\Models\SiloPiezaModel;
 use App\Models\SiloUnidadBucketModel;
 use App\Models\SiloUnidadModel;
 use App\Models\SiloVocabularioModel;
@@ -42,7 +41,7 @@ class SiloService
     public function siguienteIdNegocio(): string
     {
         $anio   = (int) date('Y');
-        $ultimo = (new SiloPiezaModel())->ultimoIdDelAnio(substr((string) $anio, 2)) ?? 0;
+        $ultimo = (new SiloIdService())->ultimo(substr((string) $anio, 2)) ?? 0;
 
         $correlativo = $this->contadorModel->siguiente($anio, $ultimo % 10000);
 

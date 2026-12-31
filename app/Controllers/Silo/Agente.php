@@ -12,6 +12,7 @@ use App\Models\SiloUbicacionModel;
 use App\Models\SiloUnidadModel;
 use App\Services\SiloCatalogoService;
 use App\Services\SiloCopiaService;
+use App\Services\SiloIdService;
 use App\Services\SiloIngestaService;
 use App\Services\SiloService;
 
@@ -261,6 +262,7 @@ class Agente extends BaseController
         }
 
         $desaparecidas = [];
+        $ids           = new SiloIdService();
         foreach ($this->ubicacionModel->deCopia1EnUnidad($unidad['id']) as $registrada) {
             if (isset($idsVistos[$registrada['id_negocio']])) {
                 continue;
@@ -273,6 +275,7 @@ class Agente extends BaseController
                 'referencia' => $registrada['nombre_carpeta'],
                 'detalle'    => "id_negocio {$registrada['id_negocio']}: ya no está en el primer nivel del Maestro, pieza borrada del catálogo.",
             ]);
+            $ids->registrarBaja((int) $registrada['pieza_id']);
             $this->piezaModel->delete($registrada['pieza_id']);
         }
 
@@ -296,6 +299,32 @@ class Agente extends BaseController
         }
 
         return $this->response->setJSON($resumen);
+    }
+
+    /**
+     * `silo --nueva`: sesiones preparadas en /silo/nueva. Sin `id`, las que
+     * faltan por meter; con `id`, esa (con `pieza_id` si ya está dentro).
+     */
+    public function altas()
+    {
+        $ids = new SiloIdService();
+        if (! $ids->listo()) {
+            return $this->response->setJSON(['error' => 'Falta «php spark migrate» en la web.'])->setStatusCode(503);
+        }
+        $corta = static fn (array $r): array => [
+            'id_negocio' => $r['id_negocio'], 'nombre' => $r['nombre'], 'pieza_id' => $r['pieza_id'] ?? null,
+            'origen'     => (is_array($r['datos']) ? $r['datos'] : (json_decode((string) $r['datos'], true) ?: []))['origen'] ?? '',
+        ];
+
+        $id = (string) ($this->cuerpoJson()['id'] ?? '');
+        if ($id === '') {
+            return $this->response->setJSON(['altas' => array_map($corta, $ids->reservadas())]);
+        }
+        $reserva = $ids->reserva($id);
+
+        return $reserva
+            ? $this->response->setJSON(['altas' => [$corta($reserva)]])
+            : $this->response->setJSON(['error' => "El {$id} no está preparado en la web. Hazlo en silo/nueva."])->setStatusCode(404);
     }
 
     /**

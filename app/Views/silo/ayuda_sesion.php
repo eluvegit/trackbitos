@@ -32,7 +32,7 @@
             'al abrir la carpeta ves directamente las fotos y los vídeos.'],
         ['id', 'Mira qué ID le toca', 'web',
             ($ultimoId !== null
-                ? '<p>El más alto de este año es <b>' . esc((string) $ultimoId) . '</b>, así que el siguiente es <b class="ps-id">' . esc($siguiente) . '</b>.</p>'
+                ? '<p>El último usado este año es <b>' . esc((string) $ultimoId) . '</b>, así que el siguiente es <b class="ps-id">' . esc($siguiente) . '</b>.</p>'
                 : '<p>Aún no hay ninguna de este año, así que es la primera: <b class="ps-id">' . esc($siguiente) . '</b>.</p>')
             . '<p>Las dos primeras cifras son el <b>año en que la metes en Silo</b>, no el de la sesión: una de 2019 que incorpores este año también empieza por ' . esc($anio) . '. Las otras cuatro son la cuenta, que empieza de nuevo cada año.</p>'
             . '<p>Si en <code>J:\</code> tienes carpetas nuevas que aún no has escaneado, cuenta también con ellas.</p>
@@ -132,12 +132,19 @@
             . '<p>Quedan ' . $huerfanas . ' del ID antiguo, salvo que siga usándolo la otra carpeta.</p>'],
         ['borrar', 'Quiero borrar la sesión', 'bi-trash', 'borrar eliminar sesion entera quitar de la web',
             '<ol>
-                <li>Mira en su ficha, en «Dónde está guardada», en qué USB está y <b>apúntalos</b>: después ya no saldrán.</li>
                 <li>Borra la carpeta de <code>J:\</code> y ejecuta <code>silo</code>. Desaparece del catálogo y de la web.</li>
+                <li>Abre ' . $a('silo/ids', 'ID sin carpeta') . ': ahí sale su número, con los USB donde estaba copiada. <b>Apunta por qué la has borrado.</b></li>
                 <li>Bórrala de esos USB, <b>nombrándolos</b> (sin nombre los da por al día y no los pide):</li>
             </ol>'
             . $cmd('silo --copiar A64-1 T500-1 --purgar')
             . '<p>Por último, limpia sus ' . $huerfanas . '. No uses «Eliminar del catálogo» en la web: mientras la carpeta siga en <code>J:\</code>, el siguiente <code>silo</code> la vuelve a dar de alta.</p>'],
+        ['hueco', 'Falta un número y no sé por qué', 'bi-question-diamond', 'hueco id sin carpeta falta numero descuido borrada recuperar motivo',
+            '<p>Todos los números sin carpeta están en ' . $a('silo/ids', 'ID sin carpeta') . ', con el nombre que tenían y los USB donde estaban, si consta. Los que no tienen motivo avisan en ' . $a('silo/avisos', 'Avisos') . '.</p>
+            <ul>
+                <li><b>Fue un descuido:</b> copia la carpeta desde el USB a <code>J:\</code> y ponle el nombre que sale en la lista, con el ID delante (en el USB lo lleva al final). Ejecuta <code>silo</code>. Hazlo <b>antes</b> de usar <code>--purgar</code>.</li>
+                <li><b>Fue a propósito:</b> apunta el motivo y deja de avisar.</li>
+            </ul>
+            <p>Un número borrado no se vuelve a usar: en los USB o en Hostinger pueden quedar restos suyos.</p>'],
         ['huerfanas', 'Limpiar copias web sobrantes', 'bi-eraser', 'huerfanas sobrantes limpiar hostinger ftp filezilla espacio ya no estan en j',
             '<p>Son copias de ficheros borrados o renombrados. No se ven en la web, solo ocupan: puedes dejarlas. <code>silo --web ver</code> dice cuántas hay.</p>
             <p>Para borrarlas, <b>primero en el PC</b>; si no, la siguiente subida las repone:</p>
@@ -230,16 +237,32 @@
 <div class="ps">
     <p class="ps-intro">Tienes una sesión acabada en otro disco y quieres guardarla en Silo y verla en la web. Sirve igual para recuerdos, viajes o encargos.</p>
     <nav class="ps-saltos" aria-label="Apartados">
-        <a class="btn btn-sm silo-btn-accent" href="#pasos">Es nueva</a>
+        <a class="btn btn-sm silo-btn-accent" href="#guiado">Es nueva</a>
         <a class="btn btn-sm silo-btn-ghost" href="#cambios">Ya estaba y la he cambiado</a>
         <a class="btn btn-sm silo-btn-ghost" href="#fallos">Algo no sale</a>
     </nav>
 
-    <section id="pasos">
+    <section id="guiado">
         <div class="silo-seccion-header-row">
-            <h2 class="silo-seccion-titulo">Sesión nueva, paso a paso</h2>
+            <h2 class="silo-seccion-titulo">Sesión nueva, lo normal</h2>
             <div class="silo-seccion-linea"></div>
         </div>
+        <ol>
+            <li>Deja la sesión en una carpeta del otro disco, <b>todo suelto, sin subcarpetas</b> (<a href="#paso-preparar">detalles</a>).</li>
+            <li>Rellena <?= $a('silo/nueva', 'Preparar una sesión') ?>. Te reserva el ID y monta el nombre.</li>
+            <li>Con el Maestro conectado en <b>J:</b>, pega en PowerShell el comando que te da, por ejemplo:</li>
+        </ol>
+        <?= $cmd('silo --nueva ' . $siguiente) ?>
+        <p>Copia la carpeta al Maestro, compara cada fichero con el original, le pone el nombre y la mete en el catálogo. Al final pregunta si la sube a Hostinger y si hace las copias en los USB. Si se corta, repite el mismo comando.</p>
+        <p>Sin número, <code>silo --nueva</code> enseña las que tengas preparadas. El original no se toca: bórralo tú cuando se cumpla <a href="#paso-limpiar">esto</a>.</p>
+    </section>
+
+    <section id="pasos">
+        <div class="silo-seccion-header-row">
+            <h2 class="silo-seccion-titulo">Lo mismo, a mano</h2>
+            <div class="silo-seccion-linea"></div>
+        </div>
+        <p>Por si el comando falla o quieres hacerlo tú. Los pasos 6 a 9 valen también si le dijiste que no a sus preguntas.</p>
         <ol class="ps-pasos">
             <?php foreach ($pasos as $i => [$id, $titulo, $donde, $html, $bien]): ?>
                 <li id="paso-<?= $id ?>">

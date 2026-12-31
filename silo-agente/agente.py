@@ -1925,9 +1925,210 @@ def modo_daemon(config: dict, intervalo: int) -> int:
         time.sleep(intervalo)
 
 
+# ---------------------------------------------------------------------------
+# `silo --nueva [ID]`: mete en el Maestro una sesión preparada en la web
+# (/silo/nueva, que reserva el ID y monta el nombre). Copia a una carpeta
+# provisional con «_» delante —los escaneos la ignoran—, compara el contenido
+# con el original y solo entonces le pone el nombre bueno. El original no se
+# toca. Si se corta, el mismo comando sigue por donde iba.
+# ---------------------------------------------------------------------------
+BASURA = {"thumbs.db", "desktop.ini", ".ds_store"}
+NO_SE_VEN = {"heic", "dng", "raf", "psd"}
+
+
+def _si(pregunta: str, por_defecto: bool) -> bool:
+    r = input(f"{pregunta} ({'S/n' if por_defecto else 's/N'}): ").strip().lower()
+    return por_defecto if r == "" else r in ("s", "si", "sí")
+
+
+def _limpiar_ruta(texto: str) -> str:
+    """Ruta escrita, pegada con comillas o arrastrada a la ventana (PowerShell antepone «& »)."""
+    texto = texto.strip()
+    if texto.startswith("& "):
+        texto = texto[2:].strip()
+    return texto.strip("\"'").strip()
+
+
+def _elegir_alta(config: dict, id_negocio: str) -> dict | None:
+    if id_negocio:
+        return api_post(config, "/silo/agente/altas", {"id": id_negocio})["altas"][0]
+    altas = api_post(config, "/silo/agente/altas", {})["altas"]
+    if not altas:
+        print(f"No hay ninguna sesión preparada. Prepárala en {config['api_base'].rstrip('/')}/silo/nueva")
+        return None
+    for i, a in enumerate(altas, 1):
+        print(f"  {i}. {a['nombre']}")
+    if len(altas) == 1:
+        return altas[0]
+    n = input("¿Cuál? (Enter = ninguna): ").strip()
+    return altas[int(n) - 1] if n.isdigit() and 1 <= int(n) <= len(altas) else None
+
+
+def _maestro(config: dict) -> tuple[dict, Path] | None:
+    """El Maestro conectado, comprobando que en esa letra no hay otro disco."""
+    for u in handshake(config).get("unidades", []):
+        if u.get("nivel") != 1 or u.get("espejo_de"):
+            continue
+        raiz = next((Path(c["ruta"]) for c in config["unidades"] if c.get("unidad_id") == u["unidad_id"]), None)
+        if raiz is None or not raiz.is_dir():
+            continue
+        if (_unit_json(raiz) or {}).get("unidad_id") != u["unidad_id"]:
+            print(f"  ! El disco conectado en {raiz} no es el Maestro. No toco nada.")
+            return None
+        return u, raiz
+    print("  ! El Maestro no está conectado. Enchúfalo y repite el comando.")
+    return None
+
+
+def _pedir_origen(sugerido: str, maestro: Path) -> Path | None:
+    while True:
+        if sugerido and Path(sugerido).is_dir():
+            texto = input(f"Carpeta de la sesión [{sugerido}]: ") or sugerido
+        else:
+            if sugerido:
+                print(f"  No encuentro {sugerido}. ¿Está conectado ese disco?")
+            texto = input("Arrastra aquí la carpeta de la sesión y pulsa Enter (vacío = salir): ")
+        sugerido = ""
+        texto = _limpiar_ruta(texto)
+        if not texto:
+            return None
+        origen = Path(texto)
+        if not origen.is_dir():
+            print("  Esa carpeta no existe.")
+            continue
+        origen = origen.resolve()
+        if origen.parent == origen:
+            print("  Eso es un disco entero. Elige la carpeta de la sesión.")
+        elif maestro.resolve() in origen.parents:
+            print("  Esa carpeta ya está en el Maestro. Elige la del otro disco.")
+        else:
+            return origen
+
+
+def nueva(config: dict, id_negocio: str) -> int:
+    alta_ = _elegir_alta(config, id_negocio)
+    if not alta_:
+        return 1
+    id_negocio = alta_["id_negocio"]
+    if alta_.get("pieza_id"):
+        print(f"El {id_negocio} ya está en el catálogo. Para cambiarla, trabaja en su carpeta del Maestro.")
+        return 1
+
+    encontrado = _maestro(config)
+    if not encontrado:
+        return 1
+    unidad, raiz = encontrado
+    print(f"\n{alta_['nombre']}\n")
+
+    existentes = [e.name for e in os.scandir(raiz) if e.is_dir() and id_de_carpeta(e.name) == id_negocio]
+    if existentes and existentes != [alta_["nombre"]]:
+        print(f"  ! En el Maestro ya hay una carpeta con el {id_negocio}: {', '.join(existentes)}")
+        print("    Cámbiale el número, o anula esta reserva en la web y prepara otra. No he copiado nada.")
+        return 1
+    if existentes:
+        print("Ya estaba copiada en el Maestro: solo falta catalogarla.")
+    elif not _traer_al_maestro(config, alta_, raiz):
+        return 1
+
+    print("\nCatalogando...")
+    escanear_unidad(config, unidad, str(raiz), False)
+    hecha = api_post(config, "/silo/agente/altas", {"id": id_negocio})["altas"][0]
+    if not hecha.get("pieza_id"):
+        print(f"\n! La carpeta está en el Maestro, pero no ha entrado en el catálogo. Repite: silo --nueva {id_negocio}")
+        return 1
+    print(f"\nEn el catálogo: {config['api_base'].rstrip('/')}/silo/{hecha['pieza_id']}")
+
+    pendientes = []
+    if _si("\n¿La subo ahora a Hostinger para verla en la web?", True):
+        if copias_web("subir") != 0:
+            pendientes.append("silo --web subir")
+    else:
+        pendientes.append("silo --web subir")
+    if _si("\n¿Hago ahora las copias en los USB?", False):
+        if propagar_a_copias(config, [], False, False, False) != 0:
+            pendientes.append("silo --copiar")
+    else:
+        pendientes.append("silo --copiar")
+    if pendientes:
+        print("\nTe queda por ejecutar: " + "  y  ".join(pendientes))
+    print("No borres la del otro disco hasta que «silo --copiar» diga que todas las copias están al día.")
+    return 0
+
+
+def _traer_al_maestro(config: dict, alta_: dict, raiz: Path) -> bool:
+    id_negocio = alta_["id_negocio"]
+    origen = _pedir_origen(_limpiar_ruta(alta_.get("origen") or ""), raiz)
+    if origen is None:
+        return False
+
+    dentro = list(os.scandir(origen))
+    subcarpetas = [e.name for e in dentro if e.is_dir()]
+    ficheros = sorted((e for e in dentro if e.is_file() and e.name.lower() not in BASURA), key=lambda e: e.name.lower())
+    if subcarpetas:
+        print(f"  ! Tiene subcarpetas: {', '.join(subcarpetas)}")
+        print("    Silo solo guarda lo que está suelto en la carpeta: lo de dentro de ellas no se copiaría.")
+        if not _si("    ¿Sigo sin ellas?", False):
+            print("    Saca los ficheros a la carpeta principal y repite el comando.")
+            return False
+    if not ficheros:
+        print("  ! No hay ningún fichero suelto en esa carpeta.")
+        return False
+    no_se_ven = sorted({Path(e.name).suffix.lower().lstrip(".") for e in ficheros} & NO_SE_VEN)
+    if no_se_ven:
+        print(f"  Aviso: los {', '.join(x.upper() for x in no_se_ven)} se guardan, pero no se ven en la web. Añade su JPG si quieres verlos.")
+
+    total = sum(e.stat().st_size for e in ficheros)
+    print(f"  {len(ficheros)} fichero(s), {_tamano(total)}")
+    provisional = raiz / f"_silo-nueva-{id_negocio}"
+    hechos = _ficheros_en(provisional)
+    faltan = [e for e in ficheros if e.name not in hechos or not _mismo_fichero(hechos[e.name], e.stat().st_size, int(e.stat().st_mtime))]
+    por_copiar = sum(e.stat().st_size for e in faltan)
+    if shutil.disk_usage(raiz).free < por_copiar + 500_000_000:
+        print(f"  ! No cabe en el Maestro: quedan {_tamano(shutil.disk_usage(raiz).free)} libres.")
+        return False
+    if not _si("¿La copio al Maestro?", True):
+        return False
+
+    provisional.mkdir(exist_ok=True)
+    # Restos de un intento anterior con otra carpeta: es nuestra provisional.
+    nombres = {e.name for e in ficheros}
+    for f in list(os.scandir(provisional)):
+        if f.is_file() and f.name not in nombres:
+            os.remove(f.path)
+
+    progreso = Progreso(por_copiar)
+    progreso.empezar()
+    for e in faltan:
+        tmp = provisional / (e.name + TMP)
+        _copiar_fichero(Path(e.path), tmp, progreso)
+        os.replace(tmp, provisional / e.name)
+    print(f"\n  Copiado: {progreso.resumen()}")
+
+    for i, e in enumerate(ficheros, 1):
+        print(f"\r  Comprobando {i}/{len(ficheros)}", end="", flush=True)
+        if hash_fichero(Path(e.path)) != hash_fichero(provisional / e.name):
+            os.remove(provisional / e.name)
+            print(f"\n  ! «{e.name}» no ha llegado igual. Repite: silo --nueva {id_negocio}")
+            return False
+    print("  · todo igual que el original")
+
+    # Se vuelve a pedir: pudo corregirse en la web mientras copiaba.
+    actual = api_post(config, "/silo/agente/altas", {"id": id_negocio})["altas"][0]
+    _renombrar(provisional, raiz / actual["nombre"])
+    print(f"  En el Maestro: {actual['nombre']}")
+    return True
+
+
+def copias_web(accion: str) -> int:
+    # Aparte del agente: usa su propio Python (Pillow) y no habla con la API.
+    venv = Path("C:/ServBay/silo-conversion/v/Scripts/python.exe")
+    return subprocess.run([str(venv), str(Path(__file__).resolve().parent / "copias-web" / "copias.py"), accion]).returncode
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--web", nargs="?", const="convertir", choices=["convertir", "subir", "ver"], help="copias comprimidas para verlas en Trackbitos: convierte lo nuevo; `--web subir` además las sube a Hostinger; `--web ver` solo cuenta lo que falta")
+    parser.add_argument("--nueva", nargs="?", const="", metavar="ID", help="mete en el Maestro una sesión preparada en la web (/silo/nueva): la copia, la comprueba, le pone su nombre y la cataloga")
     parser.add_argument("--dry-run", action="store_true", help="escanea y muestra el resultado, no llama a la API de escaneo")
     parser.add_argument("--solo-handshake", action="store_true", help="solo resuelve unidades + tareas pendientes, no escanea disco")
     parser.add_argument("--daemon", action="store_true", help="se queda corriendo, sondeando cada --intervalo segundos; solo escanea cuando la web pide un escaneo (botón en /silo/unidades)")
@@ -1943,11 +2144,18 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.web:
-        # Aparte del agente: usa su propio Python (Pillow) y no habla con la API.
-        venv = Path("C:/ServBay/silo-conversion/v/Scripts/python.exe")
-        raise SystemExit(subprocess.run([str(venv), str(Path(__file__).resolve().parent / "copias-web" / "copias.py"), args.web]).returncode)
+        return copias_web(args.web)
 
     config = cargar_config()
+
+    if args.nueva is not None:
+        try:
+            return nueva(config, args.nueva)
+        except KeyboardInterrupt:
+            print("\nCortado. El original está intacto; repite el mismo comando para seguir por donde iba.")
+        except (OSError, RuntimeError) as e:
+            print(f"\n  ! {e}")
+        return 1
 
     if args.alta:
         return alta(config)

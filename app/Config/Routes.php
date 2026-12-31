@@ -1359,6 +1359,16 @@ $routes->group('silo', ['filter' => 'admin', 'namespace' => 'App\Controllers\Sil
 
     $routes->GET('ayuda', 'Web::ayuda');
     $routes->GET('ayuda/sesion', 'Web::ayudaSesion');
+
+    // Preparar una sesión (reserva ID y nombre) e ID que no tienen carpeta.
+    $routes->GET('nueva', 'Nueva::index');
+    $routes->POST('nueva', 'Nueva::guardar');
+    $routes->GET('nueva/(:num)', 'Nueva::ver/$1');
+    $routes->GET('nueva/(:num)/corregir', 'Nueva::index/$1');
+    $routes->POST('nueva/(:num)/corregir', 'Nueva::guardar/$1');
+    $routes->POST('nueva/(:num)/anular', 'Nueva::anular/$1');
+    $routes->GET('ids', 'Nueva::ids');
+    $routes->POST('ids/(:num)', 'Nueva::explicar/$1');
     $routes->GET('mi-pc', 'Web::miPc');
     $routes->GET('ranking', 'Web::ranking');
     $routes->GET('datos-faltan', 'Web::datosFaltan');
@@ -1390,6 +1400,7 @@ $routes->group('silo', ['filter' => 'admin', 'namespace' => 'App\Controllers\Sil
 $routes->group('silo/agente', ['filter' => 'siloApi', 'namespace' => 'App\Controllers\Silo'], static function ($routes) {
     $routes->POST('handshake', 'Agente::handshake');
     $routes->POST('escaneo', 'Agente::escaneo');
+    $routes->POST('altas', 'Agente::altas');
     $routes->POST('piezas/(:num)/proxies', 'Agente::subirProxy/$1');
     $routes->POST('piezas/(:num)/proxies/listar', 'Agente::listarProxies/$1');
     $routes->POST('unidades/(:num)/sincronizada', 'Agente::unidadSincronizada/$1');

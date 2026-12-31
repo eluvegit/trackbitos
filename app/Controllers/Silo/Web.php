@@ -14,6 +14,7 @@ use App\Models\SiloUnidadBucketModel;
 use App\Models\SiloUnidadModel;
 use App\Models\SiloVocabularioModel;
 use App\Services\SiloCopiaService;
+use App\Services\SiloIdService;
 use App\Services\SiloMedia;
 use App\Services\SiloPropagacionService;
 use App\Services\SiloService;
@@ -96,7 +97,7 @@ class Web extends BaseController
             'atributoFiltro'   => $atributoFiltro,
             'vista'            => $vista,
             'tareasPendientes' => $this->tareaModel->contarPendientes(),
-            'avisosProblema'   => $this->eventoModel->contarProblemasActuales(),
+            'avisosProblema'   => $this->eventoModel->contarProblemasActuales() + (new SiloIdService())->sinExplicar(),
         ]);
     }
 
@@ -262,6 +263,7 @@ class Web extends BaseController
             'unidades'        => $unidades,
             'historial'       => $historial,
             'tipo'            => $tipo,
+            'idsSinExplicar'  => (new SiloIdService())->sinExplicar(),
             'catalogoMasNuevo' => $this->eventoModel->catalogoMasNuevoRecientes(),
         ]);
     }
@@ -282,9 +284,7 @@ class Web extends BaseController
     /** Procedimiento: de una sesión en otro disco a verla en la web, y qué repetir si cambia. */
     public function ayudaSesion()
     {
-        $anio = date('y');
-
-        return view('silo/ayuda_sesion', ['anio' => $anio, 'ultimoId' => $this->piezaModel->ultimoIdDelAnio($anio)]);
+        return view('silo/ayuda_sesion', ['anio' => date('y'), 'ultimoId' => (new SiloIdService())->ultimo()]);
     }
 
     /** "Mi PC": todas las unidades como discos del explorador, para entrar en cada una. */
@@ -571,6 +571,7 @@ class Web extends BaseController
 
     public function delete(int $id)
     {
+        (new SiloIdService())->registrarBaja($id);
         $this->piezaModel->delete($id);
         return redirect()->to(site_url('silo'))->with('success', 'Pieza eliminada.');
     }

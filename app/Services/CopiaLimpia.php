@@ -20,7 +20,7 @@ class CopiaLimpia
     ];
 
     /** Revisadas y descartadas; sirve para avisar de las tablas nuevas que nadie ha mirado. */
-    private const DESCARTADAS = '/^(auth_.*|users|buscapp_.*|push_suscripciones|telegram_sesion_activa|braintogram_mensajes|migrations|model_releases|sesion_(mensajes_modelo|modelos|modelos_sesion|modelo_fotos|modelo_ropa|ropa_elegida)|silo_(contador|eventos|ficheros|proxies|tareas|ubicaciones|unidades|unidad_buckets)|gimnasio_catalogo|dashboard_tareas_fijadas|enlaces_(importaciones|propuestas|red_ajustes)|ia_gastos|inventario_busquedas|rodajes_escena_imagenes|piezas_(subidas|descargas|maquinas|sku_contador|version_stls|renders|referencias|pedido_imagenes|placa_imagenes|placa_version_imagenes))$/';
+    private const DESCARTADAS = '/^(auth_.*|users|buscapp_.*|push_suscripciones|telegram_sesion_activa|braintogram_mensajes|migrations|model_releases|sesion_(mensajes_modelo|modelos|modelos_sesion|modelo_fotos|modelo_ropa|ropa_elegida)|silo_(contador|ids|eventos|ficheros|proxies|tareas|ubicaciones|unidades|unidad_buckets)|gimnasio_catalogo|dashboard_tareas_fijadas|enlaces_(importaciones|propuestas|red_ajustes)|ia_gastos|inventario_busquedas|rodajes_escena_imagenes|piezas_(subidas|descargas|maquinas|sku_contador|version_stls|renders|referencias|pedido_imagenes|placa_imagenes|placa_version_imagenes))$/';
 
     private const COLUMNAS_FUERA = '/(^|_)(ruta|hash|token|secret|password|passwd|email|telefono|contacto|ip|chat_id|message_id|user_id|telegram|uuid|hostname|huella)(_|$)|^(enviada_a|log|imagen|image|cover_url|fichero|mini)$/i';
 

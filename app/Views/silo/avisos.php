@@ -7,6 +7,7 @@
     <span class="silo-control-dot"></span>
     <a href="<?= site_url('dashboard') ?>">Dashboard</a> / <a href="<?= site_url('silo') ?>">Silo</a> / Avisos
     <span class="silo-control-iconos">
+        <a href="<?= site_url('silo/ids') ?>" title="ID sin carpeta"><i class="bi bi-123"></i></a>
         <a href="<?= site_url('silo/tareas') ?>" title="Tareas pendientes"><i class="bi bi-list-check"></i></a>
     </span>
 </div>
@@ -55,6 +56,14 @@ $nombreUnidad = static fn ($nivel, $numero) => $nivel !== null ? 'Nivel ' . (int
         <div class="small mt-1"><?= esc($e['detalle']) ?></div>
     </div>
 <?php endforeach; ?>
+
+<?php if ($idsSinExplicar): ?>
+    <a class="alert alert-warning d-block text-decoration-none" href="<?= site_url('silo/ids') ?>">
+        <i class="bi bi-question-diamond me-1"></i>
+        <strong><?= $idsSinExplicar === 1 ? 'Hay 1 ID sin carpeta y sin explicar' : 'Hay ' . $idsSinExplicar . ' ID sin carpeta y sin explicar' ?>.</strong>
+        Mira si se borró por descuido o apunta el motivo.
+    </a>
+<?php endif; ?>
 
 <h2 class="h6 text-muted text-uppercase mb-2" style="letter-spacing: .05em;">Último escaneo de cada unidad</h2>
 
