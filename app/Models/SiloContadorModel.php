@@ -18,7 +18,8 @@ class SiloContadorModel extends Model
     protected $useTimestamps = false;
     protected $allowedFields = ['anio', 'valor'];
 
-    public function siguiente(int $anio): int
+    /** El siguiente del año; nunca por debajo de `$usado` + 1. */
+    public function siguiente(int $anio, int $usado = 0): int
     {
         $db = $this->db;
         $db->transStart();
@@ -26,11 +27,11 @@ class SiloContadorModel extends Model
 
         $existe = $this->where('anio', $anio)->get()->getRowArray();
         if ($existe === null) {
-            $this->db->table('silo_contador')->insert(['anio' => $anio, 'valor' => 1]);
-            $valor = 1;
+            $this->db->table('silo_contador')->insert(['anio' => $anio, 'valor' => $usado + 1]);
+            $valor = $usado + 1;
         } else {
             $this->db->table('silo_contador')
-                ->set('valor', 'valor + 1', false)
+                ->set('valor', 'GREATEST(valor, ' . $usado . ') + 1', false)
                 ->where('anio', $anio)
                 ->update();
             $valor = (int) $this->where('anio', $anio)->get()->getRowArray()['valor'];

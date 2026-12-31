@@ -30,7 +30,7 @@
         const a = el('a', 'sr-tapa' + (c.alta && altas ? ' alta' : ''));
         a.href = FICHA + c.id;
         if (c.color) a.style.backgroundColor = c.color;
-        if (c.portada) a.append(imagen(BASE + c.portada, c.video, c.dura)); else a.insertAdjacentHTML('beforeend', `<span class="sr-nada">${icono(c.videos ? 'film' : 'images')}</span>`);
+        if (c.portada) a.append(imagen(BASE + c.portada + '?v=' + c.v, c.video, c.dura)); else a.insertAdjacentHTML('beforeend', `<span class="sr-nada">${icono(c.videos ? 'film' : 'images')}</span>`);
         a.append(el('span', 'sr-arr', [conAnio ? c.cuando : c.cuando.replace(/ ?(de )?\d{4}$/, ''), c.lugares[0]].filter(Boolean).join(' · ')));
         const p = el('span', 'sr-pie');
         p.append(el('b', '', c.titulo), el('span', '', cuantas(c) || peso(c.bytes)));
@@ -41,7 +41,7 @@
         const a = el('a', 'sg-fila');
         a.href = FICHA + c.id;
         const mini = el('span', 'sg-mini'), t = el('span', 'sg-ftxt');
-        if (c.portada) { mini.append(imagen(BASE + c.portada, c.video, c.dura)); mini.style.backgroundColor = c.color || ''; } else mini.innerHTML = icono('folder2');
+        if (c.portada) { mini.append(imagen(BASE + c.portada + '?v=' + c.v, c.video, c.dura)); mini.style.backgroundColor = c.color || ''; } else mini.innerHTML = icono('folder2');
         t.append(el('b', '', c.titulo), el('small', '', [c.cuando, c.cat, c.lugares.join(', '), c.personas.join(', ')].filter(Boolean).join(' · ')));
         a.append(mini, t, el('span', 'sg-fnum', cuantas(c)), el('span', 'sg-fpeso', c.bytes ? peso(c.bytes) : ''), el('span', 'sg-fid', c.num));
         return a;
@@ -97,7 +97,7 @@
         const c = TODAS.filter(x => x.personas.includes(n) && x.portada && !x.video).sort((a, b) => a.personas.length - b.personas.length)[0];
         const b = el('button'), r = el('span', 'sr-cara');
         b.type = 'button';
-        if (c) r.append(imagen(BASE + c.portada)); else r.innerHTML = icono('person');
+        if (c) r.append(imagen(BASE + c.portada + '?v=' + c.v)); else r.innerHTML = icono('person');
         b.append(r, el('b', '', n), el('small', '', k + (k === 1 ? ' carpeta' : ' carpetas')));
         b.onclick = () => { est.persona = n; cambiar(); scrollTo(0, 0); };
         return b;
@@ -107,7 +107,7 @@
         const a = el('a');
         a.href = `${FICHA}${h.id}?foto=${h.foto}`;
         a.style.backgroundColor = h.color || '';
-        a.append(imagen(BASE + h.foto), el('span', '', h.anio));
+        a.append(imagen(BASE + h.foto + '?v=' + h.v), el('span', '', h.anio));
         a.setAttribute('aria-label', `${h.anio}: ${h.titulo}`);
         return a;
     }));

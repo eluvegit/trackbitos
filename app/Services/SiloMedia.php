@@ -47,6 +47,18 @@ class SiloMedia
         return $ruta !== null && is_file($ruta) ? $ruta : null;
     }
 
+    /**
+     * Cambia cuando se vuelve a subir la copia. Va en su URL (?v=) porque el
+     * navegador la guarda un año: sin esto, una foto retocada con el mismo
+     * nombre seguiría saliendo como antes.
+     */
+    public function version(string $idNegocio, string $nombre, string $tipo): string
+    {
+        $ruta = $this->ruta($idNegocio, $nombre, $tipo);
+
+        return $ruta === null ? '' : base_convert((string) filemtime($ruta), 10, 36);
+    }
+
     /** Lo que sabe `indice.json` de cada copia; vacío si aún no está subido. */
     private function indice(string $idNegocio): array
     {
@@ -109,7 +121,7 @@ class SiloMedia
      * Lo que se puede ver de una pieza, por fecha y con lo que no la tiene al
      * final. Sin índice salen todas como «sin fecha» y en 3:2.
      *
-     * @return list<array{id: int, nombre: string, video: bool, resumen: bool, bytes: int, w: int, h: int, fecha: ?string, color: ?string, dura: int}>
+     * @return list<array{id: int, nombre: string, video: bool, resumen: bool, bytes: int, v: string, w: int, h: int, fecha: ?string, color: ?string, dura: int}>
      */
     public function deLaPieza(string $idNegocio, array $ficheros): array
     {
@@ -128,6 +140,7 @@ class SiloMedia
                 'video'   => $video,
                 'resumen' => $video && $this->ruta($idNegocio, $f['nombre'], 'video', true) !== null,
                 'bytes'   => (int) filesize($ruta),
+                'v'       => $this->version($idNegocio, $f['nombre'], $f['tipo']),
                 'w'       => (int) ($dato['w'] ?? 0) ?: 3,
                 'h'       => (int) ($dato['h'] ?? 0) ?: 2,
                 'fecha'   => $dato['f'] ?? null,

@@ -138,10 +138,13 @@ class Web extends BaseController
                 'fotos' => $r['fotos'] ?? null, 'videos' => $r['videos'] ?? null,
                 'portada' => $r ? ($ids[$id][$r['nombre']] ?? null)
                     : ($f && $media->ruta((string) $p['id_negocio'], $f['nombre'], 'foto') ? (int) $f['id'] : null),
+                'v' => $r ? $media->version((string) $p['id_negocio'], (string) $r['nombre'], $r['video'] ? 'video' : 'foto')
+                    : ($f ? $media->version((string) $p['id_negocio'], $f['nombre'], 'foto') : ''),
                 'video' => $r['video'] ?? false, 'dura' => $r['dura'] ?? 0, 'alta' => $r && $r['h'] > $r['w'], 'color' => $r['color'] ?? null,
             ];
             if (! empty($r['hoy']) && isset($ids[$id][$r['hoy']['nombre']])) {
-                $hoy[] = ['id' => $id, 'foto' => $ids[$id][$r['hoy']['nombre']], 'anio' => $r['hoy']['anio'], 'titulo' => $titulo, 'color' => $r['hoy']['color']];
+                $hoy[] = ['id' => $id, 'foto' => $ids[$id][$r['hoy']['nombre']],
+                    'v' => $media->version((string) $p['id_negocio'], $r['hoy']['nombre'], 'foto'), 'anio' => $r['hoy']['anio'], 'titulo' => $titulo, 'color' => $r['hoy']['color']];
             }
         }
         usort($hoy, static fn ($a, $b) => $b['anio'] <=> $a['anio']);
@@ -279,9 +282,9 @@ class Web extends BaseController
     /** Procedimiento: de una sesión en otro disco a verla en la web, y qué repetir si cambia. */
     public function ayudaSesion()
     {
-        $max = $this->piezaModel->select('MAX(CAST(id_negocio AS UNSIGNED)) AS id_max', false)->first();
+        $anio = date('y');
 
-        return view('silo/ayuda_sesion', ['ultimoId' => (int) ($max['id_max'] ?? 0) ?: null]);
+        return view('silo/ayuda_sesion', ['anio' => $anio, 'ultimoId' => $this->piezaModel->ultimoIdDelAnio($anio)]);
     }
 
     /** "Mi PC": todas las unidades como discos del explorador, para entrar en cada una. */
@@ -393,7 +396,7 @@ class Web extends BaseController
             $fechaExtraida['resto']
         );
 
-        $idNegocio = $this->silo->siguienteIdNegocio($fechaExtraida['fecha']);
+        $idNegocio = $this->silo->siguienteIdNegocio();
 
         $nombreCarpeta = $this->silo->formatearNombreCarpeta(
             $idNegocio,

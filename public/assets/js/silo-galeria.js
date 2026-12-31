@@ -7,7 +7,7 @@
     const SEG_FOTO = 4000;
     let lista = TODO, actual = 0, completo = false, reloj = 0, columnas = 0, ver = 'todo', modo = TODO.length ? 'dias' : 'lista';
 
-    const url = (m, resumen) => BASE + m.id + (resumen ? '?resumen=1' : '');
+    const url = (m, resumen) => BASE + m.id + '?v=' + m.v + (resumen ? '&resumen=1' : '');
     const reloj2 = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
     // Al mediodía: así el cambio de hora no mueve el día.
     const fmt = (f, o) => new Date(f.slice(0, 10) + 'T12:00').toLocaleDateString('es-ES', o);

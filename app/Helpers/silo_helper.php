@@ -153,11 +153,12 @@ if (!function_exists('silo_proxy_url')) {
      * simulados de antes de 2026-09-26 (URL absoluta a picsum.photos, hasta
      * que un reescaneo los sustituya) ya son servibles tal cual. Sin esto,
      * base_url() les añadiría el dominio por delante y los rompería durante
-     * la transición.
+     * la transición. Lleva ?v= con la fecha del fichero: al regenerarse
+     * conserva el nombre y el navegador seguiría enseñando la de antes.
      */
     function silo_proxy_url(string $url): string
     {
-        return preg_match('#^https?://#i', $url) ? $url : base_url($url);
+        return preg_match('#^https?://#i', $url) ? $url : base_url($url) . '?v=' . (int) @filemtime(FCPATH . $url);
     }
 }
 

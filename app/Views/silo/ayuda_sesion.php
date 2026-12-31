@@ -5,7 +5,8 @@
     /*
      * Procedimiento: de una sesión acabada en otro disco a verla en la web, y
      * qué repetir cuando cambia. La referencia (conceptos, comandos) está en
-     * silo/ayuda. $ultimoId: el ID más alto del catálogo, o null.
+     * silo/ayuda. $anio: las dos cifras
+     * del año actual; $ultimoId: el ID más alto de ese año, o null.
      *
      * Lo que dice aquí sale de silo-agente/agente.py y copias-web/copias.py:
      * si cambian (letra J:, formatos, cómo detectan cambios), cambia esto.
@@ -14,7 +15,7 @@
         . '<button type="button" data-copiar="' . esc($c, 'attr') . '" aria-label="Copiar ' . esc($c, 'attr') . '" title="Copiar"><i class="bi bi-clipboard"></i></button></div>';
     $a = static fn (string $ruta, string $texto): string => '<a href="' . esc(site_url($ruta), 'attr') . '">' . esc($texto) . '</a>';
 
-    $siguiente = $ultimoId !== null ? (string) ($ultimoId + 1) : '260410';
+    $siguiente = $ultimoId !== null ? (string) ($ultimoId + 1) : $anio . '0001';
     $ejemplo   = $siguiente . ' 20261220 Encargo, Sesión De Danza (Fotos), Arte Por Danza (Jerez), Lucia';
 
     $sitios = ['disco' => ['Explorador', 'bi-folder2-open'], 'pc' => ['Terminal', 'bi-terminal'], 'web' => ['Trackbitos', 'bi-window']];
@@ -31,8 +32,9 @@
             'al abrir la carpeta ves directamente las fotos y los vídeos.'],
         ['id', 'Mira qué ID le toca', 'web',
             ($ultimoId !== null
-                ? '<p>El más alto del catálogo es <b>' . esc((string) $ultimoId) . '</b>, así que el siguiente es <b class="ps-id">' . esc($siguiente) . '</b>.</p>'
-                : '<p>El catálogo está vacío: empieza por el número que quieras, de 6 cifras.</p>')
+                ? '<p>El más alto de este año es <b>' . esc((string) $ultimoId) . '</b>, así que el siguiente es <b class="ps-id">' . esc($siguiente) . '</b>.</p>'
+                : '<p>Aún no hay ninguna de este año, así que es la primera: <b class="ps-id">' . esc($siguiente) . '</b>.</p>')
+            . '<p>Las dos primeras cifras son el <b>año en que la metes en Silo</b>, no el de la sesión: una de 2019 que incorpores este año también empieza por ' . esc($anio) . '. Las otras cuatro son la cuenta, que empieza de nuevo cada año.</p>'
             . '<p>Si en <code>J:\</code> tienes carpetas nuevas que aún no has escaneado, cuenta también con ellas.</p>
             <p class="ps-ojo"><b>No repitas nunca un ID.</b> Si dos carpetas lo comparten, la segunda sustituye a la primera en el catálogo.</p>',
             'ninguna carpeta de <code>J:\</code> empieza por ese número.'],
@@ -91,11 +93,7 @@
         ['editar', 'He retocado fotos y se llaman igual', 'bi-brush', 'editar retocar modificar reeditar sustituir foto lightroom photoshop mismo nombre no cambia sigue saliendo la antigua',
             '<p>Sustitúyelas en <code>J:\</code> con el mismo nombre:</p>'
             . $cmd('silo') . $cmd('silo --web subir') . $cmd('silo --copiar')
-            . '<p><b>¿La web sigue enseñando la antigua?</b> Mira esto por orden:</p>
-            <ol>
-                <li>El navegador guarda las fotos ya vistas durante mucho tiempo. Ábrela en una ventana de incógnito: si ahí sale la nueva, borra las imágenes en caché del navegador.</li>
-                <li>La conversión nota el cambio por el <b>tamaño del fichero</b>. Si pesa exactamente lo mismo, no se entera. Borra su copia en el PC, <code>C:\ServBay\silo-fotos\ID\nombre.jpg.avif</code>, y repite <code>silo --web subir</code>.</li>
-            </ol>'],
+            . '<p><b>¿La web sigue enseñando la antigua?</b> Recarga la página. Si no cambia, es que la nueva pesa exactamente lo mismo: la conversión nota los cambios por el <b>tamaño del fichero</b>. Borra su copia en el PC, <code>C:\ServBay\silo-fotos\ID\nombre.jpg.avif</code>, y repite <code>silo --web subir</code>.</p>'],
         ['video', 'He cambiado un vídeo', 'bi-film', 'video montaje nueva version sustituir resumen',
             '<p>Igual que una foto: sustitúyelo en <code>J:\</code> y ejecuta los tres comandos.</p>'
             . $cmd('silo') . $cmd('silo --web subir') . $cmd('silo --copiar')

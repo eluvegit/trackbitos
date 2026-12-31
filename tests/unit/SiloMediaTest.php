@@ -33,6 +33,24 @@ final class SiloMediaTest extends CIUnitTestCase
         $this->assertNull($m->ruta('7', 'a..b.jpg', 'otro'));
     }
 
+    public function testVersionCambiaAlVolverASubirLaCopia(): void
+    {
+        $d = sys_get_temp_dir() . '/silomedia' . uniqid();
+        mkdir($d . '/fotos/7', 0777, true);
+        file_put_contents($d . '/fotos/7/a.jpg.avif', 'x');
+        $m = new SiloMedia($d . '/fotos', $d . '/videos');
+
+        touch($d . '/fotos/7/a.jpg.avif', 1_700_000_000);
+        clearstatcache();
+        $antes = $m->version('7', 'a.jpg', 'foto');
+        touch($d . '/fotos/7/a.jpg.avif', 1_700_000_100);
+        clearstatcache();
+
+        $this->assertNotSame('', $antes);
+        $this->assertNotSame($antes, $m->version('7', 'a.jpg', 'foto'));
+        $this->assertSame('', $m->version('7', 'no-esta.jpg', 'foto'));
+    }
+
     public function testOrdenaPorFechaYSinFechaAlFinal(): void
     {
         $d = sys_get_temp_dir() . '/silomedia' . uniqid();

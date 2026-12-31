@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\SiloContadorModel;
+use App\Models\SiloPiezaModel;
 use App\Models\SiloUnidadBucketModel;
 use App\Models\SiloUnidadModel;
 use App\Models\SiloVocabularioModel;
@@ -33,17 +34,17 @@ class SiloService
     }
 
     /**
-     * ID de negocio `AAnnnn`: dos dígitos del año en que se generó el
-     * contenido + 4 correlativos que reinician cada año. `$fecha` es la
-     * fecha del contenido (`AAAA-MM-DD` o `AAAAMMDD`); si falta, año actual.
+     * ID de negocio `AAnnnn`: dos dígitos del año en que se mete en Silo (no
+     * el del contenido) + 4 correlativos que reinician cada año. Las carpetas
+     * escaneadas traen su ID puesto a mano y no pasan por el contador: por
+     * eso se parte siempre del más alto que ya haya en el catálogo.
      */
-    public function siguienteIdNegocio(?string $fecha = null): string
+    public function siguienteIdNegocio(): string
     {
-        $anio = $fecha !== null && preg_match('/^(\d{4})/', $fecha, $m)
-            ? (int) $m[1]
-            : (int) date('Y');
+        $anio   = (int) date('Y');
+        $ultimo = (new SiloPiezaModel())->ultimoIdDelAnio(substr((string) $anio, 2)) ?? 0;
 
-        $correlativo = $this->contadorModel->siguiente($anio);
+        $correlativo = $this->contadorModel->siguiente($anio, $ultimo % 10000);
 
         return substr((string) $anio, 2) . str_pad((string) $correlativo, 4, '0', STR_PAD_LEFT);
     }

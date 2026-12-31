@@ -136,8 +136,7 @@ class SiloSimularIngesta extends BaseCommand
         ];
 
         foreach ($carpetas as $c) {
-            preg_match('/^\{ID\}\s+(\d{4})/', $c['nombre'], $mAnio);
-            $nombre = str_replace('{ID}', $silo->siguienteIdNegocio($mAnio[1] ?? null), $c['nombre']);
+            $nombre = str_replace('{ID}', $silo->siguienteIdNegocio(), $c['nombre']);
 
             foreach ($c['ficheros'] as &$f) {
                 $f['hash'] = hash('sha256', $nombre . '|' . $f['nombre']);

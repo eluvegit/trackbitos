@@ -30,6 +30,15 @@ class SiloPiezaModel extends Model
         'nombre_carpeta' => 'required|max_length[500]',
     ];
 
+    /** ID de negocio más alto de los que empiezan por esas dos cifras de año, o null. */
+    public function ultimoIdDelAnio(string $anio): ?int
+    {
+        $fila = $this->select('MAX(id_negocio) AS id_max')
+            ->like('id_negocio', $anio, 'after')->where('CHAR_LENGTH(id_negocio)', 6)->first();
+
+        return (int) ($fila['id_max'] ?? 0) ?: null;
+    }
+
     /**
      * Búsqueda de listado: texto libre sobre id_negocio/nombre_carpeta +
      * nombre de los ficheros de dentro de la carpeta (silo_ficheros) +

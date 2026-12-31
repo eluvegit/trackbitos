@@ -436,7 +436,7 @@
             <h3><i class="bi bi-folder2"></i> Pieza e ID de negocio <a class="ayuda-ancla" href="#pieza">#</a></h3>
             <p class="ayuda-corto">Una <b>pieza</b> es una carpeta del Maestro. Su <b>ID</b> la identifica para siempre.</p>
             <ul>
-                <li>Formato <code>AAnnnn</code>: los 2 dígitos del año del contenido y 4 correlativos que empiezan de nuevo cada año. <code>260015</code> = la 15.ª de 2026.</li>
+                <li>Formato <code>AAnnnn</code>: los 2 dígitos del año en que la metes en Silo (no el del contenido) y 4 correlativos que empiezan de nuevo cada año. <code>260015</code> = la 15.ª que metiste en 2026.</li>
                 <li><b>Lo pones tú</b> al crear la carpeta; nadie lo genera ni lo cambia.</li>
                 <li>Mientras no cambies el ID, puedes renombrar el resto sin que se duplique la pieza.</li>
                 <li>Si dos carpetas comparten ID, sale un aviso.</li>
