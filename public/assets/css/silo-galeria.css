@@ -13,6 +13,13 @@ body:has(.sg) { background: #0c0b0d; }
 .sg-acento { background: var(--sg-ac); border-color: transparent; color: #1c0d05; font-size: 24px; }
 .sg-acento:hover { background: #ff9562; color: #1c0d05; }
 
+.sg-desl { position: relative; min-width: 0; }
+.sg-desl > .sg-red { position: absolute; z-index: 6; top: calc(50% - 22px); width: 44px; height: 44px; background: rgb(28 26 30 / .86); }
+.sg-desl > .izq { left: 4px; } .sg-desl > .der { right: 4px; }
+.sg-desl:has(> .sr-circulos) > .sg-red { top: 28px; }
+.sg-desl:has(> .sr-tira) { flex: 1; }
+.sg-desl:has(> .sg-dias) { position: sticky; top: 0; z-index: 5; }
+@media (hover: none) { .sg-desl > .sg-red { display: none; } }
 .sg-flota { position: fixed; z-index: 20; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; }
 @media (max-width: 767.98px) { body.tb-modo-c .sg-flota { bottom: calc(var(--tb-barra, 64px) + 16px + env(safe-area-inset-bottom, 0px)); } }
 .sg-flota .sg-red { width: 52px; height: 52px; background: rgb(28 26 30 / .82); }
@@ -222,7 +229,7 @@ a.sg-fila:hover, button.sg-fila:hover { background: #2f2d33; }
     .sr-cab h1 { flex: 1 1 60%; }
     .sr-buscar { order: 3; flex: 1 1 100%; }
     .sr-hoy { flex-direction: column; } .sr-hoy > div:first-child { flex: none; } .sr-hoy h2 { padding-top: 10px; }
-    .sr-tira { flex: none; } .sr-tira a { flex-basis: 160px; height: 150px; }
+    .sg-desl:has(> .sr-tira) { flex: none; } .sr-tira a { flex-basis: 160px; height: 150px; }
     .sr-mosaico { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 150px; gap: 8px; }
     .sr-tapa { border-radius: 22px; } .sr-arr, .sr-pie { left: 12px; right: 12px; }
     .sr-pie b { font-size: 18px; } .sr-tapa.alta .sr-pie b { font-size: 21px; }

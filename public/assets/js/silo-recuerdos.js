@@ -1,6 +1,6 @@
 /* «Recuerdos»: galería de carpetas de Silo. Datos en #srJson; necesita silo-ui.js. */
 (() => {
-    const { icono, peso, el, observar, cerca, imagen, linea, resplandor, grupo, flotantes } = SiloUI;
+    const { icono, peso, el, observar, cerca, imagen, linea, resplandor, grupo, flotantes, flechas } = SiloUI;
     const $ = id => document.getElementById(id);
     const { carpetas: TODAS, hoy: HOY, base: BASE, ficha: FICHA } = JSON.parse($('srJson').textContent);
     const caja = $('srCarpetas'), puntos = linea($('sgDias'));
@@ -121,6 +121,7 @@
     $('srModo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === est.vista));
     $('srLimpiar').onclick = () => { est.q = est.cat = est.persona = ''; $('srQ').value = ''; cambiar(); };
 
+    [$('srHoyTira'), $('srPersonas'), $('srCats'), $('sgDias')].forEach(flechas);
     flotantes($('sg'));
     resplandor($('sg'), TODAS.slice(0, 40).map(c => c.color));
     pintar();

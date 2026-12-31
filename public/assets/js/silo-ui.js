@@ -75,6 +75,29 @@ window.SiloUI = (() => {
         });
     }
 
+    /** Flechas para mover con ratón una tira que se sale de ancho (con el dedo ya se arrastra). */
+    function flechas(tira) {
+        if (!tira) return;
+        const caja = el('div', 'sg-desl');
+        tira.replaceWith(caja);
+        caja.append(tira);
+        const [ant, sig] = [['chevron-left', 'Ver anteriores', -1], ['chevron-right', 'Ver más', 1]].map(([ic, texto, d]) => {
+            const b = el('button', 'sg-red ' + (d < 0 ? 'izq' : 'der'));
+            b.type = 'button'; b.title = texto; b.setAttribute('aria-label', texto); b.innerHTML = icono(ic);
+            b.onclick = () => tira.scrollBy({ left: d * tira.clientWidth * .8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+            caja.append(b);
+            return b;
+        });
+        const ver = () => {
+            ant.hidden = tira.hidden || tira.scrollLeft < 4;
+            sig.hidden = tira.hidden || tira.scrollLeft + tira.clientWidth > tira.scrollWidth - 4;
+        };
+        tira.addEventListener('scroll', ver, { passive: true });
+        new ResizeObserver(ver).observe(tira);
+        new MutationObserver(ver).observe(tira, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+        ver();
+    }
+
     /** Botones que flotan al bajar: arriba del todo y, si se pasa, volver a la pantalla anterior. */
     function flotantes(caja, volver) {
         const f = el('div', 'sg-flota');
@@ -88,5 +111,5 @@ window.SiloUI = (() => {
         ver();
     }
 
-    return { flotantes, mayus, icono, peso, el, observar, cerca, imagen, linea, resplandor, grupo };
+    return { flotantes, flechas, mayus, icono, peso, el, observar, cerca, imagen, linea, resplandor, grupo };
 })();

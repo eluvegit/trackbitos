@@ -1,6 +1,6 @@
 /* Ficha de carpeta de Silo: mosaico por días, lista, panel de datos y visor. Datos en #sgJson; necesita silo-ui.js. */
 (() => {
-    const { mayus, icono, peso, el: crear, observar, cerca, imagen, linea, resplandor, grupo, flotantes } = SiloUI;
+    const { mayus, icono, peso, el: crear, observar, cerca, imagen, linea, resplandor, grupo, flotantes, flechas } = SiloUI;
     const $ = id => document.getElementById(id);
     const { media: TODO, ficheros: FICHEROS, base: BASE, original: ORIGINAL } = JSON.parse($('sgJson').textContent);
     const mosaico = $('sgMosaico'), listado = $('sgLista'), dias = linea($('sgDias')), visor = $('sgVisor'), escena = $('sgEscena'), tira = $('sgTira');
@@ -122,6 +122,7 @@
     $('sgVolver').addEventListener('click', e => {
         if (new URL(document.referrer || location.href).pathname === new URL(e.currentTarget.href).pathname) { e.preventDefault(); history.back(); }
     });
+    flechas($('sgDias'));
     flotantes($('sg'), $('sgVolver'));
     resplandor($('sg'), TODO.map(m => m.color));
     repintar();
