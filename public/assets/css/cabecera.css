@@ -1,0 +1,55 @@
+/* Cabecera fija con Tareas, Loops, Notas y Journal (layouts/_diario.php). Autónomo: la clásica no carga tb-menu.css */
+.cab-d { display: flex; align-items: center; gap: 2px; flex: none; }
+.cab-d a { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 38px; min-width: 38px; padding: 0 10px; border-radius: 10px; color: rgb(255 255 255 / .62); font-size: 13px; line-height: 1; text-decoration: none; white-space: nowrap; }
+.cab-d .bi { font-size: 17px; line-height: 1; }
+.cab-d a:hover, .cab-d a:focus-visible { background: rgb(255 255 255 / .06); color: #fff; }
+.cab-d .on { background: rgb(255 255 255 / .09); color: #fff; }
+.cab-d .on .bi { color: #ff6a3d; }
+
+/* --- Fija arriba. --cab es su alto: lo que ya se pegaba arriba en cada pantalla baja esa medida. --- */
+:root { --cab: 0px; scroll-padding-top: var(--cab); }
+@media screen {
+  :root:has(body > nav > .cab-d) { --cab: 52px; }
+  /* Bitácora dentro de otra página: va sin cabecera */
+  :root.bt-embebida:has(body > nav.navbar) { --cab: 0px; }
+  body > nav:has(> .cab-d) { position: sticky; top: 0; z-index: 1025; min-height: 52px; padding-top: 0; padding-bottom: 0; }
+  body > nav.navbar:has(> .cab-d) { border-bottom: 1px solid rgb(255 255 255 / .07); }
+
+  :root :is(.cp-barra, .ab-mandos, .pi-busca, .pl-fija, .rf-selbar, .pt-fija, .rd-ed-fija, .sg-dias, .pa-buscador, .gs-busca, .cu-filtros, .cj-busca, .eu-busca, .pedido-cabecera, .sticky-top), #pestanas-estados#pestanas-estados { top: var(--cab); }
+  :root :is(.ab-lado, .rv-lote) { top: calc(var(--cab) + 8px); }
+  :root :is(.bt-lado, .pl-side, .pv-lado, .rf-rev-lista, .jt-side, .sv-lado) { top: calc(var(--cab) + 12px); }
+  :root .sy-indice { top: calc(var(--cab) + 16px); max-height: calc(100vh - 32px - var(--cab)); }
+  :root :is(.ab-lado) { max-height: calc(100vh - 16px - var(--cab)); }
+  :root .jt-side { max-height: calc(100vh - 24px - var(--cab)); }
+  :root .sg-desl:has(> .sg-dias) { top: var(--cab); }
+  :root .pi-cat-h { top: calc(var(--cab) + 76px); }
+  @media (max-width: 620px) { :root .pi-busca { top: auto; } :root .pi-cat-h { top: var(--cab); } }
+  #barraLote { top: calc(var(--cab) + .5rem) !important; }
+  .position-sticky[style*="top: 1rem"] { top: calc(var(--cab) + 1rem) !important; }
+}
+
+/* En el PC el menú C no tiene cabecera: todo va en el riel */
+@media (min-width: 768px) { :root:has(body.tb-modo-c) { --cab: 0px !important; } }
+
+/* --- Menú C: en el riel, fila de cuatro; plegado, en columna --- */
+.tb-riel .cab-d { margin-bottom: 8px; }
+.tb-riel .cab-d a { flex: 1; min-width: 0; padding: 0; }
+.tb-riel .cab-d span { display: none; }
+.tb-riel.plegado .cab-d, body.tb-modo-c:has(.pzm-c) .tb-riel .cab-d { flex-direction: column; }
+.tb-riel.plegado .cab-d a, body.tb-modo-c:has(.pzm-c) .tb-riel .cab-d a { flex: none; width: 42px; }
+
+/* --- Sin sitio para los nombres: solo iconos; en el móvil, además, logo sin letras y gasto sin barritas --- */
+@media (max-width: 991.98px) {
+  .cab-d span { display: none; }
+  .cab-d a { padding: 0; }
+}
+@media (max-width: 575.98px) {
+  body > nav:has(> .cab-d) { padding-left: 8px !important; padding-right: 8px !important; gap: 4px; }
+  body > nav:has(> .cab-d) > :is(.navbar-brand, .tb-marca) { margin: 0; }
+  body > nav:has(> .cab-d) > :is(.navbar-brand, .tb-marca) span, body > nav:has(> .cab-d) > .gia .gia-mini { display: none; }
+  body > nav:has(> .cab-d) > .rl-btn { margin: 0; width: 32px; }
+  body > nav:has(> .cab-d) > .gia { padding: 0 4px; border-color: transparent; background: none; font-size: 11px; }
+  body > nav:has(> .cab-d) .navbar-toggler { padding: 4px 6px; font-size: 1rem; border-color: transparent; }
+  .cab-d { gap: 0; }
+  .cab-d a { min-width: 36px; }
+}

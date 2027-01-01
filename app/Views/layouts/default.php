@@ -64,6 +64,7 @@
             <span style="font-size: .85rem;">Trackbitos</span>
         </a>
         <?= view('layouts/_gasto_ia') ?>
+        <?= view('layouts/_diario') ?>
 
         <!-- Botón toggle para móviles -->
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"

@@ -32,6 +32,7 @@ $ri = static function (array $m, bool $fav) use ($activo) {
         <?= view('layouts/_relacionado') ?>
         <?= $marca ?>
         <?= view('layouts/_gasto_ia') ?>
+        <?= view('layouts/_diario') ?>
         <?= $modo === 'b' ? $buscar('compacto') : '' ?>
         <div class="tb-nav-der"><?= $cuenta() ?></div>
     </nav>
@@ -43,6 +44,7 @@ $ri = static function (array $m, bool $fav) use ($activo) {
             <?= view('layouts/_gasto_ia') ?>
             <button type="button" class="tb-ibtn" data-tb-plegar title="Plegar o desplegar" style="width:30px;height:30px;font-size:15px"><i class="bi bi-layout-sidebar"></i></button>
         </div>
+        <?= view('layouts/_diario') ?>
         <?= $buscar('', 'Buscar…') ?>
         <a class="tb-ri<?= $enHoy ? ' on' : '' ?>" href="<?= site_url('dashboard') ?>" title="Hoy"><i class="bi bi-sun"></i><span class="t">Hoy</span></a>
         <?php if ($favs): ?>
@@ -65,6 +67,7 @@ $ri = static function (array $m, bool $fav) use ($activo) {
         <?= view('layouts/_relacionado') ?>
         <?= $marca ?>
         <?= view('layouts/_gasto_ia') ?>
+        <?= view('layouts/_diario') ?>
         <div class="tb-nav-der"><?= $buscar('compacto') ?><?= $cuenta() ?></div>
     </nav>
 

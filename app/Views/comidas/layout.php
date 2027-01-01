@@ -37,6 +37,7 @@
             <span class="fs-6">Trackbitos</span>
         </a>
         <?= view('layouts/_gasto_ia') ?>
+        <?= view('layouts/_diario') ?>
         <div class="collapse navbar-collapse">
             <ul class="navbar-nav ms-auto">
                 <?php if (logged_in()): ?>

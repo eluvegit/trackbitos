@@ -2055,6 +2055,22 @@ def nueva(config: dict, id_negocio: str) -> int:
     return 0
 
 
+def _nombres_en_maestro(nombres: list[str]) -> dict[str, str]:
+    """
+    Nombre que tendrá cada fichero en el Maestro. Si hay fotos y vídeos
+    juntos, los vídeos llevan «+» delante para salir los primeros; una
+    carpeta solo de vídeos se queda como está.
+    """
+    visibles = [n for n in nombres if not n.startswith(".")]
+    destino = {n: n for n in nombres}
+    if any(_tipo_extension(n) == "foto" for n in visibles):
+        ocupados = {n.lower() for n in nombres}
+        for n in visibles:
+            if _tipo_extension(n) == "video" and not n.startswith("+") and f"+{n}".lower() not in ocupados:
+                destino[n] = f"+{n}"
+    return destino
+
+
 def _traer_al_maestro(config: dict, alta_: dict, raiz: Path) -> bool:
     id_negocio = alta_["id_negocio"]
     origen = _pedir_origen(_limpiar_ruta(alta_.get("origen") or ""), raiz)
@@ -2079,9 +2095,13 @@ def _traer_al_maestro(config: dict, alta_: dict, raiz: Path) -> bool:
 
     total = sum(e.stat().st_size for e in ficheros)
     print(f"  {len(ficheros)} fichero(s), {_tamano(total)}")
+    en_maestro = _nombres_en_maestro([e.name for e in ficheros])
+    con_mas = sum(1 for viejo, nuevo in en_maestro.items() if viejo != nuevo)
+    if con_mas:
+        print(f"  {con_mas} vídeo(s) llevarán «+» delante en el Maestro, para salir los primeros. El original no se toca.")
     provisional = raiz / f"_silo-nueva-{id_negocio}"
     hechos = _ficheros_en(provisional)
-    faltan = [e for e in ficheros if e.name not in hechos or not _mismo_fichero(hechos[e.name], e.stat().st_size, int(e.stat().st_mtime))]
+    faltan = [e for e in ficheros if en_maestro[e.name] not in hechos or not _mismo_fichero(hechos[en_maestro[e.name]], e.stat().st_size, int(e.stat().st_mtime))]
     por_copiar = sum(e.stat().st_size for e in faltan)
     if shutil.disk_usage(raiz).free < por_copiar + 500_000_000:
         print(f"  ! No cabe en el Maestro: quedan {_tamano(shutil.disk_usage(raiz).free)} libres.")
@@ -2091,7 +2111,7 @@ def _traer_al_maestro(config: dict, alta_: dict, raiz: Path) -> bool:
 
     provisional.mkdir(exist_ok=True)
     # Restos de un intento anterior con otra carpeta: es nuestra provisional.
-    nombres = {e.name for e in ficheros}
+    nombres = set(en_maestro.values())
     for f in list(os.scandir(provisional)):
         if f.is_file() and f.name not in nombres:
             os.remove(f.path)
@@ -2099,15 +2119,16 @@ def _traer_al_maestro(config: dict, alta_: dict, raiz: Path) -> bool:
     progreso = Progreso(por_copiar)
     progreso.empezar()
     for e in faltan:
-        tmp = provisional / (e.name + TMP)
+        nombre = en_maestro[e.name]
+        tmp = provisional / (nombre + TMP)
         _copiar_fichero(Path(e.path), tmp, progreso)
-        os.replace(tmp, provisional / e.name)
+        os.replace(tmp, provisional / nombre)
     print(f"\n  Copiado: {progreso.resumen()}")
 
     for i, e in enumerate(ficheros, 1):
         print(f"\r  Comprobando {i}/{len(ficheros)}", end="", flush=True)
-        if hash_fichero(Path(e.path)) != hash_fichero(provisional / e.name):
-            os.remove(provisional / e.name)
+        if hash_fichero(Path(e.path)) != hash_fichero(provisional / en_maestro[e.name]):
+            os.remove(provisional / en_maestro[e.name])
             print(f"\n  ! «{e.name}» no ha llegado igual. Repite: silo --nueva {id_negocio}")
             return False
     print("  · todo igual que el original")

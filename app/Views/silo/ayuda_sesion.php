@@ -45,7 +45,8 @@
             '<p>Conecta el Maestro y comprueba que es la unidad <b>J:</b>. La conversión para la web solo mira en <code>J:\</code>.</p>
             <p>Copia la carpeta entera a la raíz de <code>J:\</code>, no dentro de otra, con un nombre provisional:</p>
             <div class="ps-nombre">J:\_sesion danza lucia</div>
-            <p>Con el <code>_</code> delante Silo la ignora, así que no la cataloga a medio copiar. <b>Copia, no muevas:</b> el original se queda donde está hasta el último paso.</p>',
+            <p>Con el <code>_</code> delante Silo la ignora, así que no la cataloga a medio copiar. <b>Copia, no muevas:</b> el original se queda donde está hasta el último paso.</p>
+            <p>Si lleva fotos y vídeos, pon un <code>+</code> delante del nombre de cada vídeo en la copia de <code>J:\</code>: así salen los primeros. Con <code>silo --nueva</code> se hace solo.</p>',
             'en Propiedades, las dos carpetas tienen el mismo número de archivos y el mismo tamaño.'],
         ['nombre', 'Ponle su nombre definitivo', 'disco',
             '<p>De ese nombre salen la fecha, la categoría, el lugar y las personas:</p>
@@ -218,7 +219,7 @@
                 <?= $cmd('silo --nueva ' . $siguiente) ?>
             </div>
         </div>
-        <p>Copia la carpeta al Maestro, compara cada fichero con el original, le pone el nombre y la mete en el catálogo. Al final pregunta si la sube a Hostinger y si hace las copias en los USB. Si se corta, repite el mismo comando.</p>
+        <p>Copia la carpeta al Maestro, compara cada fichero con el original, le pone el nombre y la mete en el catálogo. Si hay fotos y vídeos juntos, pone un <code>+</code> delante de los vídeos para que salgan los primeros. Al final pregunta si la sube a Hostinger y si hace las copias en los USB. Si se corta, repite el mismo comando.</p>
         <p>Sin número, <code>silo --nueva</code> enseña las que tengas preparadas. El original no se toca: bórralo tú cuando se cumpla <a href="#paso-limpiar">esto</a>.</p>
     </section>
 

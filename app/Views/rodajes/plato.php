@@ -575,7 +575,7 @@ $btns = static function (string $parte, string $est, bool $varias, bool $opc, ?i
         const cab = document.getElementById('pl-g' + a.dataset.ir);
         if (cab.hidden) raiz.querySelector('.pt-filtros [data-filtro="todas"]').click();
         const fija = raiz.querySelector('.pt-fija');
-        window.scrollTo({ top: cab.getBoundingClientRect().top + window.scrollY - fija.offsetHeight - 8, behavior: 'smooth' });
+        window.scrollTo({ top: cab.getBoundingClientRect().top + window.scrollY - fija.offsetHeight - 8 - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0), behavior: 'smooth' });
     });
     const dnBtns = [...raiz.querySelectorAll('.pl-dn [data-dn]')];
     const pintarDN = () => dnBtns.forEach(b => b.setAttribute('aria-pressed', dn.has(b.dataset.dn)));

@@ -1075,7 +1075,7 @@ $colorStockFv = ['cero' => 'var(--fv-bad)', 'bajo' => 'var(--fv-warn)', 'ok' => 
         if (s === 'versiones') { $$('#fvVersiones .desc-v').forEach(function (li) { li.hidden = false; }); }
         else descartadas(verDesc);
         try { history.replaceState(null, '', s === 'todo' ? location.pathname + location.search : '#' + s); } catch (e) {}
-        window.scrollTo({ top: raiz.offsetTop - 12, behavior: 'smooth' });
+        window.scrollTo({ top: raiz.offsetTop - 12 - (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0), behavior: 'smooth' });
     }
     $$('#fvSecs button').forEach(function (b) { b.addEventListener('click', function () { seccion(b.dataset.s); }); });
     $$('[data-ir]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); seccion(a.dataset.ir); }); });

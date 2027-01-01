@@ -32,9 +32,10 @@ window.SiloUI = (() => {
         let puntos = [], marcado = -1, pend = false;
         function marcar() {
             if (nav.hidden) return;
-            nav.classList.toggle('pegada', nav.getBoundingClientRect().top <= .5);
+            const cab = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;   // alto de la cabecera fija
+            nav.classList.toggle('pegada', nav.getBoundingClientRect().top <= cab + .5);
             let d = 0;
-            puntos.forEach((p, i) => { if (p.s.getBoundingClientRect().top < 140) d = i; });
+            puntos.forEach((p, i) => { if (p.s.getBoundingClientRect().top < 140 + cab) d = i; });
             const u = puntos.length - 1;
             if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4 && puntos[u].s.getBoundingClientRect().top < innerHeight / 2) d = u;
             if (d === marcado) return;
