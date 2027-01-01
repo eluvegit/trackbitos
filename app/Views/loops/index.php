@@ -97,7 +97,7 @@ $u = static fn (string $r) => site_url('loops/' . $r);
         <?php if ($l['hitos']): ?>
             <section class="ta-sec">
                 <h3>Hitos</h3>
-                <ul class="lo-hitos"><?php foreach (array_reverse($l['hitos']) as $h): ?><li><b><?= esc(L::cuanto($h['valor'], $l['unidad'])) ?></b> <?= date('d/m/Y', strtotime($h['fecha'])) ?></li><?php endforeach; ?></ul>
+                <ul class="lo-hitos"><?php foreach (array_reverse($l['hitos']) as $h): ?><li><b><?= esc(L::cuanto($h['valor'], $l['unidad'])) ?></b> <?= date('d/m/Y', strtotime(L::dia($h['fecha']))) ?></li><?php endforeach; ?></ul>
             </section>
         <?php endif; ?>
         <?php if ($l['tiradas']): ?>
@@ -106,7 +106,7 @@ $u = static fn (string $r) => site_url('loops/' . $r);
                 <p class="ta-ayuda">Te has puesto <?= $l['puestas'] === 1 ? '1 día' : $l['puestas'] . ' días' ?>.</p>
                 <?php foreach (array_slice($l['tiradas'], 0, 15) as $t): ?>
                     <div class="lo-quieto">
-                        <span><?= (int) $t['cantidad'] ? '+' . esc(L::cuanto((int) $t['cantidad'], $l['unidad'])) : 'Me puse' ?> <small><?= date('d/m/Y', strtotime($t['fecha'])) ?></small></span>
+                        <span><?= (int) $t['cantidad'] ? '+' . esc(L::cuanto((int) $t['cantidad'], $l['unidad'])) : 'Me puse' ?> <small><?= date('d/m/Y', strtotime(L::dia($t['fecha']))) ?></small></span>
                         <?php if ($t['id']): ?><form method="post" action="<?= $u('tiradas/' . $t['id'] . '/quitar') ?>"><input type="hidden" name="seguir" value="1"><button class="ta-ib" aria-label="Quitar esta tirada"><i class="bi bi-x-lg"></i></button></form><?php endif; ?>
                     </div>
                 <?php endforeach; ?>

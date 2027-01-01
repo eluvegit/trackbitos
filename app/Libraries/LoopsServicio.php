@@ -64,7 +64,8 @@ class LoopsServicio
         $horas   = $l['unidad'] === self::HORAS;
         $tiradas = $this->tiradas($l);
         $h       = self::hitos($tiradas, $horas);
-        $dias    = array_values(array_unique(array_map(static fn ($t) => substr($t['fecha'], 0, 10), $tiradas)));
+        $dias    = array_values(array_unique(array_map(static fn ($t) => self::dia($t['fecha']), $tiradas)));
+        sort($dias);
         $sumas   = array_values(array_filter($tiradas, static fn ($t) => (int) $t['cantidad'] > 0));
         $suma    = $sumas ? $sumas[count($sumas) - 1] : null;
 
@@ -108,7 +109,7 @@ class LoopsServicio
 
         return match ($f) {
             'journal'  => $q('SELECT NULL id, minutes cantidad, log_date fecha, ? origen FROM journal_task_logs WHERE task_id = ? AND minutes > 0', [$fuente, (int) $id]),
-            'repaso'   => $q("SELECT NULL id, COUNT(DISTINCT item_id) cantidad, MAX(created_at) fecha, 'repaso' origen FROM enlaces_repasos WHERE accion <> 'luego' GROUP BY DATE(created_at)"),
+            'repaso'   => $q("SELECT NULL id, COUNT(DISTINCT item_id) cantidad, MAX(created_at) fecha, 'repaso' origen FROM enlaces_repasos WHERE accion <> 'luego' GROUP BY DATE(created_at - INTERVAL 12 HOUR)"),
             // Subida del todo: ninguna de sus partes sigue en otro estado.
             'sesiones' => $q("SELECT NULL id, 1 cantidad, MAX(h.cambiado_at) fecha, 'sesiones' origen FROM sesiones s JOIN sesion_historial_estados h ON h.sesion_id = s.id AND h.estado = 'completado'
                 WHERE COALESCE(s.estado_foto, 'completado') = 'completado' AND COALESCE(s.estado_video, 'completado') = 'completado' GROUP BY s.id"),
@@ -407,10 +408,24 @@ class LoopsServicio
         };
     }
 
-    /** Días de calendario, no de 24 h: lo de anoche fue ayer. */
-    public static function dias(string $fecha): int
+    /**
+     * El día al que pertenece un momento: va de las 12:00 a las 12:00, así que lo de madrugada
+     * (o lo que se apunta tarde) es del día anterior. Lo que llega sin hora ya es un día: Journal,
+     * Lectura y lo importado a las 00:00:00 clavadas.
+     */
+    public static function dia(string $fecha): string
     {
-        return max(0, (int) (new \DateTime(substr($fecha, 0, 10)))->diff(new \DateTime('today'))->format('%r%a'));
+        $hora = substr($fecha, 11);
+
+        return $hora === '' || $hora === '00:00:00' ? substr($fecha, 0, 10) : (new \DateTime($fecha))->modify('-12 hours')->format('Y-m-d');
+    }
+
+    /** Días enteros, no de 24 h, entre el día de esa fecha y el de ahora. */
+    public static function dias(string $fecha, ?string $ahora = null): int
+    {
+        $hoy = (new \DateTime($ahora ?? 'now'))->modify('-12 hours')->format('Y-m-d');
+
+        return max(0, (int) (new \DateTime(self::dia($fecha)))->diff(new \DateTime($hoy))->format('%r%a'));
     }
 
     public static function hace(int $dias): string

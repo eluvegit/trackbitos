@@ -48,9 +48,20 @@ final class LoopsServicioTest extends CIUnitTestCase
         $this->assertSame(340, $q('340', 'correos'));
     }
 
-    public function testLosDiasSonDeCalendario(): void
+    public function testElDiaVaDeDoceADoce(): void
     {
-        $this->assertSame(1, LoopsServicio::dias(date('Y-m-d', strtotime('yesterday')) . ' 23:59:00'));
+        $this->assertSame('2026-12-31', LoopsServicio::dia('2026-12-31 12:00:00'));
+        $this->assertSame('2026-12-31', LoopsServicio::dia('2027-01-01 03:00:00'));
+        $this->assertSame('2026-12-31', LoopsServicio::dia('2027-01-01 11:59:59'));
+        $this->assertSame('2027-01-01', LoopsServicio::dia('2027-01-01 12:00:00'));
+        // Sin hora ya es un día: no se mueve.
+        $this->assertSame('2027-01-01', LoopsServicio::dia('2027-01-01'));
+        $this->assertSame('2027-01-01', LoopsServicio::dia('2027-01-01 00:00:00'));
+
+        // Apuntado de madrugada: sigue siendo «hoy» hasta las 12 y después ya es «ayer».
+        $this->assertSame(0, LoopsServicio::dias('2027-01-01 03:00:00', '2027-01-01 11:59:00'));
+        $this->assertSame(1, LoopsServicio::dias('2027-01-01 03:00:00', '2027-01-01 12:00:00'));
+        $this->assertSame(0, LoopsServicio::dias('2026-12-31', '2027-01-01 03:00:00'));
         $this->assertSame(0, LoopsServicio::dias(date('Y-m-d H:i:s')));
     }
 }
