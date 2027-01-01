@@ -170,7 +170,7 @@ class Dashboard extends BaseController
             ? ['t' => $plural($cad, 'caducado', 'caducados'), 'e' => 'bad', 'n' => count($urgentes)]
             : ($urg ? ['t' => $urg . ' por vencer', 'e' => 'warn', 'n' => $urg] : ['t' => 'Nada cerca', 'e' => null, 'n' => 0]);
 
-        $n = $uno(fn () => (int) $db->table('tasks')->where('en_foco', 1)->where('completed', 0)->countAllResults());
+        $n = $uno(fn () => (int) $db->table('tasks')->where('en_foco', 1)->where("(end_time IS NULL OR CAST(end_time AS CHAR) = '0000-00-00 00:00:00')", null, false)->countAllResults());
         if ($n !== null) {
             $v['journal'] = ['t' => $n ? $plural($n, 'en foco', 'en foco') : 'Nada en foco', 'e' => null, 'n' => $n];
         }

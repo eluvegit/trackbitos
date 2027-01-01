@@ -29,12 +29,12 @@ class Loops extends BaseController
     }
 
     /**
-     * Tareas de Journal para conectar: las abiertas y las que ya usa algún loop, aunque estén
+     * Tareas de Journal para conectar: las abiertas (sin end_time; `completed` es solo el avance) y las que ya usa algún loop, aunque estén
      * terminadas. En el mismo orden de categorías que Journal. @return array<string, list<array>>
      */
     private function tareasPorCategoria(): array
     {
-        $tareas = db_connect()->table('tasks')->select('id, title, category')->where('COALESCE(completed, 0) = 0', null, false)
+        $tareas = db_connect()->table('tasks')->select('id, title, category')->where("(end_time IS NULL OR CAST(end_time AS CHAR) = '0000-00-00 00:00:00')", null, false)
             ->orWhere("CONCAT('journal:', id) IN (SELECT fuente FROM loops WHERE fuente IS NOT NULL)", null, false)->orderBy('title')->get()->getResultArray();
 
         $grupos = array_fill_keys(array_column((new JournalCategoryModel())->getAll(), 'name'), []);
