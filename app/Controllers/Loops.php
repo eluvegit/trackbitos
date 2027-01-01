@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\LoopsServicio;
+use App\Models\JournalCategoryModel;
 
 /** Loops: una sola pantalla; cada botón es un POST que vuelve a ella. */
 class Loops extends BaseController
@@ -22,11 +23,26 @@ class Loops extends BaseController
         return view('loops/index', [
             'estado'  => $estado,
             'avisos'  => array_filter(array_map($this->servicio->resultado(...), $ids)),
-            // Las abiertas y las que ya usa algún loop, aunque estén terminadas.
-            'journal' => db_connect()->table('tasks')->select('id, title')->where('COALESCE(completed, 0) = 0', null, false)
-                ->orWhere("CONCAT('journal:', id) IN (SELECT fuente FROM loops WHERE fuente IS NOT NULL)", null, false)->orderBy('title')->get()->getResultArray(),
+            'journal' => $this->tareasPorCategoria(),
             'abrir'   => (string) $this->request->getGet('abrir'),
         ]);
+    }
+
+    /**
+     * Tareas de Journal para conectar: las abiertas y las que ya usa algún loop, aunque estén
+     * terminadas. En el mismo orden de categorías que Journal. @return array<string, list<array>>
+     */
+    private function tareasPorCategoria(): array
+    {
+        $tareas = db_connect()->table('tasks')->select('id, title, category')->where('COALESCE(completed, 0) = 0', null, false)
+            ->orWhere("CONCAT('journal:', id) IN (SELECT fuente FROM loops WHERE fuente IS NOT NULL)", null, false)->orderBy('title')->get()->getResultArray();
+
+        $grupos = array_fill_keys(array_column((new JournalCategoryModel())->getAll(), 'name'), []);
+        foreach ($tareas as $t) {
+            $grupos[trim((string) $t['category']) ?: 'Sin categoría'][] = $t;
+        }
+
+        return array_filter($grupos);
     }
 
     public function crear()

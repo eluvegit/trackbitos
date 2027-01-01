@@ -1,5 +1,5 @@
 <?php
-/** Los datos de un loop. $l = null al crear. $journal = tareas con las que se puede conectar. */
+/** Los datos de un loop. $l = null al crear. $journal = tareas con las que se puede conectar, por categoría. */
 use App\Libraries\LoopsServicio as L;
 
 $k     = $l['id'] ?? 'nuevo';
@@ -15,9 +15,11 @@ $queda = $l === null || $l['quedan'] === null || $l['meta'] === null ? '' : ($l[
         <optgroup label="Se cuenta solo desde">
             <?php foreach (L::FUENTES as $x => $f): ?><option value="<?= $x ?>"<?= $x === $fte ? ' selected' : '' ?>><?= esc($f['nombre']) ?></option><?php endforeach; ?>
         </optgroup>
-        <optgroup label="Horas de una tarea de Journal">
-            <?php foreach ($journal as $t): $x = 'journal:' . $t['id']; ?><option value="<?= $x ?>"<?= $x === $fte ? ' selected' : '' ?>><?= esc($t['title']) ?></option><?php endforeach; ?>
+        <?php foreach ($journal as $categoria => $tareas): ?>
+        <optgroup label="Journal · <?= esc($categoria, 'attr') ?>">
+            <?php foreach ($tareas as $t): $x = 'journal:' . $t['id']; ?><option value="<?= $x ?>"<?= $x === $fte ? ' selected' : '' ?>><?= esc($t['title']) ?></option><?php endforeach; ?>
         </optgroup>
+        <?php endforeach; ?>
     </select>
 </label>
 <fieldset class="lo-uni" data-si="mano">
