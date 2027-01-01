@@ -28,7 +28,7 @@ $maximo = (int) ($ficheros[0]['tamano_bytes'] ?? 0);
     <nav class="sl-cifras" aria-label="Tipo de fichero">
         <?php foreach (['' => ['Todo', 'hdd'], 'video' => ['Vídeos', 'camera-video'], 'foto' => ['Fotos', 'image'], 'otro' => ['Otros', 'file-earmark']] as $clave => [$texto, $icono]): ?>
             <?php $c = $totales[$clave ?: 'total'] ?? ['ficheros' => 0, 'bytes' => 0]; $on = (string) $tipo === $clave; ?>
-            <a class="sv-panel <?= $on ? 'destaca' : '' ?>" href="<?= $ir($clave ?: null, $n) ?>" <?= $on ? 'aria-current="true"' : '' ?>>
+            <a class="sv-panel <?= $on ? 'destaca' : '' ?> <?= ['video' => 'tc-videos', 'foto' => 'tc-fotos'][$clave] ?? '' ?>" href="<?= $ir($clave ?: null, $n) ?>" <?= $on ? 'aria-current="true"' : '' ?>>
                 <span><i class="bi bi-<?= $icono ?>"></i><?= $texto ?></span>
                 <b><?= esc(silo_formatear_tamano($c['bytes'] ?: null)) ?></b>
                 <small><?= number_format($c['ficheros'], 0, ',', '.') ?> <?= $c['ficheros'] === 1 ? 'fichero' : 'ficheros' ?></small>
@@ -46,7 +46,7 @@ $maximo = (int) ($ficheros[0]['tamano_bytes'] ?? 0);
                 <li>
                     <a class="sl-fichero" href="<?= site_url('silo/' . (int) $f['pieza_id']) ?>" title="<?= esc($f['nombre_carpeta'], 'attr') ?>">
                         <span class="sl-puesto"><?= $i + 1 ?></span>
-                        <i class="bi <?= silo_icono_tipo($f['tipo']) ?> sl-ico"></i>
+                        <i class="bi <?= silo_icono_tipo($f['tipo']) ?> sl-ico <?= ['video' => 'tc-videos', 'foto' => 'tc-fotos'][$f['tipo']] ?? '' ?>"></i>
                         <span class="sp-txt">
                             <strong><?= esc($f['nombre']) ?></strong>
                             <span class="sp-meta"><b class="sl-id">#<?= esc($f['id_negocio']) ?></b> <?= esc(silo_descripcion_carpeta($f) ?: $f['nombre_carpeta']) ?></span>

@@ -66,10 +66,11 @@ $activa = array_key_first(array_filter($grupos)) ?? 'sin_tematica';
                         $foto = $portadas[(int) $p['id']][0]['url'] ?? null;
                         $nota = match ($clave) {
                             'mal'                    => ucfirst(implode(', ', $p['motivos'])),
-                            'sin_etiqueta_contenido' => $p['combo'] === '' ? 'Sin fotos ni vídeos' : silo_contenido_combo_label($p['combo']),
-                            'contenido_descuadra'    => 'Falta: ' . silo_contenido_combo_label($p['combo']),
+                            'sin_etiqueta_contenido' => $p['combo'] === '' ? 'Sin fotos ni vídeos' : '',
+                            'contenido_descuadra'    => 'Falta',
                             default                  => '',
                         };
+                        $lleva = in_array($clave, ['sin_etiqueta_contenido', 'contenido_descuadra'], true) ? explode('+', (string) $p['combo']) : [];
                         ?>
                         <li class="sl-falta" data-combo="<?= esc($p['combo'] ?? '', 'attr') ?>">
                             <a href="<?= site_url('silo/' . $p['id']) ?>">
@@ -79,7 +80,7 @@ $activa = array_key_first(array_filter($grupos)) ?? 'sin_tematica';
                                     <span class="sp-meta"><?= esc($p['nombre_carpeta']) ?></span>
                                 </span>
                             </a>
-                            <?php if ($nota !== ''): ?><span class="fv-estado e-warn"><?= esc($nota) ?></span><?php endif; ?>
+                            <?php if ($nota !== '' || $lleva): ?><span class="sl-nota"><?php if ($nota !== ''): ?><span class="fv-estado e-warn"><?= esc($nota) ?></span><?php endif; ?><?= silo_etiquetas($lleva) ?></span><?php endif; ?>
                             <button type="button" class="fv-btn" data-copiar="<?= esc($p['nombre_carpeta'], 'attr') ?>"><i class="bi bi-clipboard"></i>Copiar nombre</button>
                         </li>
                     <?php endforeach; ?>

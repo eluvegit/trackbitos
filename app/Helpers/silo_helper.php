@@ -723,3 +723,23 @@ if (!function_exists('silo_unidad_estado')) {
         ])), 'e-warn', 'Ejecuta silo --copiar ' . $nombre];
     }
 }
+
+if (!function_exists('silo_etiquetas')) {
+    /**
+     * Lo que lleva una carpeta, en etiquetas de color: verde fotos, naranja
+     * vídeos, azul montajes (colores en silo-suave.css, .tc-*).
+     *
+     * @param string[] $claves de ['fotos', 'videos', 'montajes']
+     */
+    function silo_etiquetas(array $claves): string
+    {
+        $html = '';
+        foreach (['fotos' => ['Fotos', 'image'], 'videos' => ['Vídeos', 'camera-video'], 'montajes' => ['Montajes', 'film']] as $clave => [$texto, $icono]) {
+            if (in_array($clave, $claves, true)) {
+                $html .= '<span class="sv-tipo tc-' . $clave . '"><i class="bi bi-' . $icono . '" aria-hidden="true"></i>' . $texto . '</span>';
+            }
+        }
+
+        return $html;
+    }
+}

@@ -68,9 +68,9 @@ $chips   = static function (string $campo, array $lista, int $max): string {
         <input class="fv-input" name="tema" value="<?= $v('tema') ?>" list="sn-temas" aria-label="Tema">
         <datalist id="sn-temas"><?php foreach ($usados['tema'] as $n): ?><option value="<?= esc($n, 'attr') ?>"><?php endforeach; ?></datalist>
         <div class="sv-chips" role="group" aria-label="Qué lleva">
-            <?php foreach (['Fotos', 'Vídeos', 'Montajes'] as $i => $c): ?>
+            <?php foreach ([['Fotos', 'fotos', 'image'], ['Vídeos', 'videos', 'camera-video'], ['Montajes', 'montajes', 'film']] as $i => [$c, $tipo, $icono]): ?>
                 <input class="btn-check" type="checkbox" name="contenido[]" value="<?= $c ?>" id="sn-c<?= $i ?>" <?= in_array($c, $contenido, true) ? 'checked' : '' ?>>
-                <label class="sv-chip" for="sn-c<?= $i ?>"><?= $c ?></label>
+                <label class="sv-chip tc-<?= $tipo ?>" for="sn-c<?= $i ?>"><i class="bi bi-<?= $icono ?>" aria-hidden="true"></i><?= $c ?></label>
             <?php endforeach; ?>
         </div>
         <?= $fallo('tema') ?>

@@ -10,8 +10,6 @@
  * @var array  $filtros         solo se mira `orden`
  * @var ?array $unidad          si se pinta dentro de una unidad
  */
-$contenidos = ['fotos' => ['Fotos', 'image'], 'videos' => ['Vídeos', 'camera-video'], 'montajes' => ['Montajes', 'film']];
-
 $grupos = [];
 foreach ($piezas as $p) {
     $grupos[$filtros['orden'] === 'anio' ? (substr((string) $p['fecha'], 0, 4) ?: 'Sin fecha') : ''][] = $p;
@@ -53,7 +51,7 @@ foreach ($piezas as $p) {
                 </span>
                 <?php if ($vista === 'miniaturas'): ?>
                     <span class="sp-chips"><b>#<?= esc($p['id_negocio']) ?></b><?php if ($partes['anio'] !== ''): ?><b><?= esc($partes['anio']) ?></b><?php endif; ?><?php if ($casan): ?><b><i class="bi bi-search"></i> <?= count($casan) ?></b><?php endif; ?><b><?= esc($tamano) ?></b></span>
-                    <span class="sp-pie"><?= esc($p['nombre_carpeta']) ?></span>
+                    <span class="sp-pie"><?php if ($partes['contenido']): ?><span class="sp-cont"><?= silo_etiquetas($partes['contenido']) ?></span><?php endif; ?><?= esc($p['nombre_carpeta']) ?></span>
                 <?php else: ?>
                     <span class="sp-txt">
                         <strong><?= esc($titulo) ?></strong>
@@ -63,7 +61,7 @@ foreach ($piezas as $p) {
                             <span class="sp-casan"><i class="bi bi-search"></i><b><?= count($casan) ?> <?= count($casan) === 1 ? 'fichero' : 'ficheros' ?>:</b> <?= esc(implode(' · ', array_slice($casan, 0, $vista === 'galeria2' ? 2 : 8))) ?><?php $resto = count($casan) - ($vista === 'galeria2' ? 2 : 8); if ($resto > 0): ?> y <?= $resto ?> más<?php endif; ?></span>
                         <?php endif; ?>
                     </span>
-                    <span class="sp-cont"><?php foreach ($partes['contenido'] as $c): ?><span title="<?= $contenidos[$c][0] ?>"><i class="bi bi-<?= $contenidos[$c][1] ?>"></i><em><?= $contenidos[$c][0] ?></em></span><?php endforeach; ?></span>
+                    <span class="sp-cont"><?= silo_etiquetas($partes['contenido']) ?></span>
                     <span class="sp-datos"><b>#<?= esc($p['id_negocio']) ?></b><small><?= esc($tamano) ?></small></span>
                 <?php endif; ?>
             </a>

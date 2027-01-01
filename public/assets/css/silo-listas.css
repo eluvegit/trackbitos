@@ -79,3 +79,7 @@
     .sl-falta { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
     .sl-falta > :not(a) { margin-left: 0; }
 }
+.sl-nota { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.sl-cifras [class*="tc-"] > span .bi, .sl-ico[class*="tc-"] { color: var(--tc); }
+.sl-ico[class*="tc-"] { background: var(--tc-f); }
+.sl-cifras [class*="tc-"] .sl-barra > i { background: var(--tc); }
