@@ -82,9 +82,7 @@ class Web extends BaseController
             : null;
 
         $piezas = $this->piezaModel->buscar($filtros);
-        // Las direcciones antiguas ?vista=lista y ?vista=galeria llevan a las de ahora.
         $vista  = $this->vistaSolicitada();
-        $vista  = ['lista' => 'lista2', 'galeria' => 'galeria2'][$vista] ?? $vista;
         $ids    = array_column($piezas, 'id');
 
         return view('silo/index', [
@@ -154,18 +152,19 @@ class Web extends BaseController
     }
 
     /**
-     * Modo de presentación de las carpetas. Las dos vistas activas son
-     * 'lista2' (listado con la temática como titular, por defecto) y
-     * 'galeria2' (galería de tarjetas alineadas a la izquierda), más
-     * 'miniaturas' (portada compuesta con los proxies). Las
-     * antiguas 'lista' / 'galeria' siguen accesibles escribiendo el
-     * ?vista= a mano, pero ya no tienen botón.
+     * Forma de ver las carpetas: 'lista2' (por defecto), 'galeria2'
+     * (fichas) o 'miniaturas' (mosaico). Las direcciones antiguas
+     * ?vista=lista y ?vista=galeria llevan a las de ahora.
      */
     private function vistaSolicitada(): string
     {
         $v = (string) $this->request->getGet('vista');
 
-        return in_array($v, ['lista', 'galeria', 'galeria2', 'miniaturas'], true) ? $v : 'lista2';
+        return match ($v) {
+            'galeria', 'galeria2' => 'galeria2',
+            'miniaturas'          => 'miniaturas',
+            default               => 'lista2',
+        };
     }
 
     /**
@@ -785,16 +784,23 @@ class Web extends BaseController
 
         $piezas = $this->piezaModel->deLaUnidad($id, $orden);
         $vista  = $this->vistaSolicitada();
+        $ids    = array_column($piezas, 'id');
+        $copia  = new SiloCopiaService();
+        $copia  = $copia->esDestino($unidad) ? $copia->pendiente($unidad) : null;
+        $tarea  = $copia === null ? $this->tareaModel->ultimaDeUnidad($id, 'escaneo_maestro') : null;
 
         return view('silo/unidad', [
             'unidad'          => $unidad,
             'piezas'          => $piezas,
-            // Igual que en el índice: los proxies solo para la vista de miniaturas.
-            'proxiesPorPieza' => $vista === 'miniaturas'
-                ? $this->proxyModel->dePiezas(array_column($piezas, 'id'))
-                : [],
+            // Igual que en el catálogo: el mosaico lleva varias miniaturas; lo demás, una.
+            'proxiesPorPieza' => $vista === 'miniaturas' ? $this->proxyModel->dePiezas($ids) : $this->proxyModel->primeras($ids),
             'vista'           => $vista,
             'orden'           => $orden,
+            'filtros'         => ['orden' => $orden === 'fecha' ? 'anio' : 'nombre'],
+            'guarda'          => (int) $unidad['nivel'] !== 1
+                ? ($this->bucketsPorNivel([(int) $unidad['nivel'] => [$unidad]])[$unidad['id']] ?: (string) ($unidad['agrupador'] ?? ''))
+                : '',
+            'estado'          => silo_unidad_estado($unidad, $copia, $tarea, count($piezas)),
         ]);
     }
 

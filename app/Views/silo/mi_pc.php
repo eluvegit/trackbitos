@@ -1,112 +1,50 @@
 <?= $this->extend('layouts/default') ?>
 <?= $this->section('content') ?>
-
-<?= $this->include('silo/_estilos_control') ?>
-<?= $this->include('silo/_estilos_nivel') ?>
-
-<style>
-    .silo-tarjeta-mipc {
-        cursor: pointer;
-    }
-
-    .silo-tarjeta-mipc:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 .6rem 1.2rem rgba(0, 0, 0, .18);
-        border-color: var(--silo-accent, var(--bs-primary));
-    }
-
-    .silo-tarjeta-aviso {
-        display: flex;
-        align-items: flex-start;
-        gap: .35rem;
-        font-size: .68rem;
-        color: var(--bs-warning-text-emphasis);
-        margin-top: .3rem;
-    }
-
-    .silo-tarjeta-identificacion {
-        display: flex;
-        align-items: flex-start;
-        gap: .35rem;
-        font-size: .68rem;
-        color: var(--bs-secondary-color);
-        white-space: pre-line;
-        margin-top: .3rem;
-    }
-</style>
-
-<div class="silo-control-breadcrumb">
-    <span class="silo-control-dot"></span>
-    <a href="<?= site_url('silo') ?>">Silo</a> / Mi PC
-    <span class="silo-control-iconos">
-        <a href="<?= site_url('silo/unidades') ?>" title="Gestionar unidades"><i class="bi bi-gear"></i></a>
-    </span>
-</div>
-<h1 class="silo-control-titulo">Mi <strong>PC</strong></h1>
-
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<?php foreach (['ficha-variante.css', 'silo-suave.css', 'silo-portada.css', 'silo-unidades.css'] as $h): ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/' . $h) . '?v=' . @filemtime(FCPATH . 'assets/css/' . $h) ?>">
+<?php endforeach; ?>
 <?php
-$nivelInfo = [
-    1 => ['titulo' => 'Nivel Maestro',  'sub' => 'Archivo principal'],
-    2 => ['titulo' => 'Nivel Año',      'sub' => 'Archivo cronológico'],
-    3 => ['titulo' => 'Nivel Temática', 'sub' => 'Archivo temático'],
-];
-$hayAlguna = array_sum(array_map('count', $porNivel)) > 0;
+/**
+ * Mi PC: para reconocer cada disco que tienes en la mano y entrar en él.
+ *
+ * @var array $porNivel  @var array $bucketsPorUnidad
+ */
+$niveles = [1 => 'Maestro', 2 => 'Copia por año', 3 => 'Copia por temática'];
+$hay     = array_filter($porNivel);
 ?>
+<div class="fv sv">
+    <div class="sv-cab">
+        <div class="fv-top">
+            <?= silo_migas(['Mi PC']) ?>
+            <div class="fv-acciones"><a class="fv-gbtn" href="<?= site_url('silo/unidades') ?>"><i class="bi bi-hdd-stack"></i>Unidades</a></div>
+        </div>
+        <h1>Mi PC</h1>
+    </div>
 
-<?php if (!$hayAlguna): ?>
-    <p class="text-muted">
-        No hay unidades dadas de alta todavía.
-        <a href="<?= site_url('silo/unidades') ?>">Crear la primera</a>.
-    </p>
-<?php else: ?>
-    <?php foreach ([1, 2, 3] as $nivel): ?>
+    <?php if (! $hay): ?>
+        <div class="sv-panel sv-vacio">Todavía no hay discos dados de alta. <a class="su-enlace" href="<?= site_url('silo/unidades') ?>">Añadir el primero</a></div>
+    <?php endif; ?>
+
+    <?php foreach ($niveles as $nivel => $titulo): ?>
         <?php if (empty($porNivel[$nivel])) { continue; } ?>
-        <div class="silo-seccion-header-row silo-nivel silo-n<?= $nivel ?>">
-            <span class="silo-seccion-num"><?= sprintf('%02d', $nivel) ?></span>
-            <h6 class="silo-seccion-titulo"><?= esc(mb_strtoupper($nivelInfo[$nivel]['titulo'])) ?></h6>
-            <span class="silo-seccion-sub"><?= esc(mb_strtoupper($nivelInfo[$nivel]['sub'])) ?></span>
-            <div class="silo-seccion-linea"></div>
-        </div>
-        <div class="silo-fila-unidades silo-nivel silo-n<?= $nivel ?>">
-            <?php foreach ($porNivel[$nivel] as $u): ?>
-                <?php $cap = (int) ($u['capacidad_bytes'] ?? 0); ?>
-                <a href="<?= site_url('silo/unidades/' . $u['id']) ?>"
-                   class="silo-tarjeta silo-tarjeta-mipc text-decoration-none text-body">
-                    <div class="silo-tarjeta-top">
-                        <div class="silo-tarjeta-capacidad">
-                            <?= $cap > 0 ? esc(silo_formatear_tamano($cap)) : '—' ?>
+        <section class="su-nivel">
+            <header><h2><?= $titulo ?> <span><?= count($porNivel[$nivel]) ?></span></h2></header>
+            <div class="su-rejilla">
+                <?php foreach ($porNivel[$nivel] as $u): ?>
+                    <?php $guarda = $nivel !== 1 ? (($bucketsPorUnidad[$u['id']] ?? '') ?: (string) ($u['agrupador'] ?? '')) : ''; ?>
+                    <a class="sv-panel su-unidad su-pc" href="<?= site_url('silo/unidades/' . $u['id']) ?>">
+                        <span class="su-dibujo"><?= silo_icono_unidad($u['tipo_fisico'] ?? null) ?></span>
+                        <div>
+                            <strong><?= esc(silo_unidad_nombre($u)) ?></strong>
+                            <small><?= $u['capacidad_bytes'] ? esc(silo_tamano_corto((int) $u['capacidad_bytes'])) : 'Sin medir' ?></small>
+                            <?php if ($u['espejo_de'] !== null || $guarda !== ''): ?><p class="su-guarda"><?= esc($u['espejo_de'] !== null ? 'Espejo del Maestro' : str_replace('sin_fecha', 'sin fecha', $guarda)) ?></p><?php endif; ?>
+                            <p class="su-senas <?= empty($u['identificacion_fisica']) ? 'e-warn' : '' ?>"><?= empty($u['identificacion_fisica']) ? 'Sin señas para reconocerlo. Ponlas en Unidades.' : esc($u['identificacion_fisica']) ?></p>
                         </div>
-                        <span class="silo-tarjeta-idbadge">#<?= (int) $u['id'] ?></span>
-                    </div>
-                    <div class="silo-tarjeta-nombre-linea">
-                        <i class="bi bi-hdd-fill silo-hdd"></i>
-                        <span class="silo-tarjeta-nombre">
-                            <?= esc(silo_nombre_sin_contenido($u['etiqueta'] ?: 'Unidad #' . (int) $u['numero'])) ?>
-                        </span>
-                    </div>
-                    <?php $badgesEtq = silo_badges_contenido($u['etiqueta'] ?? ''); ?>
-                    <?php if ($badgesEtq !== ''): ?>
-                        <div class="silo-tarjeta-contenido"><?= $badgesEtq ?></div>
-                    <?php endif; ?>
-                    <?php if (!empty($u['identificacion_fisica'])): ?>
-                        <div class="silo-tarjeta-identificacion">
-                            <i class="bi bi-upc-scan flex-shrink-0 mt-1"></i>
-                            <span><?= esc($u['identificacion_fisica']) ?></span>
-                        </div>
-                    <?php else: ?>
-                        <div class="silo-tarjeta-aviso">
-                            <i class="bi bi-exclamation-triangle flex-shrink-0 mt-1"></i>
-                            <span>Sin identificar qué disco físico es — <span class="text-decoration-underline">añádelo en Unidades</span></span>
-                        </div>
-                    <?php endif; ?>
-                    <?php $bucketsTexto = $bucketsPorUnidad[$u['id']] ?? ''; ?>
-                    <?php if ($nivel !== 1 && ($bucketsTexto !== '' || $u['agrupador'])): ?>
-                        <div class="silo-tarjeta-detalle"><?= esc($bucketsTexto !== '' ? $bucketsTexto : $u['agrupador']) ?></div>
-                    <?php endif; ?>
-                </a>
-            <?php endforeach; ?>
-        </div>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </section>
     <?php endforeach; ?>
-<?php endif; ?>
-
+</div>
 <?= $this->endSection() ?>

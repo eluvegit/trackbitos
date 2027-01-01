@@ -683,3 +683,43 @@ if (!function_exists('silo_unidad_nombre')) {
         return $etiqueta !== '' ? silo_nombre_sin_contenido($etiqueta) : 'Nivel ' . (int) $unidad['nivel'] . ' #' . (int) $unidad['numero'];
     }
 }
+
+if (!function_exists('silo_unidad_estado')) {
+    /**
+     * Cómo está una unidad, en pocas palabras. `$copia` es
+     * SiloCopiaService::pendiente() si recibe copias (USB o espejo) y null si
+     * es un Maestro; `$tarea`, su último escaneo pedido desde la web.
+     *
+     * @return array{0: string, 1: string, 2: string} [texto, clase de color, qué hacer]
+     */
+    function silo_unidad_estado(array $unidad, ?array $copia, ?array $tarea, int $carpetas): array
+    {
+        $nombre = silo_unidad_nombre($unidad);
+        $ultima = $unidad['ultima_sincronizacion'] ? silo_fecha_humana($unidad['ultima_sincronizacion']) : '';
+
+        if ($copia === null) {
+            return match (true) {
+                in_array($tarea['estado'] ?? '', ['pendiente', 'en_curso'], true) => ['Esperando al agente', 'e-warn', 'Escaneo pedido: se hará cuando ejecutes silo en el PC.'],
+                ($tarea['estado'] ?? '') === 'error' => ['Error en el escaneo', 'e-bad', (string) ($tarea['error'] ?? '')],
+                $ultima !== ''                       => ['Escaneado: ' . $ultima, 'e-ok', ''],
+                default                              => ['Sin escanear', 'e-warn', 'Ejecuta silo en el PC.'],
+            };
+        }
+        if (($unidad['vinculada_en'] ?? null) === null) {
+            return ['Sin disco', 'e-warn', 'No entra en el reparto ni en las copias. Conecta su USB y ejecuta silo --alta.'];
+        }
+        if ($copia['al_dia']) {
+            return $carpetas === 0 && $unidad['espejo_de'] === null
+                ? ['Vacío', 'e-neu', 'El reparto no le ha dado nada todavía.']
+                : ['Al día', 'e-ok', $ultima !== '' ? 'Última copia: ' . $ultima : ''];
+        }
+        if ($unidad['espejo_de'] !== null) {
+            return ['Por detrás del Maestro', 'e-warn', 'Ejecuta silo --copiar ' . $nombre];
+        }
+
+        return [implode(' · ', array_filter([
+            $copia['piezas'] ? $copia['piezas'] . ' por copiar (' . silo_tamano_corto((int) $copia['bytes']) . ')' : '',
+            $copia['renombrar'] ? $copia['renombrar'] . ' por renombrar' : '',
+        ])), 'e-warn', 'Ejecuta silo --copiar ' . $nombre];
+    }
+}

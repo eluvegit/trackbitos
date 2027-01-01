@@ -1,630 +1,254 @@
 <?= $this->extend('layouts/default') ?>
 <?= $this->section('content') ?>
-
-<style>
-    .silo-tarjeta-unidad {
-        cursor: pointer;
-    }
-
-    .silo-tarjeta-unidad:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 .6rem 1.2rem rgba(0, 0, 0, .18);
-        border-color: var(--silo-accent, var(--bs-primary));
-    }
-
-    .silo-tarjeta-excede,
-    .silo-tarjeta-excede:hover {
-        border-color: var(--bs-danger);
-    }
-
-    .silo-tarjeta-exceso-tag {
-        display: block;
-        font-family: var(--bs-font-monospace);
-        font-size: .6rem;
-        font-weight: 700;
-        color: var(--bs-danger);
-        margin-top: .1rem;
-    }
-
-    /* Color por defecto (fuera de un .silo-nivel, ej. el selector del
-       modal); dentro de una tarjeta lo pisa .silo-nivel .silo-hdd de
-       _estilos_nivel.php con el acento del nivel al que pertenece. */
-    .silo-icono-unidad {
-        color: var(--bs-primary);
-    }
-
-    .silo-tarjeta-uso {
-        width: 100%;
-        margin-bottom: .5rem;
-    }
-
-    .silo-tarjeta-uso .progress {
-        height: 4px;
-        border-radius: 2px;
-        background: var(--bs-secondary-bg);
-    }
-
-    .silo-tarjeta-uso-texto {
-        display: flex;
-        justify-content: space-between;
-        gap: .4rem;
-        margin-top: .1rem;
-        font-size: .66rem;
-        color: var(--bs-secondary-color);
-        white-space: nowrap;
-    }
-
-    .silo-tarjeta-uso-texto .silo-libre {
-        color: var(--bs-success);
-    }
-
-    .silo-tarjeta-uso-texto.excede .silo-libre {
-        color: var(--bs-danger);
-    }
-
-    /* Tarjeta-resumen: lo que hay en el Maestro y todavía no cabe en
-       ninguna unidad de este nivel. No es una unidad — es lo que falta
-       por repartir. */
-    .silo-tarjeta-pendiente {
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        gap: .35rem;
-        border-style: dashed;
-        border-color: var(--bs-warning-border-subtle);
-        background: var(--bs-warning-bg-subtle);
-        color: var(--bs-warning-text-emphasis);
-    }
-
-    .silo-tarjeta-pendiente .bi {
-        font-size: 1.4rem;
-        opacity: .75;
-    }
-
-    .silo-tarjeta-pendiente-gb {
-        font-family: var(--bs-font-monospace);
-        font-weight: 700;
-        font-size: 1.7rem;
-        line-height: 1;
-    }
-
-    .silo-tarjeta-pendiente-txt {
-        font-size: .72rem;
-        line-height: 1.25;
-    }
-
-    .silo-tarjeta-anadir {
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        gap: .5rem;
-        border: 2px dashed var(--bs-border-color);
-        background: transparent;
-        color: var(--bs-secondary-color);
-        cursor: pointer;
-    }
-
-    .silo-tarjeta-anadir i {
-        font-size: 1.6rem;
-    }
-
-    .silo-tarjeta-anadir span {
-        font-size: .66rem;
-        font-weight: 700;
-        letter-spacing: .06em;
-        text-transform: uppercase;
-    }
-
-    .silo-tarjeta-anadir:hover {
-        border-color: var(--silo-accent, var(--bs-primary));
-        color: var(--silo-accent, var(--bs-primary));
-        background: var(--silo-tint, var(--bs-primary-bg-subtle));
-        transform: translateY(-3px);
-    }
-
-    .silo-selector-tipo .btn-check:checked + label {
-        color: var(--bs-primary);
-        border-color: var(--bs-primary);
-        background: var(--bs-primary-bg-subtle);
-    }
-
-    .silo-selector-tipo label {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: .25rem;
-        padding: .6rem .4rem .4rem;
-        border-radius: 1rem;
-        border: 1px solid var(--bs-border-color);
-        font-size: .68rem;
-        color: var(--bs-secondary-color);
-        cursor: pointer;
-        flex: 1;
-    }
-</style>
-
-<?= $this->include('silo/_estilos_control') ?>
-<?= $this->include('silo/_estilos_nivel') ?>
-
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-    <div>
-        <div class="silo-control-breadcrumb">
-            <span class="silo-control-dot"></span>
-            <a href="<?= site_url('silo') ?>">Silo</a> / Inventario de unidades
-        </div>
-        <h1 class="silo-control-titulo">
-            Control de <strong>Unidades</strong>
-            <a href="<?= site_url('silo/mi-pc') ?>" class="text-decoration-none ms-1 text-muted fs-6" title="Mi PC">
-                <i class="bi bi-pc-display"></i>
-            </a>
-            <a href="<?= site_url('silo/ayuda#como-recalcular') ?>" class="text-decoration-none ms-1 text-muted fs-6" title="Ayuda: unidades y reparto">
-                <i class="bi bi-question-circle"></i>
-            </a>
-        </h1>
-    </div>
-    <!-- "Recalcular reparto" recoloca las copias automáticas entre las
-         unidades YA dadas de alta: Nivel 2 agrupa años consecutivos según
-         la capacidad de cada USB (sin fragmentar ninguno) y Nivel 3 coloca
-         cada carpeta en la unidad de su categoría. NUNCA crea ni borra
-         unidades — lo que no cabe en ninguna se queda en la tarjeta
-         "pendiente de almacenar" hasta que se dé de alta una unidad donde
-         quepa y se vuelva a pulsar aquí. (SiloPropagacionService::
-         aplicarPlanNivel2() + ::repartirCopia3().) -->
-    <form method="post" action="<?= site_url('silo/unidades/nivel2/recalcular') ?>"
-          onsubmit="return confirm('Reparte de nuevo las copias automáticas (años en Nivel 2, categorías en Nivel 3) entre las unidades ya dadas de alta. No crea ni borra unidades: lo que no quepa queda pendiente de almacenar. ¿Continuar?');">
-        <?= csrf_field() ?>
-        <button type="submit" class="btn btn-outline-secondary silo-btn-accent">
-            <i class="bi bi-arrow-repeat"></i> Recalcular reparto
-        </button>
-    </form>
-</div>
-
-<?php if (session('success')): ?>
-    <div class="alert alert-success py-2"><?= esc(session('success')) ?></div>
-<?php endif; ?>
-<?php if (session('error')): ?>
-    <div class="alert alert-danger py-2"><?= esc(session('error')) ?></div>
-<?php endif; ?>
-
-<?php
-    $nivelInfo = [
-        1 => ['titulo' => 'Nivel Maestro',  'sub' => 'Archivo principal'],
-        2 => ['titulo' => 'Nivel Año',      'sub' => 'Archivo cronológico'],
-        3 => ['titulo' => 'Nivel Temática', 'sub' => 'Archivo temático'],
-    ];
-    $totalUnidades = array_sum(array_map('count', $porNivel));
-?>
-
-<?php foreach ([1, 2, 3] as $nivel): ?>
-    <div class="silo-seccion-header-row silo-nivel silo-n<?= $nivel ?>">
-        <span class="silo-seccion-num"><?= sprintf('%02d', $nivel) ?></span>
-        <h6 class="silo-seccion-titulo"><?= esc(mb_strtoupper($nivelInfo[$nivel]['titulo'])) ?></h6>
-        <span class="silo-seccion-sub"><?= esc(mb_strtoupper($nivelInfo[$nivel]['sub'])) ?></span>
-        <div class="silo-seccion-linea"></div>
-        <?php if ($nivel === 2): ?>
-            <!-- Solo cambia cómo se ven las tarjetas (en el navegador), no el reparto. -->
-            <div class="btn-group btn-group-sm" role="group" aria-label="Ordenar unidades">
-                <input type="radio" class="btn-check" name="silo-orden-n2" id="silo-orden-alta" value="alta" autocomplete="off" checked>
-                <label class="btn btn-outline-secondary" for="silo-orden-alta" title="Por orden en que se dieron de alta"><i class="bi bi-sort-numeric-down"></i> Añadida</label>
-                <input type="radio" class="btn-check" name="silo-orden-n2" id="silo-orden-cronologico" value="cronologico" autocomplete="off">
-                <label class="btn btn-outline-secondary" for="silo-orden-cronologico" title="Por el primer año que guarda cada unidad"><i class="bi bi-calendar3"></i> Cronológico</label>
-            </div>
-        <?php endif; ?>
-    </div>
-    <div class="silo-fila-unidades silo-nivel silo-n<?= $nivel ?>" data-fila-nivel="<?= $nivel ?>">
-        <?php foreach ($porNivel[$nivel] as $u): ?>
-            <?php
-                $cap = silo_capacidad_partes($u['capacidad_bytes'] ? (int) $u['capacidad_bytes'] : null);
-                $capForm = silo_capacidad_formulario($u['capacidad_bytes'] ? (int) $u['capacidad_bytes'] : null);
-                // Una unidad de Nivel 2 puede agrupar varios años
-                // consecutivos (planificación por capacidad de USB) — ya
-                // vienen comprimidos en rango ("2010-2018"), no uno a uno.
-                $bucketsTexto = $bucketsPorUnidad[$u['id']] ?? '';
-                $detalle = $nivel !== 1
-                    ? ($bucketsTexto !== '' ? $bucketsTexto : ($u['agrupador'] ?? ''))
-                    : trim((string) ($u['identificacion_fisica'] ?? ''));
-                $excede = $excedePorUnidad[$u['id']] ?? false;
-
-                // Primer año que guarda (para el orden cronológico): "sin
-                // fecha" va primero, como en el reparto; sin años, al final.
-                $primerAnio = '';
-                if ($nivel === 2 && $bucketsTexto !== '') {
-                    $primerAnio = str_contains($bucketsTexto, 'sin_fecha')
-                        ? '0'
-                        : (preg_match('/\d{4}/', $bucketsTexto, $m) ? $m[0] : '');
-                }
-
-                // Ocupado / libre reales: el "reparto" llena las unidades
-                // pero no decía cuánto pesa ya cada una — $usado es la suma
-                // de silo_piezas.tamano_bytes de las piezas ubicadas aquí.
-                $usado    = (int) ($usadoPorUnidad[$u['id']] ?? 0);
-                $capBytes = $u['capacidad_bytes'] !== null ? (int) $u['capacidad_bytes'] : null;
-                $libre    = $capBytes !== null ? max(0, $capBytes - $usado) : null;
-                $pctUso   = $capBytes ? min(100, (int) round($usado / $capBytes * 100)) : 0;
-                $exceso   = $excede && $capBytes !== null ? silo_tamano_corto($usado - $capBytes) : null;
-            ?>
-            <div class="silo-tarjeta silo-tarjeta-unidad<?= $excede ? ' silo-tarjeta-excede' : '' ?>"
-                 data-id="<?= (int) $u['id'] ?>"
-                 data-nivel="<?= (int) $nivel ?>"
-                 data-numero="<?= (int) $u['numero'] ?>"
-                 data-primer-anio="<?= esc($primerAnio, 'attr') ?>"
-                 data-etiqueta="<?= esc($u['etiqueta'] ?? '', 'attr') ?>"
-                 data-tipo-fisico="<?= esc($u['tipo_fisico'] ?? '', 'attr') ?>"
-                 data-identificacion-fisica="<?= esc($u['identificacion_fisica'] ?? '', 'attr') ?>"
-                 data-vinculada="<?= ($u['vinculada_en'] ?? null) !== null ? '1' : '' ?>"
-                 data-agrupador="<?= esc($u['agrupador'] ?? '', 'attr') ?>"
-                 data-espejo-de="<?= (int) ($u['espejo_de'] ?? 0) ?: '' ?>"
-                 data-capacidad-valor="<?= esc($capForm['valor'], 'attr') ?>"
-                 data-capacidad-unidad="<?= esc($capForm['unidad'], 'attr') ?>"
-                 data-piezas="<?= (int) ($piezasPorUnidad[$u['id']] ?? 0) ?>"
-                 onclick="siloAbrirEdicion(this)">
-                <div class="silo-tarjeta-top">
-                    <div class="silo-tarjeta-capacidad<?= $excede ? ' text-danger' : '' ?>">
-                        <?= esc($cap['valor']) ?><small><?= esc($cap['unidad']) ?></small>
-                        <?php if ($exceso !== null): ?>
-                            <span class="silo-tarjeta-exceso-tag"><?= esc($exceso) ?> exceso</span>
-                        <?php endif; ?>
-                    </div>
-                    <span class="silo-tarjeta-idbadge">#<?= (int) $u['id'] ?></span>
-                </div>
-
-                <?php if ($capBytes !== null || $usado > 0): ?>
-                    <div class="silo-tarjeta-uso"
-                         title="<?= esc(silo_formatear_tamano($usado ?: null)) ?> ocupado<?= $capBytes !== null ? ' de ' . esc(silo_formatear_tamano($capBytes)) . ' — ' . esc(silo_formatear_tamano($libre ?: null)) . ' libre' : '' ?>">
-                        <?php if ($capBytes !== null): ?>
-                            <div class="progress" role="presentation">
-                                <div class="progress-bar<?= $excede ? ' bg-danger' : ' silo-progress-fill' ?>" style="width: <?= $pctUso ?>%;"></div>
-                            </div>
-                            <div class="silo-tarjeta-uso-texto<?= $excede ? ' excede' : '' ?>">
-                                <span><?= esc(silo_tamano_corto($usado)) ?></span>
-                                <span class="silo-libre"><?= esc(silo_tamano_corto($libre)) ?> libre</span>
-                            </div>
-                        <?php else: ?>
-                            <div class="silo-tarjeta-uso-texto">
-                                <span><?= esc(silo_tamano_corto($usado)) ?> en uso</span>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
-
-                <div class="silo-tarjeta-nombre-linea">
-                    <?= silo_icono_unidad($u['tipo_fisico'] ?? null) ?>
-                    <?php $etq = $u['etiqueta'] ?: 'Unidad #' . (int) $u['numero']; ?>
-                    <span class="silo-tarjeta-nombre"><?= esc(silo_nombre_sin_contenido($etq)) ?></span>
-                </div>
-                <?php $badgesEtq = silo_badges_contenido($etq); ?>
-                <?php if ($badgesEtq !== ''): ?>
-                    <div class="silo-tarjeta-contenido"><?= $badgesEtq ?></div>
-                <?php endif; ?>
-                <?php if ($nivel !== 1 || $u['espejo_de'] !== null): ?>
-                    <?php if (($u['vinculada_en'] ?? null) !== null): ?>
-                        <div class="silo-tarjeta-detalle text-success" title="Disco vinculado y medido con silo --alta, <?= esc(silo_fecha_humana($u['vinculada_en']), 'attr') ?>. La capacidad es la útil real.">
-                            <i class="bi bi-link-45deg"></i> disco vinculado
-                        </div>
-                    <?php else: ?>
-                        <div class="silo-tarjeta-detalle text-warning" title="Sin disco físico vinculado: no entra en el reparto ni en silo --copiar. Conecta su USB y ejecuta silo --alta.">
-                            <i class="bi bi-link-45deg"></i> sin disco · <code>silo --alta</code>
-                        </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-                <?php if ($u['espejo_de'] !== null): ?>
-                    <div class="silo-tarjeta-detalle"><i class="bi bi-files"></i> espejo de la unidad #<?= (int) $u['espejo_de'] ?></div>
-                <?php endif; ?>
-                <?php if ($detalle !== ''): ?>
-                    <div class="silo-tarjeta-detalle"><?= esc($detalle) ?></div>
-                <?php endif; ?>
-                <?php if ($excede): ?>
-                    <div class="silo-tarjeta-escaneo text-danger">
-                        <i class="bi bi-exclamation-triangle-fill"></i> excede su capacidad
-                    </div>
-                <?php endif; ?>
-                <?php $copiaU = $copiaPorUnidad[$u['id']] ?? null; ?>
-                <?php if ($copiaU !== null): ?>
-                    <?php if ($copiaU['al_dia']): ?>
-                        <div class="silo-tarjeta-escaneo text-success"
-                             title="<?= $u['ultima_sincronizacion'] ? 'Última pasada de silo --copiar: ' . esc(silo_fecha_humana($u['ultima_sincronizacion']), 'attr') : '' ?>">
-                            <i class="bi bi-check-circle"></i> copia al día
-                        </div>
-                    <?php elseif ($u['espejo_de'] !== null): ?>
-                        <div class="silo-tarjeta-escaneo text-warning" title="El Maestro cambió desde la última vez: silo --copiar <?= (int) $u['id'] ?>">
-                            <i class="bi bi-hourglass-split"></i> por detrás del Maestro
-                        </div>
-                    <?php else: ?>
-                        <div class="silo-tarjeta-escaneo text-warning" title="Se hace con silo --copiar <?= (int) $u['id'] ?> (o --renombrar para solo los nombres)">
-                            <i class="bi bi-hourglass-split"></i>
-                            <?php if ($copiaU['piezas']): ?><?= (int) $copiaU['piezas'] ?> por copiar (<?= esc(silo_tamano_corto($copiaU['bytes'])) ?>)<?php endif; ?>
-                            <?php if ($copiaU['piezas'] && $copiaU['renombrar']): ?>·<?php endif; ?>
-                            <?php if ($copiaU['renombrar']): ?><?= (int) $copiaU['renombrar'] ?> por renombrar<?php endif; ?>
-                        </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-                <?php if ($nivel === 1 && $u['espejo_de'] === null): $tarea = $tareasPorUnidad[$u['id']] ?? null; ?>
-                    <?php if ($tarea && in_array($tarea['estado'], ['pendiente', 'en_curso'], true)): ?>
-                        <div class="silo-tarjeta-escaneo text-warning">
-                            <i class="bi bi-hourglass-split"></i> esperando agente
-                        </div>
-                    <?php elseif ($tarea && $tarea['estado'] === 'error'): ?>
-                        <div class="silo-tarjeta-escaneo text-danger">
-                            <i class="bi bi-exclamation-triangle"></i> error en el escaneo
-                        </div>
-                    <?php elseif ($tarea && $tarea['estado'] === 'hecha'): ?>
-                        <div class="silo-tarjeta-escaneo text-success">
-                            <i class="bi bi-check-circle"></i> escaneado <?= esc(silo_fecha_humana($tarea['actualizado_en'] ?? $tarea['creado_en'])) ?>
-                        </div>
-                    <?php endif; ?>
-                <?php endif; ?>
-            </div>
-        <?php endforeach; ?>
-
-        <?php $pend = $pendientePorCopia[$nivel] ?? null; ?>
-        <?php if ($nivel !== 1 && $pend !== null && $pend['bytes'] > 0): ?>
-            <div class="silo-tarjeta silo-tarjeta-pendiente"
-                 title="<?= esc(silo_formatear_tamano($pend['bytes'])) ?> en <?= (int) $pend['piezas'] ?> carpeta(s) que ya están en el Maestro pero aún no caben en ninguna unidad de este nivel. Da de alta una unidad y pulsa «Recalcular reparto».">
-                <div class="silo-tarjeta-pendiente-gb"><?= esc(silo_tamano_corto($pend['bytes'])) ?></div>
-                <i class="bi bi-hourglass-split"></i>
-                <div class="silo-tarjeta-pendiente-txt text-center">
-                    pendiente de almacenar
-                    <span class="d-block opacity-75"><?= (int) $pend['piezas'] ?> carpeta<?= $pend['piezas'] === 1 ? '' : 's' ?></span>
-                </div>
-            </div>
-        <?php endif; ?>
-
-        <?php if ($nivel === 1): ?>
-            <div class="silo-tarjeta silo-tarjeta-anadir" title="Añadir unidad" onclick="siloAbrirAlta(<?= $nivel ?>)">
-                <i class="bi bi-plus-lg"></i>
-                <span>Añadir unidad</span>
-            </div>
-        <?php else: ?>
-            <!-- Un USB de copia se da de alta con el disco delante: el agente
-                 crea la unidad, mide su capacidad real y le escribe su
-                 .silo_unit.json en un solo paso. -->
-            <div class="silo-tarjeta silo-tarjeta-anadir" title="Copiar el comando"
-                 onclick="navigator.clipboard.writeText('silo --alta'); this.querySelector('small').textContent = 'Comando copiado';">
-                <i class="bi bi-usb-drive"></i>
-                <span>Añadir USB</span>
-                <small class="text-muted text-center px-2">Conéctalo y ejecuta <code>silo --alta</code></small>
-            </div>
-        <?php endif; ?>
-    </div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<?php foreach (['ficha-variante.css', 'silo-suave.css', 'silo-portada.css', 'silo-unidades.css'] as $h): ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/' . $h) . '?v=' . @filemtime(FCPATH . 'assets/css/' . $h) ?>">
 <?php endforeach; ?>
+<?php
+/**
+ * Unidades: los discos de Silo por nivel, lo que ocupan y si su copia está al
+ * día. Pulsar una tarjeta abre su edición; «N carpetas» entra en ella.
+ *
+ * @var array $porNivel          nivel => unidades
+ * @var array $piezasPorUnidad   @var array $usadoPorUnidad   @var array $excedePorUnidad
+ * @var array $tareasPorUnidad   último escaneo pedido (Maestros)
+ * @var array $copiaPorUnidad    SiloCopiaService::pendiente() (USB y espejos)
+ * @var array $pendientePorCopia nivel => lo que no cabe en ninguna unidad
+ * @var array $bucketsPorUnidad  años o categorías de cada una, en texto
+ */
+$niveles = [
+    1 => ['Maestro', 'El original. Es el único que se escanea.'],
+    2 => ['Copia por año', 'Cada USB guarda unos años seguidos.'],
+    3 => ['Copia por temática', 'Cada disco guarda una o varias categorías enteras.'],
+];
 
-<div class="silo-control-footer d-flex justify-content-between align-items-center mb-4">
-    <span>Silo / Control de almacenamiento</span>
-    <span><?= (int) $totalUnidades ?> unidad<?= $totalUnidades === 1 ? '' : 'es' ?> registrada<?= $totalUnidades === 1 ? '' : 's' ?></span>
-</div>
-
-<!-- Modal único: alta y edición comparten formulario, cambia el action y qué secciones se ven. -->
-<div class="modal fade" id="modalUnidad" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content rounded-4 border-0 shadow-lg">
-            <form method="post" id="formUnidad" action="">
+// Lo que hay que hacer con un comando, reunido arriba.
+$porCopiar = $sinDisco = [];
+foreach ($porNivel as $lista) {
+    foreach ($lista as $u) {
+        $copia = $copiaPorUnidad[$u['id']] ?? null;
+        if ($copia === null) { continue; }
+        if (($u['vinculada_en'] ?? null) === null) {
+            $sinDisco[] = silo_unidad_nombre($u);
+        } elseif (! $copia['al_dia']) {
+            $porCopiar[] = silo_unidad_nombre($u);
+        }
+    }
+}
+?>
+<div class="fv sv">
+    <div class="sv-cab">
+        <div class="fv-top">
+            <?= silo_migas(['Unidades']) ?>
+            <div class="fv-acciones">
+                <a class="fv-gbtn" href="<?= site_url('silo/mi-pc') ?>"><i class="bi bi-pc-display"></i>Mi PC</a>
+                <a class="fv-gbtn" href="<?= site_url('silo/ayuda') ?>#como-recalcular"><i class="bi bi-question-circle"></i>Ayuda</a>
+            </div>
+        </div>
+        <div class="sv-titular">
+            <h1>Unidades</h1>
+            <form method="post" action="<?= site_url('silo/unidades/nivel2/recalcular') ?>" onsubmit="return confirm('Vuelve a decidir qué carpetas van a cada USB, entre los que ya están dados de alta. No crea ni borra unidades: lo que no quepa queda pendiente. ¿Seguir?')">
                 <?= csrf_field() ?>
-                <input type="hidden" name="nivel" id="mu-nivel">
-
-                <div class="modal-header border-0 pb-0">
-                    <h6 class="modal-title fw-semibold" id="mu-titulo">Nueva unidad</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                </div>
-
-                <div class="modal-body pt-2">
-                    <div class="mb-3">
-                        <label class="form-label small text-muted mb-1">Etiqueta</label>
-                        <input type="text" name="etiqueta" id="mu-etiqueta" class="form-control"
-                               placeholder="ej. Maestro #1, USB rojo...">
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label small text-muted mb-1">Tipo físico</label>
-                        <div class="d-flex gap-2 silo-selector-tipo">
-                            <?php foreach (['usb' => 'USB', 'hdd_interno' => 'Interno', 'hdd_externo' => 'Externo'] as $valor => $texto): ?>
-                                <input type="radio" class="btn-check" name="tipo_fisico" id="mu-tipo-<?= $valor ?>" value="<?= $valor ?>" autocomplete="off">
-                                <label for="mu-tipo-<?= $valor ?>"><?= silo_icono_unidad($valor, 30) ?><span><?= $texto ?></span></label>
-                            <?php endforeach; ?>
-                        </div>
-                    </div>
-
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label class="form-label small text-muted mb-1">Capacidad</label>
-                            <div class="input-group">
-                                <input type="number" name="capacidad_valor" id="mu-capacidad" min="0.01" step="0.01"
-                                       class="form-control" placeholder="ej. 64">
-                                <select name="capacidad_unidad" id="mu-capacidad-unidad" class="form-select" style="max-width: 5.5rem;">
-                                    <option value="gb">GB</option>
-                                    <option value="tb">TB</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="col-6" id="mu-grupo-agrupador">
-                            <label class="form-label small text-muted mb-1">Año o categoría</label>
-                            <input type="text" name="agrupador" id="mu-agrupador" class="form-control" placeholder="ej. 2026">
-                        </div>
-                    </div>
-
-                    <div class="mb-3" id="mu-grupo-espejo">
-                        <label class="form-label small text-muted mb-1">Espejo de</label>
-                        <select name="espejo_de" id="mu-espejo" class="form-select">
-                            <option value="">— Ninguno: es un Maestro (se escanea) —</option>
-                            <?php foreach ($porNivel[1] as $m): ?>
-                                <?php if ($m['espejo_de'] === null): ?>
-                                    <option value="<?= (int) $m['id'] ?>">#<?= (int) $m['id'] ?> <?= esc($m['etiqueta'] ?: 'Maestro #' . $m['numero']) ?></option>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        </select>
-                        <div class="form-text">Un espejo es una copia exacta del Maestro (mismos nombres). No se escanea: se rellena con <code>silo --copiar</code>.</div>
-                    </div>
-
-                    <div class="form-text mb-3 mt-n2" id="mu-capacidad-nota" style="display: none;">
-                        <i class="bi bi-rulers"></i> Medida en el disco real al vincularlo (<code>silo --alta</code>).
-                    </div>
-
-                    <div class="mb-1" id="mu-grupo-identificacion">
-                        <label class="form-label small text-muted mb-1">Identificación física</label>
-                        <textarea name="identificacion_fisica" id="mu-identificacion" rows="2" class="form-control"
-                                  placeholder="nº de serie, etiqueta del volumen, marca/modelo, color, dónde está guardado..."></textarea>
-                    </div>
-                </div>
-
-                <div class="modal-footer border-0 pt-0 flex-column align-items-stretch gap-2">
-                    <button type="submit" class="btn btn-primary rounded-pill">Guardar</button>
-                    <div id="mu-grupo-escaneo" style="display:none;">
-                        <button type="button" id="mu-escanear" class="btn btn-outline-primary btn-sm rounded-pill w-100">
-                            <i class="bi bi-arrow-repeat"></i> Solicitar escaneo
-                        </button>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center" id="mu-acciones-secundarias">
-                        <a href="#" id="mu-descargar" class="btn btn-sm btn-link text-muted text-decoration-none px-0">
-                            <i class="bi bi-file-earmark-code"></i> .silo_unit.json
-                        </a>
-                        <button type="button" id="mu-borrar" class="btn btn-sm btn-link text-danger text-decoration-none px-0">
-                            <i class="bi bi-trash"></i> Borrar unidad
-                        </button>
-                    </div>
-                </div>
+                <button type="submit" class="fv-btn"><i class="bi bi-arrow-repeat"></i>Recalcular reparto</button>
             </form>
         </div>
     </div>
+
+    <?php foreach (['success' => 'ok', 'error' => 'err'] as $clave => $clase): ?>
+        <?php if (session($clave)): ?><div class="fv-flash fv-flash-<?= $clase ?>" role="status"><?= esc(session($clave)) ?></div><?php endif; ?>
+    <?php endforeach; ?>
+
+    <?php if ($porCopiar || $sinDisco): ?>
+        <div class="su-hacer">
+            <?php foreach ([[$porCopiar, 'por poner al día', 'silo --copiar'], [$sinDisco, 'sin disco vinculado, fuera del reparto', 'silo --alta']] as [$cuales, $texto, $comando]): ?>
+                <?php if (! $cuales) { continue; } ?>
+                <div class="sv-panel destaca">
+                    <p><b><?= count($cuales) ?> <?= $texto ?></b><br><span class="t2"><?= esc(implode(', ', $cuales)) ?></span></p>
+                    <div class="sv-comando"><code><?= $comando ?></code><button type="button" class="fv-btn fv-btn-pri" data-copiar="<?= $comando ?>">Copiar</button></div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+
+    <?php foreach ($niveles as $nivel => [$titulo, $nota]): ?>
+        <section class="su-nivel">
+            <header>
+                <h2><?= $titulo ?> <span><?= count($porNivel[$nivel]) ?></span></h2>
+                <p><?= $nota ?></p>
+                <?php if ($nivel === 2 && count($porNivel[2]) > 1): ?>
+                    <div class="sp-seg" role="group" aria-label="Orden de los USB">
+                        <button type="button" data-orden="alta" class="on" aria-pressed="true">Por alta</button>
+                        <button type="button" data-orden="cronologico" aria-pressed="false">Por años</button>
+                    </div>
+                <?php endif; ?>
+            </header>
+
+            <div class="su-rejilla" data-fila-nivel="<?= $nivel ?>">
+                <?php foreach ($porNivel[$nivel] as $u): ?>
+                    <?php
+                    $id     = (int) $u['id'];
+                    $nombre = silo_unidad_nombre($u);
+                    $cap    = $u['capacidad_bytes'] !== null ? (int) $u['capacidad_bytes'] : null;
+                    $form   = silo_capacidad_formulario($cap);
+                    $usado  = (int) ($usadoPorUnidad[$id] ?? 0);
+                    $excede = $excedePorUnidad[$id] ?? false;
+                    $n      = (int) ($piezasPorUnidad[$id] ?? 0);
+                    $guarda = $nivel !== 1 ? (($bucketsPorUnidad[$id] ?? '') ?: (string) ($u['agrupador'] ?? '')) : '';
+                    [$estado, $color, $explica] = silo_unidad_estado($u, $copiaPorUnidad[$id] ?? null, $tareasPorUnidad[$id] ?? null, $n);
+
+                    // Primer año que guarda, para ordenar: «sin fecha» va
+                    // primero, como en el reparto; las vacías, al final.
+                    $primero = str_contains($guarda, 'sin_fecha') ? '0' : (preg_match('/\d{4}/', $guarda, $m) ? $m[0] : '');
+                    ?>
+                    <article class="sv-panel su-unidad" data-unidad data-id="<?= $id ?>" data-nivel="<?= $nivel ?>" data-numero="<?= (int) $u['numero'] ?>" data-nombre="<?= esc($nombre, 'attr') ?>"
+                             data-primer-anio="<?= $primero ?>" data-etiqueta="<?= esc($u['etiqueta'] ?? '', 'attr') ?>" data-tipo-fisico="<?= esc($u['tipo_fisico'] ?? '', 'attr') ?>"
+                             data-identificacion="<?= esc($u['identificacion_fisica'] ?? '', 'attr') ?>" data-medida="<?= ($u['vinculada_en'] ?? null) !== null ? '1' : '' ?>"
+                             data-agrupador="<?= esc($u['agrupador'] ?? '', 'attr') ?>" data-espejo-de="<?= (int) ($u['espejo_de'] ?? 0) ?: '' ?>"
+                             data-capacidad="<?= esc($form['valor'], 'attr') ?>" data-capacidad-unidad="<?= esc($form['unidad'], 'attr') ?>" data-piezas="<?= $n ?>">
+                        <div class="su-cab">
+                            <span class="su-dibujo"><?= silo_icono_unidad($u['tipo_fisico'] ?? null) ?></span>
+                            <div>
+                                <button type="button" class="su-nombre" title="Editar"><?= esc($nombre) ?></button>
+                                <span class="fv-estado <?= $color ?>" title="<?= esc($explica, 'attr') ?>"><?= esc($estado) ?></span>
+                            </div>
+                            <i class="bi bi-pencil"></i>
+                        </div>
+                        <?php if ($guarda !== '' || $u['espejo_de'] !== null): ?>
+                            <p class="su-guarda"><?= esc($u['espejo_de'] !== null ? 'Espejo del Maestro' : str_replace('sin_fecha', 'sin fecha', $guarda)) ?></p>
+                        <?php endif; ?>
+                        <?= view('silo/_uso', ['usado' => $u['espejo_de'] !== null ? null : $usado, 'cap' => $cap, 'excede' => $excede], ['saveData' => false]) ?>
+                        <?php if ($n): ?><a class="su-dentro" href="<?= site_url('silo/unidades/' . $id) ?>"><?= $n ?> <?= $n === 1 ? 'carpeta' : 'carpetas' ?><i class="bi bi-arrow-right"></i></a><?php endif; ?>
+                    </article>
+                <?php endforeach; ?>
+
+                <?php $pend = $pendientePorCopia[$nivel] ?? null; ?>
+                <?php if ($pend && $pend['bytes'] > 0): ?>
+                    <div class="sv-panel su-pendiente" data-fija>
+                        <b><?= esc(silo_tamano_corto($pend['bytes'])) ?></b>
+                        <strong>Pendiente de almacenar</strong>
+                        <p><?= (int) $pend['piezas'] ?> <?= (int) $pend['piezas'] === 1 ? 'carpeta no cabe' : 'carpetas no caben' ?> en ningún disco. Añade uno y pulsa «Recalcular reparto».</p>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($nivel === 1): ?>
+                    <button type="button" class="su-anadir" data-fija id="su-alta"><i class="bi bi-plus-lg"></i><b>Añadir Maestro</b></button>
+                <?php else: ?>
+                    <button type="button" class="su-anadir" data-fija data-copiar="silo --alta"><i class="bi bi-usb-drive"></i><b>Añadir USB</b><span>Conéctalo y ejecuta <code>silo --alta</code></span><em>Copiar comando</em></button>
+                <?php endif; ?>
+            </div>
+        </section>
+    <?php endforeach; ?>
 </div>
 
-<!-- Formularios aparte para borrado y solicitud de escaneo: el modal no puede anidar dos <form>. -->
-<form method="post" id="formBorrarUnidad" action="" class="d-none">
-    <?= csrf_field() ?>
-</form>
-<form method="post" id="formSolicitarEscaneo" action="" class="d-none">
-    <?= csrf_field() ?>
-</form>
+<dialog class="su-dialogo" id="su-dialogo" aria-labelledby="su-titulo">
+    <form method="post" id="su-form" class="fv sv">
+        <?= csrf_field() ?>
+        <input type="hidden" name="nivel">
+        <header><h2 id="su-titulo" tabindex="-1" autofocus></h2><button type="button" class="fv-gbtn" data-cerrar aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></header>
+
+        <label>Etiqueta<input class="fv-input" name="etiqueta" placeholder="La de su pegatina: A64-1" autocomplete="off"></label>
+
+        <fieldset class="su-tipos">
+            <legend>Qué es</legend>
+            <?php foreach (['usb' => 'USB', 'hdd_interno' => 'Disco interno', 'hdd_externo' => 'Disco externo'] as $valor => $texto): ?>
+                <input type="radio" class="btn-check" name="tipo_fisico" id="su-t-<?= $valor ?>" value="<?= $valor ?>">
+                <label class="sv-chip" for="su-t-<?= $valor ?>"><?= silo_icono_unidad($valor, 28) ?><?= $texto ?></label>
+            <?php endforeach; ?>
+        </fieldset>
+
+        <div class="su-dos">
+            <label>Capacidad
+                <span class="su-cap"><input class="fv-input" type="number" name="capacidad_valor" min="0.001" step="any" aria-label="Capacidad"><select class="fv-input" name="capacidad_unidad" aria-label="GB o TB"><option value="gb">GB</option><option value="tb">TB</option></select></span>
+                <small data-si="medida">Medida en el propio disco: no se cambia a mano.</small>
+            </label>
+            <label data-si="copia"><span id="su-agr"></span><input class="fv-input" name="agrupador" autocomplete="off"></label>
+            <label data-si="maestro">Espejo de
+                <select class="fv-input" name="espejo_de">
+                    <option value="">Ninguno: es un Maestro</option>
+                    <?php foreach ($porNivel[1] as $m): ?><?php if ($m['espejo_de'] === null): ?><option value="<?= (int) $m['id'] ?>"><?= esc(silo_unidad_nombre($m)) ?></option><?php endif; ?><?php endforeach; ?>
+                </select>
+            </label>
+        </div>
+
+        <label data-si="edicion">Cómo reconocerlo<textarea class="fv-input" name="identificacion_fisica" rows="2" placeholder="Color, marca, dónde lo guardas, nº de serie"></textarea></label>
+
+        <footer>
+            <button type="submit" class="fv-btn fv-btn-pri">Guardar</button>
+            <button type="submit" class="fv-btn" data-si="escaneable" form="su-escanear"><i class="bi bi-arrow-repeat"></i>Pedir escaneo</button>
+            <a class="fv-gbtn" data-si="edicion" id="su-control" title="El fichero que identifica este disco"><i class="bi bi-file-earmark-code"></i>.silo_unit.json</a>
+            <button type="submit" class="fv-gbtn peligro" data-si="edicion" form="su-borrar"><i class="bi bi-trash"></i>Borrar</button>
+        </footer>
+    </form>
+    <form method="post" id="su-escanear"><?= csrf_field() ?></form>
+    <form method="post" id="su-borrar"><?= csrf_field() ?></form>
+</dialog>
 
 <script>
-    // El layout carga bootstrap.bundle.min.js al final del <body>, DESPUÉS
-    // de esta sección de contenido — sin esperar a DOMContentLoaded,
-    // `bootstrap` todavía no existe aquí y el script entero moría en
-    // silencio (siloAbrirAlta/siloAbrirEdicion nunca quedaban definidas).
-    document.addEventListener('DOMContentLoaded', function () {
-        const modalEl = document.getElementById('modalUnidad');
-        const modal = new bootstrap.Modal(modalEl);
-        const form = document.getElementById('formUnidad');
-        const campos = {
-            etiqueta: document.getElementById('mu-etiqueta'),
-            capacidad: document.getElementById('mu-capacidad'),
-            capacidadUnidad: document.getElementById('mu-capacidad-unidad'),
-            agrupador: document.getElementById('mu-agrupador'),
-            capacidadNota: document.getElementById('mu-capacidad-nota'),
-            espejo: document.getElementById('mu-espejo'),
-            identificacion: document.getElementById('mu-identificacion'),
-            nivel: document.getElementById('mu-nivel'),
-        };
-        const grupoAgrupador = document.getElementById('mu-grupo-agrupador');
-        const grupoEspejo = document.getElementById('mu-grupo-espejo');
-        const grupoIdentificacion = document.getElementById('mu-grupo-identificacion');
-        const grupoEscaneo = document.getElementById('mu-grupo-escaneo');
-        const accionesSecundarias = document.getElementById('mu-acciones-secundarias');
-        const titulo = document.getElementById('mu-titulo');
-        const btnDescargar = document.getElementById('mu-descargar');
-        const btnBorrar = document.getElementById('mu-borrar');
-        const btnEscanear = document.getElementById('mu-escanear');
-        const formBorrar = document.getElementById('formBorrarUnidad');
-        const formEscanear = document.getElementById('formSolicitarEscaneo');
+(function () {
+    const $ = id => document.getElementById(id), base = <?= json_encode(site_url('silo/unidades') . '/', JSON_HEX_TAG | JSON_UNESCAPED_SLASHES) ?>;
+    const dialogo = $('su-dialogo'), f = $('su-form'), c = f.elements;
+    let piezas = 0, nombre = '';
 
-        function limpiarFormulario() {
-            form.reset();
-            campos.capacidad.readOnly = false;
-            campos.capacidadUnidad.disabled = false;
-            campos.capacidadNota.style.display = 'none';
-            document.querySelectorAll('#formUnidad input[name="tipo_fisico"]').forEach(r => r.checked = false);
-            Array.from(campos.espejo.options).forEach(o => o.disabled = false);
+    // d = data-* de la tarjeta; sin él, alta de un Maestro.
+    function abrir(d) {
+        f.reset();
+        const nivel = d ? +d.nivel : 1, medida = !!(d && d.medida);
+        const ver = { copia: nivel !== 1, maestro: !!d && nivel === 1, edicion: !!d, escaneable: !!d && nivel === 1 && !d.espejoDe, medida };
+        dialogo.querySelectorAll('[data-si]').forEach(e => { e.hidden = !ver[e.dataset.si]; });
+        nombre = d ? d.nombre : '';
+        piezas = d ? +d.piezas : 0;
+        $('su-titulo').textContent = nombre || 'Añadir Maestro';
+        $('su-agr').textContent = nivel === 3 ? 'Categoría' : 'Año';
+        f.action = base + (d ? d.id + '/actualizar' : 'crear');
+        c.nivel.value = nivel;
+        if (d) {
+            c.etiqueta.value = d.etiqueta;
+            c.capacidad_valor.value = d.capacidad;
+            c.capacidad_unidad.value = d.capacidadUnidad || 'gb';
+            c.agrupador.value = d.agrupador;
+            c.espejo_de.value = d.espejoDe;
+            [...c.espejo_de.options].forEach(o => { o.disabled = o.value !== '' && o.value === d.id; });
+            c.identificacion_fisica.value = d.identificacion;
+            const tipo = d.tipoFisico && $('su-t-' + d.tipoFisico);
+            if (tipo) tipo.checked = true;
+            $('su-control').href = base + d.id + '/fichero-control';
+            $('su-escanear').action = base + d.id + '/solicitar-escaneo';
+            $('su-borrar').action = base + d.id + '/borrar';
         }
-
-        window.siloAbrirAlta = function (nivel) {
-            limpiarFormulario();
-            titulo.textContent = 'Nueva unidad';
-            form.action = "<?= site_url('silo/unidades/crear') ?>";
-            campos.nivel.value = nivel;
-            grupoAgrupador.style.display = nivel === 1 ? 'none' : '';
-            grupoEspejo.style.display = 'none'; // un espejo es un disco de copia: se da de alta con silo --alta
-            grupoIdentificacion.style.display = 'none'; // sin disco delante todavía, no tiene sentido pedirla al alta
-            grupoEscaneo.style.display = 'none'; // unidad todavía sin crear, nada que escanear
-            accionesSecundarias.style.display = 'none';
-            modal.show();
-        };
-
-        window.siloAbrirEdicion = function (tarjeta) {
-            const d = tarjeta.dataset;
-            limpiarFormulario();
-            titulo.textContent = d.etiqueta || ('Unidad #' + d.numero);
-            form.action = "<?= site_url('silo/unidades') ?>/" + d.id + "/actualizar";
-            campos.nivel.value = d.nivel;
-            campos.etiqueta.value = d.etiqueta || '';
-            campos.capacidad.value = d.capacidadValor || '';
-            campos.capacidadUnidad.value = d.capacidadUnidad || 'gb';
-            campos.agrupador.value = d.agrupador || '';
-            const medida = d.vinculada === '1';
-            campos.capacidad.readOnly = medida;
-            campos.capacidadUnidad.disabled = medida;
-            campos.capacidadNota.style.display = medida ? '' : 'none';
-            campos.espejo.value = d.espejoDe || '';
-            Array.from(campos.espejo.options).forEach(o => o.disabled = o.value !== '' && o.value === d.id);
-            campos.identificacion.value = d.identificacionFisica || '';
-            if (d.tipoFisico) {
-                const radio = document.getElementById('mu-tipo-' + d.tipoFisico);
-                if (radio) radio.checked = true;
-            }
-
-            grupoAgrupador.style.display = d.nivel === '1' ? 'none' : '';
-            grupoEspejo.style.display = d.nivel === '1' ? '' : 'none';
-            grupoIdentificacion.style.display = '';
-            grupoEscaneo.style.display = d.nivel === '1' && !d.espejoDe ? '' : 'none'; // solo el Maestro se escanea (plan Silo §2), no sus espejos
-            accionesSecundarias.style.display = '';
-
-            btnDescargar.href = "<?= site_url('silo/unidades') ?>/" + d.id + "/fichero-control";
-
-            btnEscanear.onclick = function () {
-                formEscanear.action = "<?= site_url('silo/unidades') ?>/" + d.id + "/solicitar-escaneo";
-                formEscanear.submit();
-            };
-
-            btnBorrar.onclick = function () {
-                const piezas = parseInt(d.piezas || '0', 10);
-                const aviso = piezas > 0
-                    ? `Esta unidad tiene ${piezas} pieza(s) registrada(s). ¿Seguro que quieres borrarla?`
-                    : '¿Borrar esta unidad vacía?';
-                if (!confirm(aviso)) return;
-                formBorrar.action = "<?= site_url('silo/unidades') ?>/" + d.id + "/borrar";
-                formBorrar.submit();
-            };
-
-            modal.show();
-        };
-
-        // Orden de las tarjetas de Nivel 2: por alta (`numero`) o por el
-        // primer año que guardan. Las tarjetas de "pendiente" y "añadir"
-        // se quedan siempre al final. La elección se recuerda en este navegador.
-        const filaN2 = document.querySelector('[data-fila-nivel="2"]');
-        const CLAVE_ORDEN = 'silo.unidades.ordenN2';
-
-        function ordenarN2(modo) {
-            const tarjetas = Array.from(filaN2.querySelectorAll('.silo-tarjeta-unidad'));
-            const anio = t => t.dataset.primerAnio === '' ? Infinity : parseInt(t.dataset.primerAnio, 10);
-            const numero = t => parseInt(t.dataset.numero, 10);
-            tarjetas.sort((a, b) => modo === 'cronologico'
-                ? (anio(a) - anio(b)) || (numero(a) - numero(b))
-                : numero(a) - numero(b));
-            const primeraFija = filaN2.querySelector(':scope > :not(.silo-tarjeta-unidad)');
-            tarjetas.forEach(t => filaN2.insertBefore(t, primeraFija));
-        }
-
-        if (filaN2) {
-            let modo = 'alta';
-            try { modo = localStorage.getItem(CLAVE_ORDEN) || 'alta'; } catch (e) {}
-            const radio = document.querySelector(`input[name="silo-orden-n2"][value="${modo}"]`);
-            if (radio) radio.checked = true;
-            ordenarN2(modo);
-
-            document.querySelectorAll('input[name="silo-orden-n2"]').forEach(r => r.addEventListener('change', function () {
-                ordenarN2(this.value);
-                try { localStorage.setItem(CLAVE_ORDEN, this.value); } catch (e) {}
-            }));
-        }
+        c.capacidad_valor.readOnly = medida;
+        c.capacidad_unidad.disabled = medida;
+        dialogo.showModal();
+    }
+    document.querySelectorAll('[data-unidad]').forEach(t => t.addEventListener('click', e => { if (!e.target.closest('a')) abrir(t.dataset); }));
+    $('su-alta').addEventListener('click', () => abrir(null));
+    dialogo.querySelector('[data-cerrar]').addEventListener('click', () => dialogo.close());
+    // Solo si se pulsa fuera de verdad, no al soltar fuera un texto que se estaba seleccionando.
+    dialogo.addEventListener('mousedown', e => { if (e.target === dialogo) dialogo.close(); });
+    $('su-borrar').addEventListener('submit', e => {
+        if (!confirm(piezas ? `${nombre} tiene ${piezas} carpeta(s) apuntadas. ¿Borrar la unidad del catálogo? El disco no se toca.` : `¿Borrar ${nombre}? Está vacía.`)) e.preventDefault();
     });
-</script>
 
+    // «Editar» desde la ficha de una unidad llega con #editar-55.
+    const pide = location.hash.match(/^#editar-(\d+)$/), tarjeta = pide && document.querySelector(`[data-unidad][data-id="${pide[1]}"]`);
+    if (tarjeta) { history.replaceState(null, '', location.pathname); abrir(tarjeta.dataset); }
+
+    // Orden de los USB por año; se recuerda en este navegador.
+    const fila = document.querySelector('[data-fila-nivel="2"]'), botones = [...document.querySelectorAll('[data-orden]')], CLAVE = 'silo.unidades.ordenN2';
+    function ordenar(modo) {
+        const anio = t => t.dataset.primerAnio === '' ? 9999 : +t.dataset.primerAnio, num = t => +t.dataset.numero;
+        const fija = fila.querySelector('[data-fija]');
+        [...fila.querySelectorAll('[data-unidad]')].sort((a, b) => (modo === 'cronologico' ? anio(a) - anio(b) : 0) || num(a) - num(b)).forEach(t => fila.insertBefore(t, fija));
+        botones.forEach(b => { const si = b.dataset.orden === modo; b.classList.toggle('on', si); b.setAttribute('aria-pressed', si); });
+    }
+    botones.forEach(b => b.addEventListener('click', () => { ordenar(b.dataset.orden); try { localStorage.setItem(CLAVE, b.dataset.orden); } catch (e) {} }));
+    try { if (botones.length && localStorage.getItem(CLAVE) === 'cronologico') ordenar('cronologico'); } catch (e) {}
+
+    document.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', async () => {
+        const t = b.querySelector('em') || b, antes = t.textContent;
+        try { await navigator.clipboard.writeText(b.dataset.copiar); } catch (e) { return; }
+        t.textContent = 'Copiado';
+        setTimeout(() => { t.textContent = antes; }, 1200);
+    }));
+})();
+</script>
 <?= $this->endSection() ?>

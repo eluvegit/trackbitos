@@ -7,7 +7,8 @@
  * @var array  $piezas          SiloPiezaModel::buscar()
  * @var array  $proxiesPorPieza pieza_id => miniaturas, la portada primero
  * @var string $vista
- * @var array  $filtros
+ * @var array  $filtros         solo se mira `orden`
+ * @var ?array $unidad          si se pinta dentro de una unidad
  */
 $contenidos = ['fotos' => ['Fotos', 'image'], 'videos' => ['Vídeos', 'camera-video'], 'montajes' => ['Montajes', 'film']];
 
@@ -45,7 +46,7 @@ foreach ($piezas as $p) {
             }
             $categoria = $partes['categoria'] !== $titulo ? $partes['categoria'] : '';
             ?>
-            <a class="sp-c" href="<?= site_url('silo/' . $p['id']) ?>" title="<?= esc($p['nombre_carpeta'], 'attr') ?>">
+            <a class="sp-c" href="<?= site_url('silo/' . $p['id']) . (isset($unidad) ? '?desde=' . (int) $unidad['id'] : '') ?>" title="<?= esc($p['nombre_carpeta'], 'attr') ?>">
                 <span class="sp-foto" data-n="<?= count($fotos) ?>">
                     <?php foreach ($fotos as $f): ?><img src="<?= esc(silo_proxy_url($f['url']), 'attr') ?>" alt="" loading="lazy" decoding="async"><?php endforeach; ?>
                     <?php if (! $fotos): ?><i class="bi bi-folder2"></i><?php endif; ?>

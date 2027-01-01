@@ -1,0 +1,94 @@
+/* Unidades, ficha de unidad y Mi PC. Se apoya en ficha-variante, silo-suave
+   y silo-portada (listas de carpetas y botones de orden). */
+.su-nivel { display: grid; gap: 14px; min-width: 0; }
+.su-nivel + .su-nivel { margin-top: 14px; }
+.su-nivel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; }
+.sv .su-nivel > header h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.su-nivel > header h2 span { margin-left: 4px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--fv-text-2); }
+.su-nivel > header p { font-size: 13px; color: var(--fv-text-2); }
+.su-nivel > header .sp-seg { margin-left: auto; }
+.sv .sp-seg button { min-height: 34px; padding: 0 12px; border-radius: 9px; color: var(--fv-text-2); font-size: 13px; font-weight: 500; }
+.sv .sp-seg button:hover { color: var(--fv-text); }
+.sv .sp-seg button.on { background: var(--fv-raised); color: var(--fv-text); }
+
+.su-hacer { display: grid; gap: 14px; }
+.sv .su-hacer .sv-panel { display: grid; gap: 12px; margin: 0; }
+
+.su-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 255px), 1fr)); gap: 14px; }
+.sv .su-rejilla > * { margin: 0; }
+.sv .su-unidad { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; cursor: pointer; transition: border-color .15s; }
+.su-unidad:hover { border-color: rgb(255 106 61 / .45); }
+.su-cab { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.su-cab > .bi { align-self: start; margin-top: 6px; font-size: 13px; color: var(--fv-text-2); }
+.su-unidad:hover .su-cab > .bi { color: var(--fv-accent); }
+.su-dibujo { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 15px; background: var(--fv-accent-weak); color: var(--fv-accent); font-size: 24px; }
+.su-dibujo svg { width: 30px; height: 30px; }
+.sv .su-nombre { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; text-align: left; overflow-wrap: anywhere; }
+/* Toda la tarjeta es el botón de editar; el enlace a sus carpetas va encima. */
+.su-nombre::after { content: ""; position: absolute; inset: 0; border-radius: var(--sv-r); }
+.sv .su-nombre:focus-visible { outline: 0; }
+.su-nombre:focus-visible::after { outline: 2px solid var(--fv-accent); outline-offset: 2px; }
+.su-guarda { font-size: 14px; overflow-wrap: anywhere; }
+.su-uso { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 13px; color: var(--fv-text-2); font-variant-numeric: tabular-nums; }
+.su-uso b { font-weight: 600; color: var(--fv-text); }
+.su-uso > i { flex-basis: 100%; height: 6px; overflow: hidden; border-radius: 6px; background: var(--fv-border-2); }
+.su-uso > i > i { display: block; height: 100%; border-radius: 6px; background: var(--fv-accent); }
+.su-uso.excede > i > i { background: #f0553f; }
+.su-uso.excede span:last-child { color: #ff8b78; font-weight: 600; }
+.su-dentro { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 12px; border-radius: 12px; background: var(--fv-inset); font-size: 13px; font-weight: 500; color: var(--fv-text-2); }
+.su-dentro:hover { color: var(--fv-text); background: var(--fv-hover); }
+
+.sv .su-pendiente { display: grid; align-content: start; gap: 4px; border-color: rgb(245 165 36 / .4); }
+.su-pendiente > b { font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: -.03em; color: var(--fv-warn); }
+.su-pendiente strong { font-weight: 600; }
+.su-pendiente p { font-size: 13px; color: var(--fv-text-2); }
+.sv .su-anadir { display: grid; place-content: center; justify-items: center; gap: 5px; min-height: 130px; padding: 16px; border: 1.5px dashed var(--fv-border-2); border-radius: var(--sv-r); color: var(--fv-text-2); font-size: 13px; text-align: center; transition: border-color .15s, color .15s; }
+.sv .su-anadir:hover { border-color: var(--fv-accent); color: var(--fv-text); }
+.su-anadir i { font-size: 20px; color: var(--fv-accent); }
+.su-anadir b { font-weight: 600; color: var(--fv-text); }
+.sv .su-anadir code { font-family: var(--fv-mono); color: var(--fv-text); }
+.su-anadir em { font-style: normal; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Mi PC */
+.sv .su-pc { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: start; gap: 14px; }
+.su-pc strong { font-size: 17px; font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.su-pc small { margin-left: 6px; font-size: 13px; color: var(--fv-text-2); white-space: nowrap; }
+.su-senas { margin-top: 4px !important; font-size: 13px; color: var(--fv-text-2); white-space: pre-line; overflow-wrap: anywhere; }
+.su-enlace { color: var(--fv-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ficha de unidad */
+.su-ficha { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 14px; }
+/* Sin el adorno circular: taparía la barra de uso. */
+.su-ficha::before, .su-ficha::after { display: none; }
+.su-ficha > div > b { margin-right: 8px; font-size: 17px; font-weight: 600; letter-spacing: -.015em; }
+.su-ficha .su-uso { grid-column: 1 / -1; margin: 0; }
+.sp-barra:first-child { margin-top: 0; }
+
+/* edición */
+.su-dialogo { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid rgb(255 255 255 / .12); border-radius: 26px; background: var(--bs-body-bg); color: inherit; }
+.su-dialogo::backdrop { background: rgb(0 0 0 / .6); }
+.su-dialogo .fv.sv { gap: 16px; margin: 0; padding: 22px 24px 24px; }
+.su-dialogo header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sv #su-titulo { outline: 0; font-size: 22px; font-weight: 600; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.su-dialogo .fv > label, .su-dos > label { display: grid; gap: 6px; align-content: start; font-size: 13px; font-weight: 500; color: var(--fv-text-2); }
+.su-dialogo textarea.fv-input { height: auto !important; padding: 10px 12px; line-height: 1.45; }
+.su-dialogo .fv-input:read-only { opacity: .65; }
+.su-dialogo small { font-weight: 400; }
+.sv .su-tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; border: 0; background: none; }
+.sv .su-tipos legend { float: none; grid-column: 1 / -1; margin-bottom: 6px; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--fv-text-2); }
+.sv .su-tipos .sv-chip { flex-direction: column; justify-content: center; gap: 6px; padding: 12px 6px; border-radius: 14px; text-align: center; }
+.su-dos { display: grid; gap: 16px; }
+.su-cap { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.su-dialogo footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.su-dialogo footer .fv-btn { height: 42px; padding: 0 18px; border-radius: 14px; }
+.su-dialogo footer .fv-btn-pri, .su-hacer .fv-btn-pri { color: #1c0d05 !important; font-weight: 600; }
+.su-dialogo footer .peligro { margin-left: auto; }
+
+@media (min-width: 576px) { .su-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 992px) {
+    .su-hacer { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+    .sv .su-hacer .sv-panel { grid-template-columns: minmax(0, 1fr) minmax(240px, auto); align-items: center; }
+    .sv .sp-seg button { min-height: 30px; }
+    .su-ficha { grid-template-columns: 46px minmax(0, 1fr) 300px; }
+    .su-ficha .su-uso { grid-column: auto; }
+}
