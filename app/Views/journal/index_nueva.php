@@ -3,7 +3,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=12">
+<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=13">
 <?php
 $horas = function ($min) {
     $h = (int) $min / 60;
@@ -38,6 +38,7 @@ unset($ts);
         <a class="jn-ib" href="<?= site_url('journal/faciles') ?>" title="Todas las fáciles juntas"><i class="bi bi-lightning-charge-fill"></i></a>
         <button type="button" class="jn-ib js-f" data-f="faciles-primero" title="Ordenar: fáciles primero"><i class="bi bi-sort-down"></i></button>
         <button type="button" class="jn-ib js-f" data-f="solo-estrella" title="Solo con estrella"><i class="bi bi-star-fill"></i></button>
+        <button type="button" class="jn-ib" id="jnLoops"><i class="bi bi-infinity"></i></button>
         <button type="button" class="jn-ib js-f" data-f="sin-hechas" title="Ocultar hechas"><i class="bi bi-eye-slash"></i></button>
         <button type="button" class="jn-ib" id="jnVista" title="Cambiar a columnas"><i class="bi bi-grid"></i></button>
         <a class="jn-ib" href="<?= site_url('journal') ?>?nueva=0" title="Vista clásica"><i class="bi bi-arrow-left-right"></i></a>
@@ -78,9 +79,10 @@ unset($ts);
                             $prog = $subs ? '' : ($amp === 100 ? (int) $t['completed'] . '%' : ($amp > 0 ? (int) $t['completed'] . '/' . $amp : ''));
                             $done = $hecha($t);
                             ?>
-                            <div class="jn-t <?= $done ? 'hecha' : '' ?> <?= !empty($t['is_current']) ? 'on' : '' ?> <?= !empty($t['facil']) ? 'facil' : '' ?>" data-id="<?= (int) $t['id'] ?>">
+                            <div class="jn-t <?= $done ? 'hecha' : '' ?> <?= !empty($t['is_current']) ? 'on' : '' ?> <?= !empty($t['facil']) ? 'facil' : '' ?> <?= isset($loops[(int) $t['id']]) ? 'loop' : '' ?>" data-id="<?= (int) $t['id'] ?>">
                                 <button type="button" class="jn-star js-star" title="Estrella"><i class="bi bi-star-fill"></i></button>
                                 <a class="nm" href="<?= site_url('journal/edit/' . $t['id']) ?>"><?= esc($t['title']) ?></a>
+                                <?php if (isset($loops[(int) $t['id']])): ?><i class="bi bi-infinity jn-loop" title="Loop" role="img" aria-label="Loop"></i><?php endif; ?>
                                 <span class="p"><?= $prog ?></span>
                                 <button type="button" class="jn-rayo js-rayo" title="Fácil / poco rato"><i class="bi bi-lightning-charge-fill"></i></button>
                                 <button type="button" class="jn-sb js-subs <?= $subs ? 'con' : '' ?>" title="Subtareas"><i class="bi bi-list-check"></i><span class="js-sc"><?= $subs ? $sd . '/' . count($subs) : '' ?></span></button>
@@ -289,6 +291,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filtros = { 'solo-estrella': lee('jnEstrella') !== '0', 'sin-hechas': lee('jnHechas') === '1', 'faciles-primero': lee('jnFaciles') === '1' };
     const CLAVES = { 'solo-estrella': 'jnEstrella', 'sin-hechas': 'jnHechas', 'faciles-primero': 'jnFaciles' };
+    // Loops: todas → solo loops → sin loops
+    const LOOPS = { todas: ['solo', 'Loops: se ven todas'], solo: ['sin', 'Solo loops (con o sin estrella)'], sin: ['todas', 'Sin loops'] };
+    let loops = LOOPS[lee('jnLoops')] ? lee('jnLoops') : 'todas';
     let vista = lee('jnVista') === 'col' ? 'col' : 'lista';
     let abierta = lee('jnAbierta');
 
@@ -297,12 +302,31 @@ document.addEventListener('DOMContentLoaded', () => {
             const visibles = [...c.querySelectorAll('.jn-t')].some(t => getComputedStyle(t).display !== 'none');
             c.classList.toggle('vacia', !visibles);
         });
+        // Al filtrar por loops las vacías no salen: se recoloca el resto para que en columnas no queden huecos
+        [...lista.querySelectorAll('.jn-cat')].filter(c => loops === 'todas' || !c.classList.contains('vacia')).forEach((c, i) => {
+            const fila = Math.floor(i / 2) * 3;
+            c.querySelector('.jn-h').style.setProperty('--o', fila + i % 2);
+            c.querySelector('.jn-b').style.setProperty('--o', fila + 2);
+        });
     }
     function cromo() {
         Object.entries(filtros).forEach(([k, v]) => {
             jn.classList.toggle(k, v);
             jn.querySelector(`.js-f[data-f="${k}"]`).classList.toggle('on', v);
         });
+        const bl = document.getElementById('jnLoops');
+        jn.classList.toggle('loops-solo', loops === 'solo');
+        jn.classList.toggle('loops-sin', loops === 'sin');
+        bl.classList.toggle('on', loops !== 'todas');
+        bl.title = LOOPS[loops][1];
+        bl.setAttribute('aria-label', LOOPS[loops][1]);
+        // «Solo loops» los enseña todos: la estrella se aparta mientras tanto, sin perder su estado
+        const be = jn.querySelector('.js-f[data-f="solo-estrella"]');
+        be.disabled = loops === 'solo';
+        if (loops === 'solo') {
+            jn.classList.remove('solo-estrella');
+            be.classList.remove('on');
+        }
         jn.classList.toggle('col', vista === 'col');
         const b = document.getElementById('jnVista');
         b.innerHTML = vista === 'col' ? '<i class="bi bi-list"></i>' : '<i class="bi bi-grid"></i>';
@@ -318,6 +342,11 @@ document.addEventListener('DOMContentLoaded', () => {
         guarda(CLAVES[k], filtros[k] ? '1' : '0');
         cromo();
     }));
+    document.getElementById('jnLoops').addEventListener('click', () => {
+        loops = LOOPS[loops][0];
+        guarda('jnLoops', loops);
+        cromo();
+    });
     document.getElementById('jnVista').addEventListener('click', () => {
         vista = vista === 'col' ? 'lista' : 'col';
         guarda('jnVista', vista);

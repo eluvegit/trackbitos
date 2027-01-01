@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LoopsServicio;
 use App\Models\TaskLogModel;
 use App\Models\TaskModel;
 use App\Models\JournalCategoryModel;
@@ -43,7 +44,7 @@ class Journal extends BaseController
             session()->set('journal_nueva', $nueva === '1');
         }
         if (session('journal_nueva') !== false) {
-            return view('journal/index_nueva', $this->buildGridData('listado', 'todas', '1', 'mostrar'));
+            return view('journal/index_nueva', $this->buildGridData('listado', 'todas', '1', 'mostrar') + ['loops' => (new LoopsServicio())->tareasJournal()]);
         }
 
         // Leer parámetros de la URL; si no vienen (recarga o entrada directa),
@@ -507,6 +508,23 @@ class Journal extends BaseController
     }
 
     /**
+     * Marca o desmarca una tarea como loop (AJAX). No hay marca propia en la
+     * tarea: lo es si tiene un loop sin archivar conectado en Loops.
+     */
+    public function toggleLoop(int $taskId)
+    {
+        $task = $this->taskModel->find($taskId);
+        if (!$task) {
+            return $this->response->setStatusCode(404)->setJSON(['success' => false]);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'loop'    => (new LoopsServicio())->alternarTarea($taskId, (string) $task['title']),
+        ]);
+    }
+
+    /**
      * Ajusta el peso de una categoría en el reparto de "¿Qué hago ahora?"
      * (0 = excluida, 1-5 = cuánto peso tiene).
      */
@@ -646,6 +664,7 @@ class Journal extends BaseController
             'subtasks'  => $this->subtaskModel->getForTask($taskId),
             'files'     => $this->taskFileModel->getForTask($taskId),
             'links'     => $this->taskLinkModel->getForTask($taskId),
+            'esLoop'    => isset((new LoopsServicio())->tareasJournal()[$taskId]),
         ]);
     }
 

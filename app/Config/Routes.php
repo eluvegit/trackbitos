@@ -655,6 +655,9 @@ $routes->group('journal', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('faciles', 'Journal::faciles');
     $routes->POST('facil/tarea/(:num)', 'Journal::toggleFacil/tarea/$1');
     $routes->POST('facil/subtarea/(:num)', 'Journal::toggleFacil/subtarea/$1');
+
+    // ∞: la tarea es un loop (crea, recupera o archiva el suyo en Loops)
+    $routes->POST('loop/(:num)', 'Journal::toggleLoop/$1');
 });
 
 // ---- Hogar: checklist rutinario de tareas por habitación ----

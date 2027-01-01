@@ -27,7 +27,7 @@ $fmtH = function ($min) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="<?= base_url('assets/css/ficha-variante.css') ?>?v=14">
-<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=11">
+<link rel="stylesheet" href="<?= base_url('assets/css/journal.css') ?>?v=13">
 
 
 <div class="fv jf" id="jf">
@@ -35,6 +35,9 @@ $fmtH = function ($min) {
     <a href="<?= site_url('journal') ?>" class="jf-volver"><i class="bi bi-chevron-left"></i>Journal</a>
     <?php if (!empty($task['category'])): ?><span class="jf-cat"><span class="jn-dot" style="background:<?= esc($task['color'] ?? '#666', 'attr') ?>"></span><?= esc($task['category']) ?></span><?php endif; ?>
     <span class="jf-estado" id="jfEstado"></span>
+    <button type="button" class="jt-star jf-loop" id="loopBtn" aria-pressed="<?= $esLoop ? 'true' : 'false' ?>" title="Es un loop (sale también en Loops)" aria-label="Es un loop">
+        <i class="bi bi-infinity"></i>
+    </button>
     <button type="button" class="jt-star jf-rayo" id="rayoBtn" aria-pressed="<?= !empty($task['facil']) ? 'true' : 'false' ?>" title="Fácil / poco rato">
         <i class="bi bi-lightning-charge-fill"></i>
     </button>
@@ -1207,6 +1210,20 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('rayoBtn').addEventListener('click', async function () {
         const d = await postJSON(URL_FACIL + 'tarea/' + subtaskList.dataset.taskId);
         if (d.success) this.setAttribute('aria-pressed', d.facil ? 'true' : 'false');
+    });
+
+    document.getElementById('loopBtn').addEventListener('click', async function () {
+        if (this.disabled) return;
+        this.disabled = true; // dos toques seguidos crearían dos loops
+        try {
+            const d = await postJSON('<?= site_url('journal/loop') ?>/' + subtaskList.dataset.taskId);
+            if (!d.success) throw new Error();
+            this.setAttribute('aria-pressed', d.loop ? 'true' : 'false');
+        } catch (err) {
+            alert('No se pudo cambiar el loop.');
+        } finally {
+            this.disabled = false;
+        }
     });
 
     subtaskList.addEventListener('click', async (e) => {

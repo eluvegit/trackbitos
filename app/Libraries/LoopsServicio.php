@@ -288,6 +288,36 @@ class LoopsServicio
         $this->db->table('loops')->where('id', $id)->update(['archivado_at' => $si ? date('Y-m-d H:i:s') : null] + ($si ? [] : ['medida' => $this->medir($l['fuente'])]));
     }
 
+    /** Tareas de Journal que son un loop sin archivar. @return array<int, true> por id de tarea */
+    public function tareasJournal(): array
+    {
+        $ids = [];
+        foreach ($this->db->table('loops')->select('fuente')->like('fuente', 'journal:', 'after')->where('archivado_at', null)->get()->getResultArray() as $l) {
+            $ids[(int) substr($l['fuente'], 8)] = true;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * El ∞ de Journal: archiva el loop de la tarea, lo recupera o, si nunca lo tuvo, lo crea.
+     * Devuelve si la tarea queda como loop.
+     */
+    public function alternarTarea(int $tareaId, string $titulo): bool
+    {
+        $fuente = 'journal:' . $tareaId;
+        $loops  = $this->db->table('loops')->where('fuente', $fuente)->orderBy('archivado_at', 'DESC')->get()->getResultArray();
+        $vivos  = array_filter($loops, static fn ($l) => ! $l['archivado_at']);
+        foreach ($vivos as $l) {
+            $this->archivar((int) $l['id'], true);
+        }
+        if (! $vivos) {
+            $loops ? $this->archivar((int) $loops[0]['id'], false) : $this->crear($titulo, self::HORAS, '', $fuente);
+        }
+
+        return ! $vivos;
+    }
+
     /** Se lleva sus tiradas, así que solo desde archivados. */
     public function borrar(int $id): void
     {
