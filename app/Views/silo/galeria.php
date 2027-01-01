@@ -16,9 +16,9 @@ $meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agost
 
 <div class="sg" id="sg">
     <header class="sg-cab sr-cab">
+        <a class="sg-red" href="<?= site_url('silo') ?>" aria-label="Volver a Silo" title="Volver a Silo"><i class="bi bi-chevron-left"></i></a>
         <h1>Recuerdos</h1>
         <label class="sr-buscar"><i class="bi bi-search" aria-hidden="true"></i><input type="search" id="srQ" placeholder="Sitio, persona, año o ID" aria-label="Buscar" autocomplete="off"></label>
-        <a class="sg-red" href="<?= site_url('silo') ?>" aria-label="Catálogo" title="Catálogo de Silo"><i class="bi bi-archive"></i></a>
     </header>
 
     <div class="sr-cats" id="srCats" role="group" aria-label="Categoría"></div>

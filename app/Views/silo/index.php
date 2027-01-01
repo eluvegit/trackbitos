@@ -29,9 +29,9 @@ $ocupan    = array_sum(array_map('intval', array_column($piezas, 'tamano_bytes')
 
 // ruta => [texto, icono, avisos]; null separa grupos.
 $menu = [
-    'silo/galeria'      => ['Recuerdos', 'images', 0],
-    'silo/unidades'     => ['Unidades', 'hdd-stack', 0],
     'silo/mi-pc'        => ['Mi PC', 'pc-display', 0],
+    'silo/unidades'     => ['Unidades', 'hdd-stack', 0],
+    'silo/galeria'      => ['Recuerdos', 'images', 0],
     null,
     'silo/avisos'       => ['Avisos', 'bell', (int) $avisosProblema],
     'silo/tareas'       => ['Tareas', 'list-check', (int) $tareasPendientes],
