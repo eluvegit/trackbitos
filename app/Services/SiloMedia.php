@@ -51,12 +51,32 @@ class SiloMedia
      * Cambia cuando se vuelve a subir la copia. Va en su URL (?v=) porque el
      * navegador la guarda un año: sin esto, una foto retocada con el mismo
      * nombre seguiría saliendo como antes.
+     *
+     * Detrás lleva `&k=`, la clave con la que Silo\Web::media la encuentra sin
+     * abrir la base de datos: Hostinger solo deja 20 conexiones nuevas por
+     * segundo, y una carpeta pide decenas de fotos de golpe.
      */
     public function version(string $idNegocio, string $nombre, string $tipo): string
     {
         $ruta = $this->ruta($idNegocio, $nombre, $tipo);
 
-        return $ruta === null ? '' : base_convert((string) filemtime($ruta), 10, 36);
+        return $ruta === null ? '' : base_convert((string) filemtime($ruta), 10, 36) . '&k=' . self::clave($idNegocio, $nombre, $tipo);
+    }
+
+    public static function clave(string $idNegocio, string $nombre, string $tipo): string
+    {
+        return rtrim(strtr(base64_encode("{$idNegocio}/{$tipo}/{$nombre}"), '+/', '-_'), '=');
+    }
+
+    /** Lo contrario de clave(). No da permiso de nada: la ruta la sigue validando ruta().
+     *
+     * @return array{0: string, 1: string, 2: string}|null id de negocio, nombre y tipo
+     */
+    public static function abrirClave(string $clave): ?array
+    {
+        $partes = explode('/', (string) base64_decode(strtr($clave, '-_', '+/'), true), 3);
+
+        return count($partes) === 3 ? [$partes[0], $partes[2], $partes[1]] : null;
     }
 
     /** Lo que sabe `indice.json` de cada copia; vacío si aún no está subido. */

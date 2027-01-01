@@ -19,12 +19,28 @@ window.SiloUI = (() => {
     }), { rootMargin: '400px' });
     const observar = caja => caja.querySelectorAll('[data-src]').forEach(e => cerca.observe(e));
 
+    /** Si falla (el servidor no da abasto), lo vuelve a pedir hasta 4 veces, cada vez más tarde. */
+    function reintentar(e, src) {
+        let n = 0;
+        e.addEventListener('error', () => {
+            if (!e.getAttribute('src') || n >= 4) return;
+            e.removeAttribute('src');
+            setTimeout(() => {
+                if (!e.isConnected || e.getAttribute('src')) return;
+                const r = e.getBoundingClientRect();
+                // Lejos de la pantalla no se pide: ya lo hará el observador al acercarse.
+                if (r.bottom > -400 && r.top < innerHeight + 400) e.src = src;
+            }, 700 * 2 ** n++ + Math.random() * 500);
+        });
+        return e;
+    }
+
     /** Foto, o fotograma de un vídeo, que se carga al acercarse. El fotograma no es del principio: suele ser negro o un rótulo. */
     function imagen(src, video, dura = 0) {
         const e = el(video ? 'video' : 'img');
         if (video) { e.muted = true; e.playsInline = true; e.preload = 'metadata'; e.tabIndex = -1; e.dataset.src = src + '#t=' + (Math.min(dura * .3, 20) || 1).toFixed(1); }
         else { e.decoding = 'async'; e.alt = ''; e.dataset.src = src; }
-        return e;
+        return reintentar(e, e.dataset.src);
     }
 
     /** Línea de puntos pegada arriba. poner([{ s: sección, t: texto }]). */
@@ -112,5 +128,5 @@ window.SiloUI = (() => {
         ver();
     }
 
-    return { flotantes, flechas, mayus, icono, peso, el, observar, cerca, imagen, linea, resplandor, grupo };
+    return { flotantes, flechas, mayus, icono, peso, el, observar, cerca, imagen, reintentar, linea, resplandor, grupo };
 })();

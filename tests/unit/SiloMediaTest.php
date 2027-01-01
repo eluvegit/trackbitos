@@ -33,6 +33,16 @@ final class SiloMediaTest extends CIUnitTestCase
         $this->assertNull($m->ruta('7', 'a..b.jpg', 'otro'));
     }
 
+    public function testClaveIdaYVuelta(): void
+    {
+        foreach (['+Año ñ (1), x.mp4', 'a/b.jpg', '??>>.jpg'] as $n) {
+            $this->assertSame(['260124', $n, 'foto'], SiloMedia::abrirClave(SiloMedia::clave('260124', $n, 'foto')));
+            $this->assertMatchesRegularExpression('/^[\w-]+$/', SiloMedia::clave('260124', $n, 'foto'));
+        }
+        $this->assertNull(SiloMedia::abrirClave('%%%'));
+        $this->assertNull(SiloMedia::abrirClave(''));
+    }
+
     public function testVersionCambiaAlVolverASubirLaCopia(): void
     {
         $d = sys_get_temp_dir() . '/silomedia' . uniqid();

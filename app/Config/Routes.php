@@ -1347,6 +1347,9 @@ $routes->group('piezas', ['filter' => 'admin', 'namespace' => 'App\Controllers\P
 // ---- Silo: archivo de material fotográfico/vídeo resultante. Cara web
 // (sesión de navegador, filtro 'auth'); la API del agente .py va aparte
 // más abajo (silo/agente, sin sesión, token propio). ----
+// Fuera del grupo: su filtro es el mismo permiso, pero sin base de datos (ver SoloSiloMedia).
+$routes->GET('silo/media/(:num)', 'Web::media/$1', ['filter' => 'siloMedia', 'namespace' => 'App\Controllers\Silo']);
+
 $routes->group('silo', ['filter' => 'admin', 'namespace' => 'App\Controllers\Silo'], static function ($routes) {
     $routes->GET('/', 'Web::index');
     $routes->GET('crear', 'Web::create');
@@ -1385,7 +1388,6 @@ $routes->group('silo', ['filter' => 'admin', 'namespace' => 'App\Controllers\Sil
     $routes->GET('unidades/(:num)', 'Web::verUnidad/$1');
 
     $routes->GET('galeria', 'Web::galeria');
-    $routes->GET('media/(:num)', 'Web::media/$1');
     $routes->GET('(:num)', 'Web::show/$1');
     $routes->GET('(:num)/editar', 'Web::edit/$1');
     $routes->POST('(:num)/actualizar', 'Web::update/$1');

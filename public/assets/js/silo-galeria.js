@@ -1,6 +1,6 @@
 /* Ficha de carpeta de Silo: mosaico por días, lista, panel de datos y visor. Datos en #sgJson; necesita silo-ui.js. */
 (() => {
-    const { mayus, icono, peso, el: crear, observar, cerca, imagen, linea, resplandor, grupo, flotantes, flechas } = SiloUI;
+    const { mayus, icono, peso, el: crear, observar, cerca, imagen, reintentar, linea, resplandor, grupo, flotantes, flechas } = SiloUI;
     const $ = id => document.getElementById(id);
     const { media: TODO, ficheros: FICHEROS, base: BASE, original: ORIGINAL } = JSON.parse($('sgJson').textContent);
     const mosaico = $('sgMosaico'), listado = $('sgLista'), dias = linea($('sgDias')), visor = $('sgVisor'), escena = $('sgEscena'), tira = $('sgTira');
@@ -170,6 +170,7 @@
             el.alt = m.nombre;
             el.onload = () => { if (enPase()) reloj = setTimeout(() => mover(1), SEG_FOTO); };
         }
+        reintentar(el, url(m, corto));
         el.onerror = () => { if (enPase()) reloj = setTimeout(() => mover(1), 500); };
         el.src = url(m, corto);
         escena.append(el);
@@ -190,7 +191,7 @@
             if (i === actual) b.setAttribute('aria-current', 'true');
             if (m.color) b.style.backgroundColor = m.color;
             if (m.video) b.innerHTML = icono('play-fill');
-            else { const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.src = url(m); b.append(im); }
+            else { const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; reintentar(im, url(m)); im.src = url(m); b.append(im); }
             trozo.push(b);
         }
         tira.replaceChildren(...trozo);

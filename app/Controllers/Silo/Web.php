@@ -15,6 +15,7 @@ use App\Models\SiloUnidadModel;
 use App\Models\SiloVocabularioModel;
 use App\Services\SiloCopiaService;
 use App\Services\SiloIdService;
+use App\Filters\SoloSiloMedia;
 use App\Services\SiloMedia;
 use App\Services\SiloPropagacionService;
 use App\Services\SiloService;
@@ -105,6 +106,7 @@ class Web extends BaseController
      */
     public function galeria()
     {
+        SoloSiloMedia::permitir();
         $piezas = $this->piezaModel->buscar(['orden' => 'anio', 'dir' => 'desc']);
         $media  = new SiloMedia();
         $info   = [];
@@ -460,6 +462,7 @@ class Web extends BaseController
         }
         unset($t);
 
+        SoloSiloMedia::permitir();
         $ficheros = $this->ficheroModel->deLaPieza($id);
 
         return view('silo/show', [
@@ -482,14 +485,15 @@ class Web extends BaseController
      */
     public function media(int $ficheroId)
     {
-        $fichero = $this->ficheroModel->find($ficheroId);
-        $pieza   = $fichero ? $this->piezaModel->find($fichero['pieza_id']) : null;
-        $ruta    = $pieza ? (new SiloMedia())->ruta(
-            (string) $pieza['id_negocio'],
-            $fichero['nombre'],
-            $fichero['tipo'],
-            (bool) $this->request->getGet('resumen')
-        ) : null;
+        // Con clave (todas las de la galería) no se toca la base de datos.
+        $clave = $this->request->getGet('k');
+        $datos = is_string($clave) ? SiloMedia::abrirClave($clave) : null;
+        if ($datos === null) {
+            $fichero = $this->ficheroModel->find($ficheroId);
+            $pieza   = $fichero ? $this->piezaModel->find($fichero['pieza_id']) : null;
+            $datos   = $pieza ? [(string) $pieza['id_negocio'], $fichero['nombre'], $fichero['tipo']] : null;
+        }
+        $ruta = $datos ? (new SiloMedia())->ruta($datos[0], $datos[1], $datos[2], (bool) $this->request->getGet('resumen')) : null;
         if ($ruta === null) {
             throw PageNotFoundException::forPageNotFound('Copia no encontrada');
         }
@@ -499,7 +503,7 @@ class Web extends BaseController
 
         $total = filesize($ruta);
         $etag  = '"' . md5($ruta . '|' . $total . '|' . filemtime($ruta)) . '"';
-        $video = $fichero['tipo'] === 'video';
+        $video = $datos[2] === 'video';
 
         $this->response
             ->setHeader('Cache-Control', 'private, max-age=31536000')
