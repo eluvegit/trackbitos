@@ -102,8 +102,9 @@ $simulacion = str_contains($resumen, 'Simulación');
             } catch { parar('Se ha cortado la conexión. Dale otra vez para seguir.'); return; }
             if (!activo) return;
             if (!d.faltan) { parar('Hecho: no queda ninguno por pedir.'); comp.hidden = true; return; }
+            if (d.estado === 'fin') { parar(`Los ${d.faltan} que faltan son de ${(d.descansan || []).join(' y ')}, que ahora nos bloquea. Prueba dentro de media hora.`); return; }
             seguidos = d.estado === 'fallo' ? seguidos + 1 : 0;
-            if (seguidos >= 8) { parar(`Ocho fallos seguidos: parece que nos bloquean. Prueba más tarde. Faltan ${d.faltan}.`); return; }
+            if (seguidos >= 15) { parar(`Quince fallos seguidos: algo va mal. Prueba más tarde. Faltan ${d.faltan}.`); return; }
             info.textContent = `Faltan ${d.faltan} · ${d.titulo}`;
             setTimeout(paso, 1500);
         };

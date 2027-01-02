@@ -17,6 +17,17 @@ if (!function_exists('enl_vista')) {
     }
 }
 
+if (!function_exists('enl_es_roto')) {
+    /** ¿El motivo del fallo significa que el enlace ya no existe (y no que nos bloquean)? */
+    function enl_es_roto(?string $motivo): bool
+    {
+        foreach (\App\Services\EnlacesInfoService::MOTIVOS_ROTO as $m) {
+            if (str_starts_with((string) $motivo, $m)) return true;
+        }
+        return false;
+    }
+}
+
 if (!function_exists('enl_dominio')) {
     /** Dominio sin «www.» de una URL, o ''. */
     function enl_dominio(?string $url): string

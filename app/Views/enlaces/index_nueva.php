@@ -445,6 +445,44 @@ ob_start(); ?>
         }
     });
 
+    // ============= «Volver a comprobar» los quizá rotos: de uno en uno, el servidor va alternando =============
+    let comprobando = false;
+    const NOMBRES = { instagram: 'Instagram', youtube: 'YouTube', tiktok: 'TikTok', x: 'X', facebook: 'Facebook', pinterest: 'Pinterest' };
+    const pintarComp = t => {
+        const b = $('compBtn'), s = $('compTxt');
+        if (s && t) s.textContent = t;
+        if (b) b.innerHTML = comprobando ? '<i class="bi bi-pause"></i>Parar' : '<i class="bi bi-arrow-repeat"></i>Volver a comprobar';
+    };
+    async function comprobar() {
+        comprobando = true;
+        pintarComp('Comprobando…');
+        let desde = '', vistos = 0, vivos = 0, final = '';
+        while (comprobando) {
+            let d;
+            try {
+                const r = await fetch('<?= site_url('enlaces/info/comprobar') ?>', { method: 'POST', body: new URLSearchParams({ desde }), headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!r.ok) throw 0;
+                d = await r.json();
+            } catch { final = 'Se ha cortado la conexión. '; break; }
+            desde = d.desde;
+            if (d.estado !== 'fin' && d.estado !== 'bloqueo') vistos++;
+            if (d.estado === 'ok') vivos++;
+            if (d.estado === 'fin' || !d.faltan) {
+                if (d.faltan) final = d.descansan.map(s => NOMBRES[s] || s).join(' y ') + ' nos bloquea ahora: quedan ' + d.faltan + ' para dentro de media hora. ';
+                break;
+            }
+            pintarComp(`${vistos} comprobados · ${vivos} funcionan · quedan ${d.faltan}`);
+            await new Promise(ok => setTimeout(ok, 1200));
+        }
+        comprobando = false;
+        if (inputVisto.value === 'rotos') await liveSearch(false);
+        pintarComp(`${final}${vistos} comprobados: ${vivos} funcionan y ya no salen aquí.`);
+    }
+    elRes.addEventListener('click', e => {
+        if (!e.target.closest('#compBtn')) return;
+        if (comprobando) { comprobando = false; pintarComp('Parando…'); } else comprobar();
+    });
+
     // ============= Modo enfoque =============
     const elFocus = $('enlFocus');
     const focusCard = $('focusCard');

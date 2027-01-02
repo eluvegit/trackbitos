@@ -294,8 +294,7 @@ class EnlacesRed extends BaseController
                 break;
             }
             $this->db()->reconnect();
-            $info->obtener($url);
-            $leidos++;
+            $leidos += ($info->obtener($url)['estado'] ?? '') === 'bloqueo' ? 0 : 1;
         }
         // 2. Ficha y grupo para los que ya tienen algo que leer
         $r = [];

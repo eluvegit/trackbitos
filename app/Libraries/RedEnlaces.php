@@ -466,10 +466,11 @@ class RedEnlaces
         return $this->lista() && $this->conInfo() ? $this->sinNadaQueLeer()->countAllResults() : 0;
     }
 
-    /** @return list<string> URL por leer, las más nuevas primero */
+    /** @return list<string> URL por leer: las nunca pedidas primero, alternando servicios */
     public function porLeer(int $tope): array
     {
-        return $this->conInfo() ? array_column($this->sinNadaQueLeer()->select('e.url')->orderBy('e.id', 'DESC')->limit($tope)->get()->getResultArray(), 'url') : [];
+        return $this->conInfo() ? (new \App\Services\EnlacesInfoService())->turnos(array_column($this->sinNadaQueLeer()->select('e.url')
+            ->orderBy('COALESCE(i.intentos, 0)', '', false)->orderBy('e.id', 'DESC')->get()->getResultArray(), 'url'), $tope) : [];
     }
 
     public function faltanPorColocar(): int

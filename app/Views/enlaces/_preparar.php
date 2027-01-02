@@ -46,6 +46,10 @@ if ($quedan <= 0 || !\App\Services\EnlacesPropuestas::hayIA()) return;
         if (!activo) return;
         if (!d.quedan) { txt.textContent = hechos ? `Listo: ${hechos} enlaces con título propuesto. Ya están en el listado, el Repaso y Descubre.` : 'Listo: no queda nada por preparar.'; btn.hidden = true; caja.classList.remove('activo'); caja.classList.add('hecho'); return; }
         const f = d.faltan || {};
+        if (!d.leidos && !d.propuestos && !d.colocados) {
+            parar((d.descansan || []).length ? `${d.descansan.join(' y ')} nos bloquea ahora: quedan ${d.quedan} para dentro de media hora.` : `Esta vez no ha avanzado: quedan ${d.quedan}. Dale a «Seguir» para reintentar.`);
+            return;
+        }
         txt.textContent = `Hechos ${hechos} en esta visita · quedan ${f.total || 0} sin título`
             + (f.leer ? ` (${f.leer} por leer su web)` : '') + (f.colocar ? ` · ${f.colocar} por colocar en Descubre` : '') + '.';
         setTimeout(paso, 800);

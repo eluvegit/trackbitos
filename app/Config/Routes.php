@@ -570,6 +570,7 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
 
     // Autor, texto original y miniatura de cada enlace (tabla enlaces_info)
     $routes->POST('info',                      'EnlacesInfo::ver');           // AJAX: de una URL, al pegarla
+    $routes->POST('info/comprobar',            'EnlacesInfo::comprobar');     // AJAX: vuelve a mirar un «quizá roto»
     $routes->POST('info/siguiente',            'EnlacesInfo::siguiente');     // AJAX: completa uno de los que faltan
 
     // Repaso diario: una tarjeta al azar, una decisión, racha

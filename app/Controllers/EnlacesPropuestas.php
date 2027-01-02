@@ -77,7 +77,7 @@ class EnlacesPropuestas extends BaseController
             return $this->response->setStatusCode(502)->setJSON($r);
         }
 
-        return $this->response->setJSON($r + ['provisionales' => $this->prop->provisionales(), 'faltan' => $this->prop->faltan()]);
+        return $this->response->setJSON($r + ['provisionales' => $this->prop->provisionales(), 'faltan' => $this->prop->faltan(), 'descansan' => (new \App\Services\EnlacesInfoService())->descansan()]);
     }
 
     /**

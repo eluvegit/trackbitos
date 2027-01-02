@@ -45,7 +45,10 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
 
 <?php if (!empty($enlaces)): ?>
     <?php if ($visto === 'rotos'): ?>
-        <div class="en-aviso"><i class="bi bi-exclamation-triangle"></i>Al leerlos, la web no respondió o no enseñó nada. Puede que alguno aún funcione (Instagram y TikTok a veces solo bloquean): abre los que dudes antes de borrar.</div>
+        <div class="en-afina">
+            <span id="compTxt"><i class="bi bi-exclamation-triangle"></i>En rojo, los que ya no existen. El resto puede que funcione: vuelve a comprobarlos antes de borrar.</span>
+            <button type="button" class="fv-btn fv-btn-sm" id="compBtn"><i class="bi bi-arrow-repeat"></i>Volver a comprobar</button>
+        </div>
     <?php endif; ?>
     <div class="en-lista">
         <?php foreach ($enlaces as $e): ?>
@@ -73,7 +76,7 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
                         <?php if (!empty($info['autor'])): ?><span class="en-autor"><?= esc($info['autor']) ?></span><?php endif; ?>
                         <span title="<?= esc(date('d/m/Y', strtotime($e['fecha'])), 'attr') ?>"><?= esc(enl_hace($e['fecha'])) ?></span>
                         <?php if ($rel > 0): ?><span class="en-rel"><?= str_repeat('★', $rel) ?></span><?php endif; ?>
-                        <?php if (!empty($e['info_estado'])): ?><span class="e-warn"><i class="bi bi-exclamation-triangle"></i><?= $e['info_estado'] === 'fallo' ? 'No respondió' : 'No enseña nada' ?></span><?php endif; ?>
+                        <?php if (!empty($e['info_estado'])): $roto = enl_es_roto($e['info_motivo'] ?? null); ?><span class="<?= $roto ? 'e-bad' : 'e-warn' ?>"><i class="bi <?= $roto ? 'bi-x-octagon' : 'bi-exclamation-triangle' ?>"></i><?= esc(($e['info_motivo'] ?? '') ?: ($e['info_estado'] === 'fallo' ? 'No respondió' : 'No enseña nada')) ?></span><?php endif; ?>
                         <?php if ($archivado): ?><span class="e-neu"><i class="bi bi-archive"></i>Archivado</span><?php endif; ?>
                     </div>
                     <?php if (!empty($coincidencias[$id])): ?>

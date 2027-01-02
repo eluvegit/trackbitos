@@ -183,6 +183,15 @@ class Enlaces extends BaseController
             $builder->select('MAX(ir.estado) AS info_estado', false)
                 ->join('enlaces_info ir', 'ir.huella = MD5(TRIM(e.url))', 'inner', false)
                 ->whereIn('ir.estado', ['fallo', 'nada']);
+            // Los rotos de verdad, delante de los que solo bloquean
+            if ((new \App\Services\EnlacesInfoService())->conMotivo()) {
+                $roto = implode(' OR ', array_map(
+                    static fn($m) => 'MAX(ir.motivo) LIKE ' . $db->escape($m . '%'),
+                    \App\Services\EnlacesInfoService::MOTIVOS_ROTO
+                ));
+                $builder->select('MAX(ir.motivo) AS info_motivo', false)
+                    ->orderBy("COALESCE($roto, 0) DESC", '', false);
+            }
         }
 
         // Archivados ("Fuera" en el repaso): solo se ven con su filtro.

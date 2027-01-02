@@ -11,12 +11,27 @@ use CodeIgniter\Database\BaseConnection;
  * vistas previas. Se guarda en `enlaces_info` por MD5(url).
  *
  * Estados: ok · nada (la página no cuenta nada, no se reintenta) · fallo (no
- * respondió o nos bloqueó; se reintenta hasta MAX_INTENTOS).
+ * respondió; se reintenta hasta MAX_INTENTOS).
+ *
+ * Bloqueos: cuando una red social no enseña un enlace se prueba con otro que
+ * antes sí se leía. Si ese se lee, es cosa del enlace (borrado, privado o
+ * solo con sesión); si tampoco, es que nos bloquean: el servicio descansa DESCANSO segundos, al
+ * enlace no se le cuenta el intento (estado «bloqueo», que no se guarda) y
+ * mientras tanto se sigue con los demás servicios.
  */
 class EnlacesInfoService
 {
     public const CARPETA      = 'enlaces-img';
     public const MAX_INTENTOS = 3;
+
+    /** Segundos que se deja en paz a un servicio que nos bloquea. */
+    private const DESCANSO = 1800;
+
+    /** Si otro enlace del servicio se leyó hace menos de esto, no hay bloqueo. */
+    private const CONFIANZA = 180;
+
+    /** Así empiezan los motivos que sí significan que el enlace está roto (van primero en «Quizá rotos»). */
+    public const MOTIVOS_ROTO = ['Ya no existe'];
 
     private const CAMPOS     = ['huella', 'servicio', 'estado', 'intentos', 'autor', 'titulo', 'texto', 'publicado', 'duracion', 'imagen', 'updated_at'];
     private const AGENTE     = 'Mozilla/5.0 (compatible; LinkPreview/1.0)';
@@ -36,6 +51,8 @@ class EnlacesInfoService
     private const TITULOS_VACIOS = '/^(instagram|facebook|x|twitter|tiktok( - make your day)?|(- )?youtube|pinterest|log ?in.*|iniciar sesi[oó]n.*|just a moment.*|un momento.*|access denied|attention required.*|google drive: sign-in|page not found|404.*|error)$/iu';
 
     private static ?bool $hayTabla = null;
+    private static ?bool $hayMotivo = null;
+    private ?string $motivo = null;
     private BaseConnection $db;
 
     public function __construct()
@@ -47,6 +64,12 @@ class EnlacesInfoService
     public function disponible(): bool
     {
         return self::$hayTabla ??= $this->db->tableExists('enlaces_info');
+    }
+
+    /** ¿Está la columna `motivo`? Sin ella todo funciona, solo que sin explicar el fallo. */
+    public function conMotivo(): bool
+    {
+        return self::$hayMotivo ??= $this->disponible() && $this->db->fieldExists('motivo', 'enlaces_info');
     }
 
     public static function huella(string $url): string
@@ -99,8 +122,11 @@ class EnlacesInfoService
         return $sal;
     }
 
-    /** Información de una URL: la guardada o, si falta, la pide y la guarda. */
-    public function obtener(string $url): ?array
+    /**
+     * Información de una URL: la guardada o, si falta, la pide y la guarda.
+     * Con $forzar se vuelve a pedir aunque se diera por imposible.
+     */
+    public function obtener(string $url, bool $forzar = false): ?array
     {
         $url = trim($url);
         if (! $this->disponible() || ! preg_match('~^https?://~i', $url)) {
@@ -108,12 +134,14 @@ class EnlacesInfoService
         }
         $huella = self::huella($url);
         $hay    = $this->db->table('enlaces_info')->where('huella', $huella)->get()->getRowArray();
-        if ($hay && ($hay['estado'] !== 'fallo' || $hay['intentos'] >= self::MAX_INTENTOS)) {
+        if ($hay && ! $forzar && ($hay['estado'] !== 'fallo' || $hay['intentos'] >= self::MAX_INTENTOS)) {
             return $hay;
         }
 
         $fila = array_fill_keys(self::CAMPOS, null);
         $fila['servicio'] = self::servicio($url);
+        $this->motivo     = null;
+        cache()->save('enl_ultimo', $fila['servicio'], 3600);
         try {
             $d = $this->pedir($url, $fila['servicio']);
             $fila['estado'] = $d === null ? 'nada' : 'ok';
@@ -129,13 +157,150 @@ class EnlacesInfoService
         } catch (\RuntimeException $e) {
             log_message('info', 'EnlacesInfo: {u} {m}', ['u' => $url, 'm' => $e->getMessage()]);
             $fila['estado'] = 'fallo';
+            $claro          = $this->motivo !== null; // la propia web ha dicho qué pasa
+            $this->motivo ??= self::explicar($e->getMessage());
+            if (! $claro && $fila['servicio'] !== 'web') {
+                $bloqueo = $this->nosBloquea($fila['servicio'], $url);
+                if ($bloqueo === true) {
+                    return ['estado' => 'bloqueo', 'huella' => $huella] + $fila;
+                }
+                if ($bloqueo === false) {
+                    $this->motivo = 'No se deja ver sin sesión, o está borrado: ábrelo';
+                }
+            }
+        }
+        if ($fila['estado'] === 'ok' && $fila['servicio'] !== 'web') {
+            cache()->save('enl_lee_' . $fila['servicio'], 1, self::CONFIANZA);
+            cache()->delete('enl_descansa_' . $fila['servicio']);
         }
         $fila['huella']     = $huella;
-        $fila['intentos']   = (int) ($hay['intentos'] ?? 0) + 1;
+        $fila['intentos']   = min(200, (int) ($hay['intentos'] ?? 0) + 1);
         $fila['updated_at'] = date('Y-m-d H:i:s');
+        if ($this->conMotivo()) {
+            $fila['motivo'] = $fila['estado'] === 'ok' ? null : $this->motivo;
+        }
         $this->db->table('enlaces_info')->replace($fila);
 
         return $fila;
+    }
+
+    // ------------------------------------------------- bloqueos y turnos
+
+    /** El mensaje técnico, en palabras para el listado. */
+    private static function explicar(string $m): string
+    {
+        return match (true) {
+            (bool) preg_match('/HTTP (401|402|403|429|451|503)$/', $m, $x) => "La web nos bloquea ({$x[1]}): seguramente funciona",
+            (bool) preg_match('/HTTP (\d+)$/', $m, $x)                     => "Da error {$x[1]}",
+            str_starts_with($m, 'el dominio no existe')                    => 'Ya no existe: no se encuentra la web',
+            str_starts_with($m, 'sin datos')                               => 'Bloqueado o borrado: no se sabe',
+            default                                                        => 'No responde',
+        };
+    }
+
+    /**
+     * Tras un fallo: ¿es cosa del servicio o del enlace? Se prueba con otros
+     * dos que antes se leían. null = no hay con qué comparar.
+     */
+    private function nosBloquea(string $servicio, string $url): ?bool
+    {
+        if (cache('enl_lee_' . $servicio)) {
+            return false;
+        }
+        if (cache('enl_descansa_' . $servicio)) {
+            return true;
+        }
+        $testigos = array_column($this->db->table('enlaces_items e')->select('e.url')
+            ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'inner', false)
+            ->where('i.estado', 'ok')->where('i.servicio', $servicio)->where('e.url !=', $url)
+            ->orderBy('i.updated_at', 'DESC')->limit(30)->get()->getResultArray(), 'url');
+        if (! $testigos) {
+            return null;
+        }
+        shuffle($testigos);
+        foreach (array_slice($testigos, 0, 2) as $t) {
+            try {
+                if ($this->pedir(trim($t), $servicio) !== null) {
+                    cache()->save('enl_lee_' . $servicio, 1, self::CONFIANZA);
+
+                    return false;
+                }
+            } catch (\RuntimeException $e) {
+                // se prueba con el siguiente
+            }
+        }
+        cache()->save('enl_descansa_' . $servicio, 1, self::DESCANSO);
+        log_message('info', 'EnlacesInfo: {s} nos bloquea, descansa', ['s' => $servicio]);
+
+        return true;
+    }
+
+    /** @return list<string> servicios que ahora mismo nos bloquean */
+    public function descansan(): array
+    {
+        return array_values(array_filter(array_keys(self::SERVICIOS), static fn (string $s): bool => (bool) cache('enl_descansa_' . $s)));
+    }
+
+    /**
+     * Reparte los turnos: quita los servicios que descansan y alterna el resto
+     * (un Instagram, un YouTube, una web…), empezando por uno distinto del último.
+     *
+     * @param list<string> $urls ya ordenadas por preferencia
+     * @return list<string>
+     */
+    public function turnos(array $urls, int $tope): array
+    {
+        $fuera  = array_flip($this->descansan());
+        $montones = [];
+        foreach ($urls as $u) {
+            $s = self::servicio($u);
+            if (! isset($fuera[$s])) {
+                $montones[$s][] = $u;
+            }
+        }
+        $ultimo = (string) cache('enl_ultimo');
+        if (isset($montones[$ultimo])) {
+            $m = $montones[$ultimo];
+            unset($montones[$ultimo]);
+            $montones[$ultimo] = $m;
+        }
+        $sal = [];
+        for ($k = 0; $montones && count($sal) < $tope; $k++) {
+            foreach ($montones as $s => $m) {
+                if (! isset($m[$k])) {
+                    unset($montones[$s]);
+                } elseif (count($sal) < $tope) {
+                    $sal[] = $m[$k];
+                }
+            }
+        }
+
+        return $sal;
+    }
+
+    /** Sospechosos (sin archivar) que no se han vuelto a mirar desde $desde. */
+    private function sospechosos(string $desde)
+    {
+        return $this->db->table('enlaces_items e')
+            ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'inner', false)
+            ->whereIn('i.estado', ['fallo', 'nada'])->where('e.archivado_at', null)
+            ->where('i.updated_at <', $desde);
+    }
+
+    /**
+     * Vuelve a mirar el siguiente sospechoso.
+     *
+     * @return array{estado: string, url: string, faltan: int} estado «fin» = no queda ninguno que se pueda mirar ahora
+     */
+    public function comprobarSiguiente(string $desde): array
+    {
+        $urls = array_values(array_unique(array_column($this->sospechosos($desde)->select('e.url')
+            ->orderBy('e.id', 'DESC')->get()->getResultArray(), 'url')));
+        $url  = $this->turnos($urls, 1)[0] ?? null;
+        $i    = $url !== null ? $this->obtener($url, true) : null;
+        $hecho = $i && $i['estado'] !== 'bloqueo';
+
+        return ['estado' => $i['estado'] ?? 'fin', 'url' => (string) $url, 'faltan' => count($urls) - ($hecho ? 1 : 0)];
     }
 
     /** Enlaces a los que les falta información. */
@@ -155,12 +320,12 @@ class EnlacesInfoService
         return $this->disponible() ? $this->sinInfo()->countAllResults() : 0;
     }
 
-    /** @return list<string> URL por completar: primero las nunca pedidas, y de esas las más nuevas */
+    /** @return list<string> URL por completar: primero las nunca pedidas, alternando servicios */
     public function pendientes(int $tope): array
     {
-        return array_column($this->sinInfo()->select('e.url')
+        return $this->turnos(array_column($this->sinInfo()->select('e.url')
             ->orderBy('COALESCE(i.intentos, 0)', '', false)->orderBy('e.id', 'DESC')
-            ->limit($tope)->get()->getResultArray(), 'url');
+            ->get()->getResultArray(), 'url'), $tope);
     }
 
     /** Deja que se vuelvan a intentar los que se dieron por imposibles. */
@@ -218,15 +383,23 @@ class EnlacesInfoService
             return $this->youtube($m[1]);
         }
 
+        if ($servicio === 'x') { // con «/video/1» detrás, X no enseña nada aunque exista
+            $url = preg_replace('~(/status/\d+)/(?:video|photo)/\d+~', '$1', $url);
+        }
+
         // Instagram, en inglés: así la fecha y las comillas llegan siempre con el mismo formato.
         $r = $this->bajar($url, self::MAX_PAGINA, [], $servicio === 'instagram' ? 'en' : 'es-ES,es;q=0.9,en;q=0.7');
         if (in_array($r['codigo'], [404, 410], true)) {
+            $this->motivo = 'Ya no existe: error ' . $r['codigo'];
+
             return null;
         }
         if ($r['codigo'] >= 400) {
             throw new \RuntimeException('HTTP ' . $r['codigo']);
         }
         if ($r['tipo'] !== '' && ! str_contains($r['tipo'], 'html')) {
+            $this->motivo = 'Es un archivo, no una página: funciona';
+
             return str_starts_with($r['tipo'], 'image/') ? ['imagen' => $r['url']] : null;
         }
         $m = $this->metas($r['cuerpo']);
@@ -271,6 +444,8 @@ class EnlacesInfoService
         $texto  = $m['og:description'] ?? $m['description'] ?? '';
         $imagen = $m['og:image'] ?? $m['twitter:image'] ?? $m['twitter:image:src'] ?? '';
         if ($titulo === '' && ($texto === '' || $imagen === '')) {
+            $this->motivo = 'Responde, pero sin título';
+
             return null;
         }
 
@@ -292,6 +467,8 @@ class EnlacesInfoService
         if ($o['codigo'] === 200 && is_array($j)) {
             $d = ['titulo' => $j['title'] ?? '', 'autor' => $j['author_name'] ?? '', 'imagen' => "https://i.ytimg.com/vi/$id/hqdefault.jpg"];
         } elseif (in_array($o['codigo'], [400, 404], true)) {
+            $this->motivo = 'Ya no existe: vídeo borrado';
+
             return null;
         }
 
@@ -350,8 +527,15 @@ class EnlacesInfoService
             return null;
         }
         $j = json_decode($x[1], true)['__DEFAULT_SCOPE__'] ?? [];
-        $i = ($j['webapp.video-detail'] ?? $j['webapp.reflow.video.detail'] ?? [])['itemInfo']['itemStruct'] ?? null;
+        $v = $j['webapp.video-detail'] ?? $j['webapp.reflow.video.detail'] ?? [];
+        $i = $v['itemInfo']['itemStruct'] ?? null;
         if (! $i) {
+            if (! empty($v['statusCode'])) {
+                $this->motivo = str_contains((string) ($v['statusMsg'] ?? ''), 'deleted')
+                    ? 'Ya no existe: vídeo borrado'
+                    : 'TikTok no lo enseña ahora mismo: ábrelo';
+            }
+
             return null;
         }
         $autor = is_array($i['author'] ?? null) ? $i['author'] : [];
@@ -376,7 +560,11 @@ class EnlacesInfoService
 
     private function xEmbed(string $url): ?array
     {
-        $j = json_decode($this->bajar('https://publish.twitter.com/oembed?omit_script=1&url=' . urlencode(strtok($url, '?')), 200_000)['cuerpo'], true);
+        $r = $this->bajar('https://publish.twitter.com/oembed?omit_script=1&url=' . urlencode(strtok($url, '?')), 200_000);
+        if ($r['codigo'] === 404 && str_contains($url, '/status/')) {
+            $this->motivo = 'Ya no existe: publicación borrada o privada';
+        }
+        $j = json_decode($r['cuerpo'], true);
         if (empty($j['html']) || ! preg_match('~<p[^>]*>(.*?)</p>~s', $j['html'], $x)) {
             return null;
         }

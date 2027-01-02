@@ -20,9 +20,6 @@ class EnlacesInfo extends BaseCommand
         '--importar'   => 'Carga writable/enlaces_info.json (sube antes la carpeta public/enlaces-img).',
     ];
 
-    /** Fallos seguidos de un mismo servicio antes de dejarlo por hoy. */
-    private const FALLOS_SEGUIDOS = 8;
-
     public function run(array $params)
     {
         $s    = new EnlacesInfoService();
@@ -56,21 +53,19 @@ class EnlacesInfo extends BaseCommand
         $pausa = (float) (CLI::getOption('pausa') ?? 1.5);
         $urls  = $s->pendientes((int) (CLI::getOption('tope') ?: 100000));
         $total = count($urls);
-        $n     = ['ok' => 0, 'nada' => 0, 'fallo' => 0];
-        $seguidos = [];
+        $n     = ['ok' => 0, 'nada' => 0, 'fallo' => 0, 'bloqueo' => 0];
         CLI::write("$total enlaces por completar.");
 
         foreach ($urls as $k => $url) {
             $servicio = EnlacesInfoService::servicio($url);
-            if ($servicio !== 'web' && ($seguidos[$servicio] ?? 0) >= self::FALLOS_SEGUIDOS) {
+            if (in_array($servicio, $s->descansan(), true)) {
                 continue;
             }
             $i = $s->obtener($url);
             $n[$i['estado']]++;
-            $seguidos[$servicio] = $i['estado'] === 'fallo' ? ($seguidos[$servicio] ?? 0) + 1 : 0;
-            CLI::write(sprintf('%4d/%d  %-5s %-9s %s', $k + 1, $total, $i['estado'], $servicio, mb_strimwidth((string) ($i['titulo'] ?: $i['autor'] ?: $url), 0, 80, '…')), $i['estado'] === 'ok' ? null : 'yellow');
-            if ($servicio !== 'web' && $seguidos[$servicio] === self::FALLOS_SEGUIDOS) {
-                CLI::write("$servicio falla seguido: parece que nos bloquea. Lo dejo por esta vez; repite el comando más tarde.", 'red');
+            CLI::write(sprintf('%4d/%d  %-7s %-9s %s', $k + 1, $total, $i['estado'], $servicio, mb_strimwidth((string) ($i['titulo'] ?: $i['autor'] ?: $url), 0, 80, '…')), $i['estado'] === 'ok' ? null : 'yellow');
+            if ($i['estado'] === 'bloqueo') {
+                CLI::write("$servicio nos bloquea: sigo con los demás. Repite el comando dentro de media hora.", 'red');
             }
             usleep((int) ($pausa * 1_000_000));
         }

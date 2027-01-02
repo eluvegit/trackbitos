@@ -119,14 +119,15 @@ class EnlacesPropuestas
         // 1. Leer la web de los que no tienen nada (con pausa: Instagram bloquea si vas deprisa)
         if ($leer && $this->info->disponible()) {
             $hasta = microtime(true) + $segundosLeyendo;
-            $urls  = array_column($this->porLeerQ()->select('e.url')->orderBy('e.id', 'DESC')->limit(self::TANDA_LEER)->get()->getResultArray(), 'url');
+            // Primero los nunca pedidos y alternando servicios, para no insistir en los mismos
+            $urls  = $this->info->turnos(array_column($this->porLeerQ()->select('e.url')
+                ->orderBy('COALESCE(i.intentos, 0)', '', false)->orderBy('e.id', 'DESC')->get()->getResultArray(), 'url'), self::TANDA_LEER);
             foreach ($urls as $url) {
                 if (microtime(true) > $hasta) {
                     break;
                 }
                 $this->db->reconnect();
-                $this->info->obtener($url);
-                $sal['leidos']++;
+                $sal['leidos'] += ($this->info->obtener($url)['estado'] ?? '') === 'bloqueo' ? 0 : 1;
                 usleep(400_000);
             }
         }

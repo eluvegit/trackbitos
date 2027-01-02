@@ -36,7 +36,24 @@ class EnlacesInfo extends BaseController
         return $this->response->setJSON([
             'faltan' => $s->faltan(),
             'estado' => $i['estado'] ?? 'fin',
+            'descansan' => $s->descansan(),
             'titulo' => $i ? mb_strimwidth((string) ($i['titulo'] ?: $i['autor'] ?: $url), 0, 90, '…') : '',
         ]);
+    }
+
+    /** Vuelve a mirar un «quizá roto». El listado lo llama en bucle, devolviendo el `desde` de la primera respuesta. */
+    public function comprobar()
+    {
+        session_write_close();
+        $s     = new EnlacesInfoService();
+        $desde = (string) $this->request->getPost('desde');
+        if (! preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $desde)) {
+            $desde = date('Y-m-d H:i:s');
+        }
+        if (! $s->disponible()) {
+            return $this->response->setStatusCode(422)->setJSON(['error' => 'Falta pasar la migración.']);
+        }
+
+        return $this->response->setJSON($s->comprobarSiguiente($desde) + ['desde' => $desde, 'descansan' => $s->descansan()]);
     }
 }
