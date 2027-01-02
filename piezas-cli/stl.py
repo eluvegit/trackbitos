@@ -34,6 +34,7 @@ from typing import Optional
 from trackbitos import (
     CONFIG_DIR,
     ENCODING_LECTURA,
+    _es_carpeta_de_pieza,
     api_descargar,
     api_get,
     cargar_config,
@@ -141,6 +142,25 @@ def exigir_blender(config: dict) -> str:
             ' en "blender" (p.ej. "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe").'
         )
     return blender
+
+
+def _base_de_conjunto(args) -> Path:
+    """
+    Carpeta base de lo que NO es de una sola pieza (placa, sin-imagen,
+    sueltas). `trackbitos trabajar` deja la terminal dentro de la carpeta de
+    la pieza: lanzar ahí `stl p 84` creaba otra placa 84 dentro de ella y la
+    de siempre se quedaba con la versión vieja. Se sube hasta salir de las
+    carpetas de pieza. Un --dir escrito a mano se respeta tal cual.
+    """
+    base = Path(args.dir).resolve()
+    if args.dir != ".":
+        return base
+    origen = base
+    while base.parent != base and _es_carpeta_de_pieza(base):
+        base = base.parent
+    if base != origen:
+        print(f"\n  · {origen.name} es la carpeta de una pieza: los STL van a {base}")
+    return base
 
 
 def resolver_backup_dir(stl_cfg: dict, base_dir: Path) -> Path:
@@ -760,7 +780,7 @@ def cmd_placa(args) -> int:
     config = cargar_config()
     stl_cfg = cargar_stl_config()
     blender_exe = exigir_blender(stl_cfg)
-    base_dir = Path(args.dir).resolve()
+    base_dir = _base_de_conjunto(args)
     backup_dir = resolver_backup_dir(stl_cfg, base_dir)
     placas_dir = resolver_placas_dir(stl_cfg, base_dir)
     escala = float(stl_cfg.get("escala") or DEFAULT_ESCALA)
@@ -886,7 +906,7 @@ def cmd_sin_imagen(args) -> int:
     config = cargar_config()
     stl_cfg = cargar_stl_config()
     blender_exe = exigir_blender(stl_cfg)
-    base_dir = Path(args.dir).resolve()
+    base_dir = _base_de_conjunto(args)
     backup_dir = resolver_backup_dir(stl_cfg, base_dir)
     escala = float(stl_cfg.get("escala") or DEFAULT_ESCALA)
 
@@ -993,7 +1013,7 @@ def cmd_sueltas(args) -> int:
     config = cargar_config()
     stl_cfg = cargar_stl_config()
     blender_exe = exigir_blender(stl_cfg)
-    base_dir = Path(args.dir).resolve()
+    base_dir = _base_de_conjunto(args)
     backup_dir = resolver_backup_dir(stl_cfg, base_dir)
     escala = float(stl_cfg.get("escala") or DEFAULT_ESCALA)
 
