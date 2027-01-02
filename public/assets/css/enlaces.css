@@ -315,3 +315,19 @@
 .en-hilo-mas { justify-self: start; }
 .en-rep-hilo { margin-top: 10px; }
 @media (max-width: 620px) { .en-hilo-i > .fv-ibtn { width: 40px; height: 40px; } }
+
+/* ---------- modo «Seleccionar» del listado ---------- */
+.en-marca { display: none; place-items: center; width: 40px; height: 40px; margin: -6px 0 0; cursor: pointer; }
+.en-marca input { width: 20px; height: 20px; margin: 0; accent-color: var(--fv-accent); cursor: pointer; }
+.en-sel .en-marca { display: grid; }
+.en-sel .en-check, .en-sel .en-btns { display: none; }
+.en-sel .en-item { opacity: 1; }
+.en-item.marcado, .en-item.marcado:hover { background: color-mix(in srgb, var(--fv-accent) 14%, transparent); }
+#btnSeleccionar.on { border-color: var(--fv-accent) !important; }
+.en-sel-barra { margin-top: 12px; }
+.en-sel-barra .fv-btn:disabled { opacity: .45; cursor: default; }
+.en-sel-der { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+@media (max-width: 620px) {
+  .en-marca { width: 36px; height: 36px; }
+  .en-sel-barra .fv-btn { height: 36px; }
+}

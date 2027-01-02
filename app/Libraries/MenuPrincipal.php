@@ -47,6 +47,7 @@ class MenuPrincipal
             ['ruta' => 'rodajes', 'emoji' => '🎬', 'icono' => 'bi-film', 'titulo' => 'Rodajes', 'area' => 'creacion', 'corto' => 'Escenas de un rodaje', 'texto' => 'Permite gestionar las escenas de un rodaje.'],
             ['ruta' => 'sesiones', 'emoji' => '📸', 'icono' => 'bi-camera', 'titulo' => 'Sesiones', 'area' => 'creacion', 'corto' => 'Kanban de sesiones', 'texto' => 'Kanban de sesiones de foto/vídeo: moodboard, equipo y model releases.'],
             ['ruta' => 'piezas/pedidos', 'emoji' => '🧱', 'icono' => 'bi-box', 'titulo' => 'Piezas', 'area' => 'creacion', 'corto' => 'Modelos 3D y stock', 'texto' => 'Versionado de modelos 3D en Blender: qué versión es la buena y dónde está.'],
+            ['ruta' => 'forja', 'emoji' => '🔥', 'icono' => 'bi-device-hdd-stack', 'titulo' => 'Forja', 'area' => 'creacion', 'corto' => 'Brutos y discos', 'texto' => 'Dónde están los brutos: qué hay en cada disco, qué tiene copia y qué no.'],
             ['ruta' => 'silo', 'emoji' => '🗄️', 'icono' => 'bi-archive', 'titulo' => 'Silo', 'area' => 'creacion', 'corto' => 'Material terminado', 'texto' => 'Archivo de material resultante: fotos y vídeos editados, clasificados y ubicados.'],
         ];
     }

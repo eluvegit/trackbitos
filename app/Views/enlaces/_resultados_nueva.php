@@ -44,6 +44,9 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
 <?php endif; ?>
 
 <?php if (!empty($enlaces)): ?>
+    <?php if ($visto === 'rotos'): ?>
+        <div class="en-aviso"><i class="bi bi-exclamation-triangle"></i>Al leerlos, la web no respondió o no enseñó nada. Puede que alguno aún funcione (Instagram y TikTok a veces solo bloquean): abre los que dudes antes de borrar.</div>
+    <?php endif; ?>
     <div class="en-lista">
         <?php foreach ($enlaces as $e): ?>
             <?php
@@ -59,6 +62,8 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
             <div class="en-item<?= $visto ? ' visto' : '' ?><?= $archivado ? ' archivado' : '' ?>" data-id="<?= $id ?>">
                 <button type="button" class="en-check btn-toggle-visto" data-id="<?= $id ?>" aria-pressed="<?= $visto ? 'true' : 'false' ?>" title="<?= $visto ? 'Visto (tocar para desmarcar)' : 'Marcar como visto' ?>"><i class="bi <?= $visto ? 'bi-check-circle-fill' : 'bi-circle' ?>"></i></button>
 
+                <label class="en-marca" title="Marcar"><input type="checkbox" value="<?= $id ?>" aria-label="Marcar este enlace"></label>
+
                 <div class="en-cuerpo">
                     <a href="<?= esc($e['url'], 'attr') ?>" target="_blank" rel="noopener" class="en-titulo"><?= esc($titulo) ?></a><?= enl_marca_ia($e) ?>
                     <div class="rc-meta en-meta">
@@ -68,6 +73,7 @@ $hayFiltros = $q !== '' || $panelActiveCount > 0;
                         <?php if (!empty($info['autor'])): ?><span class="en-autor"><?= esc($info['autor']) ?></span><?php endif; ?>
                         <span title="<?= esc(date('d/m/Y', strtotime($e['fecha'])), 'attr') ?>"><?= esc(enl_hace($e['fecha'])) ?></span>
                         <?php if ($rel > 0): ?><span class="en-rel"><?= str_repeat('★', $rel) ?></span><?php endif; ?>
+                        <?php if (!empty($e['info_estado'])): ?><span class="e-warn"><i class="bi bi-exclamation-triangle"></i><?= $e['info_estado'] === 'fallo' ? 'No respondió' : 'No enseña nada' ?></span><?php endif; ?>
                         <?php if ($archivado): ?><span class="e-neu"><i class="bi bi-archive"></i>Archivado</span><?php endif; ?>
                     </div>
                     <?php if (!empty($coincidencias[$id])): ?>

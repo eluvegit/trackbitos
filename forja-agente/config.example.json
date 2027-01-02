@@ -1,0 +1,5 @@
+{
+  "api_base": "https://trackbitos.host",
+  "token": "el silo.apiToken del .env de esa web",
+  "verificar_tls": false
+}

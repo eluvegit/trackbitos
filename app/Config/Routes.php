@@ -517,6 +517,7 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->GET('editar/(:num)', 'Enlaces::editar/$1');
     $routes->POST('actualizar/(:num)', 'Enlaces::actualizar/$1');
     $routes->GET('borrar/(:num)', 'Enlaces::borrar/$1');
+    $routes->POST('varios', 'Enlaces::varios'); // AJAX: accion=borrar|archivar sobre ids[] (modo «Seleccionar»)
 
 
     // gestión de categorías
@@ -1419,6 +1420,19 @@ $routes->group('silo/agente', ['filter' => 'siloApi', 'namespace' => 'App\Contro
     // Alta de USB con el disco delante: silo --alta (crea o vincula + mide).
     $routes->POST('unidades/alta', 'Agente::alta');
     $routes->POST('unidades/(:num)/vincular', 'Agente::vincular/$1');
+});
+
+// ---- Forja: brutos y proyectos en curso. El resumen lo manda forja-agente/forja.py
+// con el mismo token que el agente de Silo (silo.apiToken). ----
+$routes->group('forja', ['filter' => 'admin', 'namespace' => 'App\Controllers\Forja'], static function ($routes) {
+    $routes->GET('/', 'Web::index');
+    $routes->GET('ayuda', 'Web::ayuda');
+    $routes->GET('carpetas', 'Web::carpetas');
+});
+$routes->group('forja/agente', ['filter' => 'siloApi', 'namespace' => 'App\Controllers\Forja'], static function ($routes) {
+    $routes->POST('censo', 'Agente::inicio');
+    $routes->POST('censo/(:num)/carpetas', 'Agente::carpetas/$1');
+    $routes->POST('censo/(:num)/fin', 'Agente::fin/$1');
 });
 
 // ---- Cuenta: gestión del propio usuario (cambio de contraseña) ----

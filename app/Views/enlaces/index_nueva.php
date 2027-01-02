@@ -16,6 +16,7 @@ if ($pendientesRevision > 0) {
 }
 
 ob_start(); ?>
+<button type="button" class="fv-btn" id="btnSeleccionar" aria-pressed="false" title="Marcar varios para borrarlos o archivarlos"><i class="bi bi-check2-square"></i>Seleccionar</button>
 <button type="button" class="fv-ibtn" id="btnEnfoque" title="Modo enfoque: de uno en uno (E)"><i class="bi bi-arrows-fullscreen"></i></button>
 <a class="fv-btn" href="<?= site_url('enlaces/repaso') ?>"><i class="bi bi-fire"></i>Repaso</a>
 <a class="fv-btn fv-btn-pri" href="<?= site_url('enlaces/crear') ?>"><i class="bi bi-plus-lg"></i>Agregar</a>
@@ -65,6 +66,7 @@ ob_start(); ?>
                         <button type="button" data-value="0">No vistos</button>
                         <button type="button" data-value="1">Vistos</button>
                         <?php if (!empty($hayArchivo)): ?><button type="button" data-value="arch">Archivados</button><?php endif; ?>
+                        <?php if (!empty($hayInfo)): ?><button type="button" data-value="rotos" title="La web no respondió o no enseñó nada al leerla">Quizá rotos</button><?php endif; ?>
                     </div>
                     <input type="hidden" name="visto" id="inputVisto" value="<?= esc($visto) ?>">
                 </div>
@@ -82,6 +84,17 @@ ob_start(); ?>
     </form>
 
     <div id="enlResultados"><?= view('enlaces/_resultados_nueva', get_defined_vars()) ?></div>
+
+    <!-- Modo «Seleccionar»: barra con lo marcado -->
+    <div class="en-fusion en-sel-barra" id="selBarra" hidden>
+        <b id="selCuenta" aria-live="polite">0 marcados</b>
+        <button type="button" class="fv-btn fv-btn-sm" id="selTodos">Marcar todos</button>
+        <span class="en-sel-der">
+            <?php if (!empty($hayArchivo)): ?><button type="button" class="fv-btn fv-btn-sm" data-sel="archivar" disabled><i class="bi bi-archive"></i>Archivar</button><?php endif; ?>
+            <button type="button" class="fv-btn fv-btn-sm fv-btn-peligro" data-sel="borrar" disabled><i class="bi bi-trash"></i>Borrar</button>
+            <button type="button" class="fv-btn fv-btn-sm" id="selSalir">Salir</button>
+        </span>
+    </div>
 </div>
 
 <!-- Modo enfoque: recorre los resultados de uno en uno -->
@@ -223,7 +236,7 @@ ob_start(); ?>
         const p = new URLSearchParams();
         const q = inputQ.value.trim();
         if (q) p.set('q', q);
-        if (['0', '1', 'arch'].includes(inputVisto.value)) p.set('visto', inputVisto.value);
+        if (['0', '1', 'arch', 'rotos'].includes(inputVisto.value)) p.set('visto', inputVisto.value);
         catSel.forEach(id => p.append('cats[]', id));
         tagPicker.selected.forEach(id => p.append('tag_ids[]', id));
         if ((catSel.size + tagPicker.selected.size) >= 2 && inputMatch.value === 'all') p.set('match', 'all');
@@ -257,6 +270,7 @@ ob_start(); ?>
             pintarCuenta(d);
             tagPicker.setOptions(d.tagsDisp || []);
             refrescarEnfoque();
+            refrescarSel();
         } catch (e) {
             // fallo puntual de red: se reintenta en el siguiente cambio
         } finally {
@@ -271,7 +285,7 @@ ob_start(); ?>
         const p = new URL(href, location.origin).searchParams;
         inputQ.value = p.get('q') || '';
         pintarX();
-        inputVisto.value = ['0', '1', 'arch'].includes(p.get('visto')) ? p.get('visto') : '';
+        inputVisto.value = ['0', '1', 'arch', 'rotos'].includes(p.get('visto')) ? p.get('visto') : '';
         inputMatch.value = p.get('match') === 'all' ? 'all' : 'any';
         catSel.clear();
         lista(p, 'cats').forEach(id => catSel.add(id));
@@ -346,6 +360,89 @@ ob_start(); ?>
         if (v) { v.disabled = true; await toggleVisto(v.closest('.en-item')); v.disabled = false; return; }
         const d = e.target.closest('.btn-desarchivar');
         if (d) { d.disabled = true; const r = await post(DESARCH_URL + '/' + d.dataset.id); if (r.ok) liveSearch(false); else d.disabled = false; }
+    });
+
+    // ============= Modo «Seleccionar»: marcar varios y borrar / archivar =============
+    const selBarra = $('selBarra');
+    const btnSel = $('btnSeleccionar');
+    const marcados = new Set();
+    let seleccionando = false, ultima = null, trabajando = false;
+    const casillas = () => [...elRes.querySelectorAll('.en-marca input')];
+
+    function pintarSel() {
+        const cs = casillas();
+        cs.forEach(c => { c.checked = marcados.has(c.value); c.closest('.en-item').classList.toggle('marcado', seleccionando && c.checked); });
+        const n = marcados.size;
+        $('selCuenta').textContent = n + (n === 1 ? ' marcado' : ' marcados');
+        $('selTodos').textContent = cs.length && n === cs.length ? 'Desmarcar todos' : 'Marcar todos (' + cs.length + ')';
+        $('selTodos').disabled = trabajando || !cs.length;
+        selBarra.querySelectorAll('[data-sel]').forEach(b => { b.disabled = trabajando || !n; });
+    }
+    function modoSel(on) {
+        seleccionando = on;
+        ultima = null;
+        marcados.clear();
+        elRes.classList.toggle('en-sel', on);
+        btnSel.setAttribute('aria-pressed', String(on));
+        btnSel.classList.toggle('on', on);
+        selBarra.hidden = !on;
+        pintarSel();
+    }
+    // Al cambiar la lista solo siguen marcados los que se ven: nunca se borra algo que no está en pantalla.
+    function refrescarSel() {
+        const hay = new Set(casillas().map(c => c.value));
+        marcados.forEach(id => { if (!hay.has(id)) marcados.delete(id); });
+        ultima = null;
+        pintarSel();
+    }
+
+    btnSel.addEventListener('click', () => modoSel(!seleccionando));
+    $('selSalir').addEventListener('click', () => modoSel(false));
+    $('selTodos').addEventListener('click', () => {
+        const cs = casillas();
+        const todos = marcados.size === cs.length;
+        marcados.clear();
+        if (!todos) cs.forEach(c => marcados.add(c.value));
+        pintarSel();
+    });
+
+    // Con Mayús se marca (o desmarca) todo el tramo desde la última casilla tocada.
+    elRes.addEventListener('click', e => {
+        const c = e.target.closest('.en-marca input');
+        if (!c || trabajando) return;
+        const cs = casillas(), i = cs.indexOf(c);
+        const desde = e.shiftKey && ultima !== null ? ultima : i;
+        for (let k = Math.min(desde, i); k <= Math.max(desde, i); k++) {
+            c.checked ? marcados.add(cs[k].value) : marcados.delete(cs[k].value);
+        }
+        ultima = i;
+        pintarSel();
+    });
+
+    selBarra.addEventListener('click', async e => {
+        const accion = e.target.closest('[data-sel]')?.dataset.sel;
+        if (!accion || trabajando || !marcados.size) return;
+        const n = marcados.size;
+        if (accion === 'borrar' && !confirm((n === 1 ? '¿Borrar este enlace' : '¿Borrar estos ' + n + ' enlaces') + ' para siempre? No se puede deshacer.')) return;
+        const datos = new URLSearchParams({ accion });
+        marcados.forEach(id => datos.append('ids[]', id));
+        trabajando = true;
+        pintarSel();
+        try {
+            const r = await fetch('<?= site_url('enlaces/varios') ?>', { method: 'POST', body: datos, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.ok) throw new Error(d.error || 'No se ha podido. Prueba otra vez.');
+            marcados.clear();
+            await liveSearch(false);
+            $('selCuenta').textContent = d.hechos + (accion === 'borrar' ? (d.hechos === 1 ? ' borrado' : ' borrados') : (d.hechos === 1 ? ' archivado' : ' archivados'));
+        } catch (err) {
+            alert(err instanceof TypeError ? 'No hay conexión. Prueba otra vez.' : err.message);
+        } finally {
+            trabajando = false;
+            const aviso = $('selCuenta').textContent;
+            pintarSel();
+            if (!marcados.size) $('selCuenta').textContent = aviso;
+        }
     });
 
     // ============= Modo enfoque =============

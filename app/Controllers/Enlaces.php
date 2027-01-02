@@ -37,6 +37,9 @@ class Enlaces extends BaseController
     /** Tope de resultados de una búsqueda antes de pedir que se afine. */
     private const TOPE_RESULTADOS = 50;
 
+    /** Con el filtro «Quizá rotos» se listan más: la gracia es repasarlos y borrarlos de una vez. */
+    private const TOPE_ROTOS = 200;
+
     /** Palabras de `q` que se tienen en cuenta (evita consultas absurdas si alguien pega un párrafo). */
     private const MAX_PALABRAS_BUSQUEDA = 8;
 
@@ -90,9 +93,13 @@ class Enlaces extends BaseController
             ? []
             : array_slice(preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY), 0, self::MAX_PALABRAS_BUSQUEDA);
 
-        $visto  = $req->getGet('visto'); // '', '0', '1', 'arch' (solo archivados)
+        $visto  = $req->getGet('visto'); // '', '0', '1', 'arch' (solo archivados), 'rotos' (la web no respondió o no enseñó nada)
         $hayArchivo = $this->archivadoDisponible($db);
         if ($visto === 'arch' && !$hayArchivo) {
+            $visto = '';
+        }
+        $hayInfo = (new \App\Services\EnlacesInfoService())->disponible();
+        if ($visto === 'rotos' && !$hayInfo) {
             $visto = '';
         }
         $match  = strtolower((string) $req->getGet('match')) === 'all' ? 'all' : 'any';
@@ -133,13 +140,14 @@ class Enlaces extends BaseController
             $tagIds = array_values(array_unique(array_merge($tagIds, array_map('intval', $tagIdsFromCb))));
         }
 
-        $hayFiltro = $q !== '' || in_array($visto, ['0', '1', 'arch'], true) || !empty($cats) || !empty($tagIds);
+        $hayFiltro = $q !== '' || in_array($visto, ['0', '1', 'arch', 'rotos'], true) || !empty($cats) || !empty($tagIds);
 
         // Nunca pantalla en blanco: sin búsqueda ni filtro se listan los más
         // recientes (por id, que es el orden de alta real — la fecha suele ser
         // la del import). Con búsqueda/filtro, hasta el tope y se pide afinar.
         $modoReciente = !$hayFiltro;
-        $limite       = $modoReciente ? self::RECIENTES_POR_DEFECTO : self::TOPE_RESULTADOS;
+        $tope         = $visto === 'rotos' ? self::TOPE_ROTOS : self::TOPE_RESULTADOS;
+        $limite       = $modoReciente ? self::RECIENTES_POR_DEFECTO : $tope;
 
         // Sirve para distinguir en la vista "no hay ningún enlace" de "hay,
         // pero estás viendo solo una parte".
@@ -167,6 +175,14 @@ class Enlaces extends BaseController
         // Visto
         if ($visto === '0' || $visto === '1') {
             $builder->where('e.visto', (int)$visto);
+        }
+
+        // Quizá rotos: al leer la web no contestó, nos bloqueó o no enseñó nada.
+        // Es una sospecha, no una certeza (Instagram o TikTok a veces solo bloquean).
+        if ($visto === 'rotos') {
+            $builder->select('MAX(ir.estado) AS info_estado', false)
+                ->join('enlaces_info ir', 'ir.huella = MD5(TRIM(e.url))', 'inner', false)
+                ->whereIn('ir.estado', ['fallo', 'nada']);
         }
 
         // Archivados ("Fuera" en el repaso): solo se ven con su filtro.
@@ -323,9 +339,9 @@ class Enlaces extends BaseController
                 ]),
             ];
         }
-        if (in_array($visto, ['0', '1', 'arch'], true)) {
+        if (in_array($visto, ['0', '1', 'arch', 'rotos'], true)) {
             $chipsActivos[] = [
-                'texto' => ['0' => 'No vistos', '1' => 'Vistos', 'arch' => 'Archivados'][$visto],
+                'texto' => ['0' => 'No vistos', '1' => 'Vistos', 'arch' => 'Archivados', 'rotos' => 'Quizá rotos'][$visto],
                 'url'   => $this->urlBusqueda(array_filter([
                     'q' => $q, 'match' => $match,
                 ], fn($v) => $v !== '' && $v !== null) + ['cats' => $cats, 'tag_ids' => $tagIdsSel]),
@@ -341,7 +357,7 @@ class Enlaces extends BaseController
         }
 
         // Cuenta solo lo que vive dentro del panel colapsable (para el badge y el auto-expandir)
-        $panelActiveCount = count($cats) + count($tagIdsSel) + (in_array($visto, ['0', '1', 'arch'], true) ? 1 : 0);
+        $panelActiveCount = count($cats) + count($tagIdsSel) + (in_array($visto, ['0', '1', 'arch', 'rotos'], true) ? 1 : 0);
 
         // "Coincidió en…": para cada resultado, en qué casó la búsqueda —
         // título / URL / nota / categoría «X» / etiqueta «Y». Se calcula sobre
@@ -426,6 +442,7 @@ class Enlaces extends BaseController
             'qWords'           => $qWords,
             'visto'            => $visto,
             'hayArchivo'       => $hayArchivo,
+            'hayInfo'          => $hayInfo,
             'match'            => $match,
             'chipsActivos'      => $chipsActivos,
             'panelActiveCount'  => $panelActiveCount,
@@ -435,7 +452,7 @@ class Enlaces extends BaseController
             'hayMas'            => $hayMas,
             'coincidencias'     => $coincidencias,
             'sugerenciasRefinar' => $sugerenciasRefinar,
-            'topeResultados'    => self::TOPE_RESULTADOS,
+            'topeResultados'    => $tope,
         ];
     }
 
@@ -756,6 +773,52 @@ class Enlaces extends BaseController
         $this->enlaces->delete($id);
         $volver = enl_volver((string) $this->request->getGet('volver')) ?: site_url('enlaces');
         return redirect()->to($volver)->with('mensaje', 'Enlace eliminado');
+    }
+
+    /**
+     * AJAX (modo «Seleccionar» del listado): borra o archiva varios de una vez.
+     * POST: accion = borrar | archivar, ids[].
+     */
+    public function varios()
+    {
+        $db     = \Config\Database::connect();
+        $accion = (string) $this->request->getPost('accion');
+        $ids    = array_values(array_unique(array_filter(
+            array_map('intval', (array) ($this->request->getPost('ids') ?? [])),
+            static fn($id) => $id > 0
+        )));
+
+        if (!$ids || !in_array($accion, ['borrar', 'archivar'], true)
+            || ($accion === 'archivar' && !$this->archivadoDisponible($db))) {
+            return $this->response->setStatusCode(422)->setJSON(['error' => 'No hay nada marcado.']);
+        }
+
+        if ($accion === 'archivar') {
+            $db->table('enlaces_items')->whereIn('id', $ids)->where('archivado_at', null)
+                ->update(['archivado_at' => date('Y-m-d H:i:s')]);
+
+            return $this->response->setJSON(['ok' => true, 'hechos' => $db->affectedRows()]);
+        }
+
+        $db->transStart();
+        // Lo que cuelga del enlace y no tiene clave foránea. `enlaces_repasos`
+        // se queda: es el historial del que sale la racha.
+        foreach (['enlaces_fichas', 'enlaces_grupo_items', 'enlaces_marcas', 'enlaces_propuestas'] as $tabla) {
+            if ($db->tableExists($tabla)) {
+                $db->table($tabla)->whereIn('item_id', $ids)->delete();
+            }
+        }
+        $this->enlaceCategorias->whereIn('item_id', $ids)->delete();
+        $this->enlaceEtiquetas->whereIn('item_id', $ids)->delete();
+        $db->table('enlaces_items')->whereIn('id', $ids)->delete();
+        $hechos = $db->affectedRows();
+        $db->transComplete();
+
+        if (!$db->transStatus()) {
+            return $this->response->setStatusCode(500)->setJSON(['error' => 'No se ha podido borrar; no se ha tocado nada.']);
+        }
+
+        return $this->response->setJSON(['ok' => true, 'hechos' => $hechos]);
     }
 
     // CRUD simple de categorías/etiquetas
