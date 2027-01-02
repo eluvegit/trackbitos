@@ -558,6 +558,7 @@ $routes->group('enlaces', ['filter' => 'admin'], static function ($routes) {
     $routes->POST('revision/fuera/(:num)',          'EnlacesPropuestas::fuera/$1');       // AJAX: archivar
     $routes->POST('revision/estrellas/(:num)',      'EnlacesPropuestas::estrellas/$1');   // AJAX: estrellas (0–5) sin aceptar la fila
     $routes->POST('revision/desarchivar/(:num)',    'EnlacesPropuestas::desarchivar/$1'); // AJAX: deshacer «Fuera»
+    $routes->POST('revision/rehacer',               'EnlacesPropuestas::rehacer');        // AJAX: con IA, rehace lo puesto a ciegas (una tanda)
     $routes->POST('preparar',                       'EnlacesPropuestas::preparar');       // AJAX: leer webs + proponer + colocar (una tanda)
 
     $routes->GET('revision',               'Enlaces::revision');              // dashboard de revisión

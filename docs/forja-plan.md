@@ -91,9 +91,9 @@
 
 ### Lista para que todo esté en dos discos (2027-01-02, sin empezar; cada copia necesita su sí)
 1. **J: por debajo de 45-50 °C** antes de copiar. Estaba a 50 en reposo.
-2. **H: → J:** `RAWS 2026` salvo la sesión de danza, que ya está en `RAW25-` y J:; `RENDERS VHS`; y el `19-07-1992 Cumple.mp4` suelto en el escritorio de R:. 134 GB.
-3. **R: → J:** la carpeta de catálogos entera (127 GB) y las bases de proyectos de DaVinci (40 MB). Lightroom, Capture One y DaVinci cerrados.
-4. **`RAW-23/VID-22` → J:** su catálogo de Lightroom del 2025-01-19 (1,3 GB), junto al de R:, sin mezclar.
+2. **H: → J:** `RAWS 2026` salvo la sesión de danza, que ya está en `RAW25-` y J:; `RENDERS VHS`; y el `19-07-1992 Cumple.mp4` suelto en el escritorio de R:. 134 GB. **Hecho y comprobado el 2027-01-02**, en `J:\_FORJA`.
+3. **R: → J:** solo lo esencial de la versión actual de cada catálogo general (bases, ajustes y máscaras; sin vistas previas, cachés ni versiones antiguas) y las bases de DaVinci. 7 GB. **Hecho y comprobado el 2027-01-02**, en `J:\_FORJA\SSD 2`. Repetir cuando se edite.
+4. El catálogo de Lightroom de `RAW-23/VID-22` no hace falta: tiene el mismo contenido que el de R:.
 5. **`RAW-23/VID-22` → `BKRAW-23`:** 372 ediciones más nuevas (13,8 GB; libres 34). La versión vieja se aparta en una carpeta con fecha, no se pisa.
 6. **`RAW24-/VID24-` → `BKRAW24-/BKVID24-`:** lo que no está en ningún otro disco, 8,2 GB sin las vistas previas de Lightroom.
 7. **Comprobar** cada copia comparando los archivos enteros y volver a censar J:, `BKRAW-23` y `BKRAW24-`.

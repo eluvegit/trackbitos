@@ -164,10 +164,11 @@ class RedEnlacesIA
      * Lo que no encaja de verdad se queda sin grupo: mejor suelto que mal puesto.
      *
      * @param list<int> $ids como mucho ~25 por llamada
+     * @param bool $rehacer cambiar la ficha que ya tienen (se hizo sin poder leer su web)
      * @return array<int, list<int>> grupos en los que ha entrado cada enlace
      * @throws \RuntimeException si la API falla
      */
-    public function colocar(array $ids): array
+    public function colocar(array $ids, bool $rehacer = false): array
     {
         $datos = $this->red->paraColocar($ids);
         if (! $datos) {
@@ -222,7 +223,7 @@ class RedEnlacesIA
             }
             $gs = array_slice(array_values(array_unique(array_filter(array_map('intval', $f['grupos']), static fn ($g) => isset($grupos[$g])))), 0, 2);
             $f['conceptos'] = array_slice(array_map(static fn ($c) => mb_substr(mb_strtolower(trim($c)), 0, 40), $f['conceptos']), 0, 5);
-            $this->red->guardarColocacion($id, $f, $gs);
+            $this->red->guardarColocacion($id, $f, $gs, $rehacer);
             $sal[$id] = $gs;
         }
 

@@ -1743,6 +1743,7 @@ class Enlaces extends BaseController
         return view(enl_vista('enlaces/revision'), [
             'pendientes'    => (int)$pendientes,
             'provisionales' => $prop->provisionales(),
+            'rehacer'       => $prop->paraRehacer(),
             'faltan'        => $prop->faltan(),
         ]);
     }

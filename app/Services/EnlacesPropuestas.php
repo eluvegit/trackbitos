@@ -237,10 +237,11 @@ class EnlacesPropuestas
      * Pide a Haiku propuesta para estos enlaces y la aplica.
      *
      * @param list<int> $ids como mucho ~20
+     * @param bool $rehacer cambiar lo que la IA puso a ciegas (ver rehacerTanda)
      * @return int cuántos han recibido título
      * @throws \RuntimeException si la IA falla
      */
-    public function proponer(array $ids): int
+    public function proponer(array $ids, bool $rehacer = false): int
     {
         $ids = array_values(array_filter(array_map('intval', $ids)));
         if (! $ids) {
@@ -301,12 +302,17 @@ class EnlacesPropuestas
             $vistos[$id] = true;
             $catIds = array_slice(array_values(array_unique(array_filter(array_map('intval', $p['categorias']), static fn ($c) => isset($cats[$c])))), 0, EnlacesCategoriasGuia::MAX);
             $nombres = array_slice(array_values(array_unique(array_filter(array_map(static fn ($t) => mb_substr(mb_strtolower(trim($t)), 0, 60), $p['etiquetas'])))), 0, 5);
-            if ($this->aplicar($id, mb_substr(trim($p['titulo']), 0, 255), $catIds, $nombres, $p['certeza'])) {
+            $titulo = mb_substr(trim($p['titulo']), 0, 255);
+            if ($rehacer ? $this->reaplicar($id, $titulo, $catIds, $nombres, $p['certeza']) : $this->aplicar($id, $titulo, $catIds, $nombres, $p['certeza'])) {
                 $hechos++;
             }
         }
         // Los que la IA se ha saltado: no se reintentan en bucle
         foreach (array_diff(array_keys($items), array_keys($vistos)) as $id) {
+            if ($rehacer) {
+                $this->db->table('enlaces_propuestas')->where('item_id', $id)->update(['created_at' => date('Y-m-d H:i:s')]);
+                continue;
+            }
             $this->db->table('enlaces_propuestas')->ignore(true)->insert(['item_id' => $id, 'titulo' => '', 'certeza' => 'baja', 'created_at' => date('Y-m-d H:i:s')]);
         }
 
@@ -439,6 +445,116 @@ class EnlacesPropuestas
                 }
             }
         }
+        $this->db->transComplete();
+
+        return $puesto;
+    }
+
+    // ------------------------------------------------- rehacer lo puesto a ciegas
+
+    /** Títulos que pone la IA cuando no tenía nada que leer. */
+    private const A_CIEGAS = "sin (descripci|contexto|contenido|texto|informaci|datos|t.tulo)|solo (url|enlace)|no disponible|no identificable|contenido visible";
+
+    /** Cuántos enlaces caben en cada llamada, y lo que cuesta como mucho una llamada típica (en dólares). */
+    public const TANDA_REHACER   = 12;
+    private const COSTE_LLAMADA = 0.006;
+
+    /** Provisionales cuya web ya se ha podido leer y trae algo de texto. */
+    private function recuperados()
+    {
+        return $this->db->table('enlaces_items e')
+            ->join('enlaces_info i', 'i.huella = MD5(TRIM(e.url))', 'inner', false)
+            ->join('enlaces_propuestas p', 'p.item_id = e.id', 'inner')
+            ->where('e.archivado_at', null)->where('e.titulo_ia', 1)->where('i.estado', 'ok')
+            ->where("CHAR_LENGTH(CONCAT(COALESCE(i.titulo, ''), COALESCE(i.texto, ''))) >= 25", null, false);
+    }
+
+    /** Con título a ciegas, propuesto ANTES de poder leer su web: así no se repiten. */
+    private function porRetitular()
+    {
+        return $this->recuperados()->where('p.created_at < i.updated_at', null, false)
+            ->where('e.titulo REGEXP ' . $this->db->escape(self::A_CIEGAS), null, false);
+    }
+
+    /** Ya retitulados cuya ficha de Descubre aún es la de antes de leer la web. */
+    private function porReficha()
+    {
+        return $this->recuperados()->join('enlaces_fichas f', 'f.item_id = e.id', 'inner')
+            ->where('p.created_at >= i.updated_at AND f.created_at < i.updated_at', null, false);
+    }
+
+    /** @return array{titulos: int, fichas: int, llamadas: int, coste: float} sin llamar a la IA */
+    public function paraRehacer(): array
+    {
+        $sal = ['titulos' => 0, 'fichas' => 0, 'llamadas' => 0, 'coste' => 0.0];
+        if (! $this->disponible() || ! $this->info->disponible() || ! self::hayIA()) {
+            return $sal;
+        }
+        $sal['titulos'] = $this->porRetitular()->countAllResults();
+        if ((new RedEnlaces())->lista()) {
+            $sal['fichas'] = $this->porReficha()->countAllResults()
+                + $this->porRetitular()->join('enlaces_fichas f', 'f.item_id = e.id', 'inner')
+                    ->where('f.created_at < i.updated_at', null, false)->countAllResults();
+        }
+        $sal['llamadas'] = (int) (ceil($sal['titulos'] / self::TANDA_REHACER) + ceil($sal['fichas'] / self::TANDA_REHACER));
+        $sal['coste']    = $sal['llamadas'] * self::COSTE_LLAMADA;
+
+        return $sal;
+    }
+
+    /**
+     * Un paso = UNA llamada a la IA: primero títulos y, cuando no quedan, fichas
+     * de Descubre. Se repite hasta que `hechos` sea 0.
+     *
+     * @return array{paso: string, hechos: int}
+     * @throws \RuntimeException si la IA falla (no se pierde nada: sigue pendiente)
+     */
+    public function rehacerTanda(): array
+    {
+        $ids = static fn ($q): array => array_map('intval', array_column($q->select('e.id')->orderBy('e.id', 'DESC')
+            ->limit(self::TANDA_REHACER)->get()->getResultArray(), 'id'));
+        if (! $this->disponible() || ! $this->info->disponible()) {
+            return ['paso' => 'fin', 'hechos' => 0];
+        }
+        if ($t = $ids($this->porRetitular())) {
+            $this->proponer($t, true);
+
+            return ['paso' => 'titulos', 'hechos' => count($t)];
+        }
+        $red = new RedEnlaces();
+        if ($red->lista() && ($t = $ids($this->porReficha()))) {
+            (new RedEnlacesIA($red))->colocar($t, true);
+            // Las que la IA se haya saltado se dan por vistas, para no insistir
+            $this->db->query('UPDATE enlaces_fichas f JOIN enlaces_items e ON e.id = f.item_id JOIN enlaces_info i ON i.huella = MD5(TRIM(e.url))'
+                . ' SET f.created_at = ? WHERE f.created_at < i.updated_at AND f.item_id IN (' . implode(',', $t) . ')', [date('Y-m-d H:i:s')]);
+
+            return ['paso' => 'fichas', 'hechos' => count($t)];
+        }
+
+        return ['paso' => 'fin', 'hechos' => 0];
+    }
+
+    /** Como aplicar(), pero cambiando lo que puso la IA. Si la persona lo ha confirmado entretanto, no se toca. */
+    private function reaplicar(int $id, string $titulo, array $catIds, array $etiquetas, string $certeza): bool
+    {
+        $ahora = date('Y-m-d H:i:s');
+        $vale  = mb_strlen($titulo) >= 2 && ! preg_match('/' . self::A_CIEGAS . '/iu', $titulo);
+        $this->db->transStart();
+        $sigue = $this->db->table('enlaces_items')->where('id', $id)->where('titulo_ia', 1)->countAllResults() > 0;
+        if (! $sigue || ! $vale) {
+            $this->db->table('enlaces_propuestas')->where('item_id', $id)->update(['created_at' => $ahora]);
+            $this->db->transComplete();
+
+            return false;
+        }
+        if ($catIds) {
+            $this->db->table('enlaces_item_categorias')->where('item_id', $id)->delete();
+        }
+        if ($etiquetas) {
+            $this->db->table('enlaces_item_etiquetas')->where('item_id', $id)->delete();
+        }
+        $this->db->table('enlaces_items')->where('id', $id)->update(['titulo' => '']);
+        $puesto = $this->aplicar($id, $titulo, $catIds, $etiquetas, $certeza);
         $this->db->transComplete();
 
         return $puesto;

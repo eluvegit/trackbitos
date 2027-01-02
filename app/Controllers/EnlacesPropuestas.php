@@ -80,6 +80,21 @@ class EnlacesPropuestas extends BaseController
         return $this->response->setJSON($r + ['provisionales' => $this->prop->provisionales(), 'faltan' => $this->prop->faltan(), 'descansan' => (new \App\Services\EnlacesInfoService())->descansan()]);
     }
 
+    /** AJAX: una tanda (una llamada a la IA) de «Rehacer títulos a ciegas». La página la repite. */
+    public function rehacer()
+    {
+        session_write_close();
+        set_time_limit(150);
+        ignore_user_abort(true);
+        try {
+            $r = $this->prop->rehacerTanda();
+        } catch (\RuntimeException $e) {
+            return $this->response->setStatusCode(502)->setJSON(['error' => $e->getMessage()]);
+        }
+
+        return $this->response->setJSON($r + ['faltan' => $this->prop->paraRehacer()]);
+    }
+
     /**
      * AJAX: acepta una fila. Sin más datos, tal cual está; con `titulo` (modal de
      * título) o con `editar=1` (modal completo: título, categorías, etiquetas).

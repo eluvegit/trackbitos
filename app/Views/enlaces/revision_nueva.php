@@ -23,6 +23,8 @@ $sinNada = max(0, $pendientes - $provisionales);
 
     <?= view('enlaces/_preparar', ['faltan' => $faltan ?? []]) ?>
 
+    <?= view('enlaces/_rehacer', ['r' => $rehacer ?? []]) ?>
+
     <?php if ($pendientes > 0): ?>
         <div class="en-rev-dos">
             <a class="fv-panel en-rev-modo" href="<?= site_url('enlaces/revision/filas') ?>">

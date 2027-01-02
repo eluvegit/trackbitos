@@ -519,13 +519,20 @@ class RedEnlaces
 
     /**
      * Guarda la ficha y mete el enlace en sus grupos (al final). Si ya tenía ficha
-     * no hace nada: lo que se haya movido a mano no se toca.
+     * no hace nada: lo que se haya movido a mano no se toca. Con $rehacer cambia
+     * la ficha, y los grupos solo si no estaba en ninguno (pudo ponerlo la persona).
      *
      * @param list<int> $grupos
      */
-    public function guardarColocacion(int $id, array $ficha, array $grupos): void
+    public function guardarColocacion(int $id, array $ficha, array $grupos, bool $rehacer = false): void
     {
         $this->db->transStart();
+        if ($rehacer) {
+            $this->db->table('enlaces_fichas')->where('item_id', $id)->delete();
+            if ($this->db->table('enlaces_grupo_items')->where('item_id', $id)->countAllResults() > 0) {
+                $grupos = [];
+            }
+        }
         $this->db->table('enlaces_fichas')->ignore(true)->insert([
             'item_id' => $id, 'ensena' => $ficha['ensena'], 'sirve_para' => $ficha['sirve_para'],
             'conceptos' => implode(', ', $ficha['conceptos']), 'tipo' => $ficha['tipo'], 'nivel' => $ficha['nivel'],
