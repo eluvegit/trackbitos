@@ -253,7 +253,7 @@
             <li><i class="bi bi-folder-minus fj-azul" aria-hidden="true"></i> <b>Azul:</b> está en un solo disco, pero ya lo has mirado y no preocupa. <a href="#azul">Cómo se marca</a>.</li>
             <li><i class="bi bi-folder-fill fj-roja" aria-hidden="true"></i> <b>Rojo:</b> está en un solo disco y hay que copiarlo. <a href="#copia">Cómo se copia</a>.</li>
         </ul>
-        <p>Arriba, los discos van agrupados por parejas y en grises: el <b>original</b> en blanco, la <b>copia</b> en contorno. Así el color solo habla del estado.</p>
+        <p>Arriba, los discos van agrupados por parejas y en grises: el <b>original</b> en blanco, la <b>copia</b> en contorno. La barra de debajo dice lo lleno que está cada disco: <b>verde</b> si le queda mucho sitio y cada vez más <b>roja</b> según se llena. No tiene que ver con las copias.</p>
         <p>Junto al nombre de cada disco, como en WhatsApp:</p>
         <ul>
             <li><i class="bi bi-check2-all fj-verde" aria-hidden="true"></i> <b>Doble check verde:</b> todo lo suyo está en dos discos.</li>

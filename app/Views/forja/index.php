@@ -115,7 +115,7 @@ $ficha = static function (array $d, string $papel) use ($tam, $num, $colores, $c
                     <strong><?= $teras($d['capacidad']) ?></strong>
                     <?php if ($censado): $usado = max(0, $d['capacidad'] - $d['libre']); $pc = $d['capacidad'] ? min(100, round(100 * $usado / $d['capacidad'])) : 0; ?>
                     <span class="fj-ocupado"><?= $tam($usado) ?> · <?= $pc ?> %</span>
-                    <span class="fj-nivel" role="img" aria-label="<?= $pc ?> % ocupado"><i style="width: <?= $pc ?>%"></i></span>
+                    <span class="fj-nivel" role="img" aria-label="<?= $pc ?> % ocupado"><i style="width: <?= $pc ?>%; background: hsl(<?= round(145 - 1.37 * $pc) ?> 62% 52%)"></i></span>
                     <?php endif; ?>
                     <b><?= esc($d['nombre']) ?> <?= $check($d) ?></b>
                     <small><?php if ($papel !== 'suelto'): ?><i class="bi bi-<?= $papel === 'original' ? 'star-fill' : 'copy' ?>"></i><?= ucfirst($papel) ?><?php else: ?><?= ($d['medio'] ?? '') === 'SSD' ? 'SSD' : 'Sin pareja' ?><?php endif; ?><?= $censado ? '' : ' · sin censar' ?></small>

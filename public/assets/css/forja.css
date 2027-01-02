@@ -1,6 +1,7 @@
 /*
  * Forja: censo de discos. Se apoya en ficha-variante.css (.fv) y silo-suave.css (.sv).
  * El color vivo solo dice el estado: rojo, falta copia; azul, no preocupa; verde, listo.
+ * Aparte, la barra de ocupación va de verde (vacío) a rojo (lleno), como en Silo.
  * Qué es cada disco va en grises y por forma (original lleno, copia en contorno), y los
  * tipos de archivo, en tonos apagados que no se confundan con un estado.
  */
@@ -81,7 +82,7 @@ a.fj-trofeo:focus-visible { outline: 2px solid var(--fv-accent); outline-offset:
 .fj-trofeo > .bi { font-size: 62px; line-height: 1; color: var(--papel); filter: drop-shadow(0 8px 10px rgb(0 0 0 / .35)); }
 .fj-trofeo strong { margin-top: 12px; font-size: 23px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .fj-nivel { width: min(100%, 104px); height: 5px; margin-bottom: 8px; border-radius: 99px; background: var(--fv-inset); overflow: hidden; }
-.fj-nivel > i { display: block; background: #98a4ab; height: 100%; border-radius: inherit; }
+.fj-nivel > i { display: block; height: 100%; border-radius: inherit; }
 .fj-ocupado { margin: 1px 0 5px; color: var(--fv-text-2); font-size: 12px; }
 .fj-trofeo b { max-width: 100%; margin-top: 2px; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
 .fj-trofeo small { margin-top: auto; padding-top: 5px; color: var(--fv-text-2); }
