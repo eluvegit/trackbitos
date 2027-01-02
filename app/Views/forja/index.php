@@ -33,14 +33,13 @@ foreach ($sinCensar as $e) {
 $enPareja = array_merge(...array_map(static fn ($p) => [$p['original'], ...$p['copias']], $parejas ?: [['original' => '', 'copias' => []]]));
 $sueltos  = array_diff_key($fichas, array_flip($enPareja));
 
-// Vitrina: de mayor a menor; a igual tamaño, el original delante de su copia.
+// Vitrina: un grupo por pareja, el original delante de sus copias, y al final los sueltos.
 $teras   = static fn ($b): string => $b >= 0.95e12 ? str_replace('.', ',', (string) round($b / 1e12, 1)) . ' TB' : round($b / 1e9) . ' GB';
 $papeles = [];
 foreach ($parejas as $p) {
     $papeles[$p['original']] = 'original';
     $papeles += array_fill_keys($p['copias'], 'copia');
 }
-$puesto  = array_flip(array_keys($papeles));
 $vitrina = array_values($fichas);
 $reparto = [];
 foreach (['original' => 'originales', 'copia' => 'copias', 'suelto' => 'sin pareja'] as $papel => $texto) {
@@ -49,15 +48,31 @@ foreach (['original' => 'originales', 'copia' => 'copias', 'suelto' => 'sin pare
         $reparto[] = $texto . ' ' . $teras($suma);
     }
 }
-usort($vitrina, static fn ($a, $b) => [round($b['capacidad'] / 1e11), $puesto[$a['nombre']] ?? 99] <=> [round($a['capacidad'] / 1e11), $puesto[$b['nombre']] ?? 99]);
+$grupos = array_map(static fn ($p) => [
+    $fichas[$p['original']]['nota'] ?: $p['original'],
+    array_map(static fn ($n) => $fichas[$n], [$p['original'], ...$p['copias']]),
+], $parejas);
+if ($sueltos) {
+    $grupos[] = ['Sin pareja', array_values($sueltos)];
+}
 
-$ficha = static function (array $d, string $papel) use ($tam, $num, $colores): string {
+// Como en WhatsApp: doble check verde, todo en dos discos; uno verde, solo falta lo que no preocupa; uno gris, queda por copiar.
+$check = static function (array $d): string {
+    [$icono, $clase, $texto] = match (true) {
+        ! isset($d['id']) || $d['solo_archivos'] > 0 => ['check2', 'gris', 'Queda algo por copiar'],
+        ! empty($d['asumido'])                       => ['check2', 'verde', 'Solo falta lo que no preocupa'],
+        default                                      => ['check2-all', 'verde', 'Todo está en dos discos'],
+    };
+
+    return '<i class="bi bi-' . $icono . ' fj-check fj-' . $clase . '" role="img" aria-label="' . $texto . '" title="' . $texto . '"></i>';
+};
+$ficha = static function (array $d, string $papel) use ($tam, $num, $colores, $check): string {
     $censado = isset($d['id']);
     $usado   = $censado ? max(0, $d['capacidad'] - $d['libre']) : 0;
     $pc      = $d['capacidad'] ? round(100 * $usado / $d['capacidad']) : 0;
     ob_start(); ?>
     <<?= $censado ? 'a href="#arbol" data-abrir="' . (int) $d['id'] . '"' : 'div' ?> class="fj-disco <?= strtolower($papel) ?><?= $censado ? '' : ' falta' ?>">
-        <span class="fj-disco-cab"><?php if ($papel): ?><span class="fj-papel"><i class="bi bi-<?= $papel === 'Original' ? 'star-fill' : 'copy' ?>"></i><?= $papel ?></span><?php endif; ?><b><?= esc($d['nombre']) ?></b></span>
+        <span class="fj-disco-cab"><?php if ($papel): ?><span class="fj-papel"><i class="bi bi-<?= $papel === 'Original' ? 'star-fill' : 'copy' ?>"></i><?= $papel ?></span><?php endif; ?><b><?= esc($d['nombre']) ?> <?= $check($d) ?></b></span>
         <?php if ($censado): ?>
         <i class="fj-barra tipos" role="img" aria-label="<?= $pc ?> % ocupado">
             <?php foreach ($colores as $tipo => $clase): if (! empty($d['tipos'][$tipo]) && $d['capacidad']): ?><i class="<?= $clase ?>" title="<?= $tipo ?>: <?= $tam($d['tipos'][$tipo][1]) ?>" style="width: <?= round(100 * $d['tipos'][$tipo][1] / $d['capacidad'], 2) ?>%"></i><?php endif; endforeach; ?>
@@ -90,23 +105,27 @@ $ficha = static function (array $d, string $papel) use ($tam, $num, $colores): s
     <section class="sv-panel fj-vitrina" aria-labelledby="t-vitrina">
         <div class="fj-filas-cab"><h2 id="t-vitrina"><?= count($vitrina) ?> discos, <?= $teras(array_sum(array_column($vitrina, 'capacidad'))) ?> <span>(<?= implode(', ', $reparto) ?>)</span></h2>
             <p class="fj-leyenda"><span class="original"><i class="bi bi-star-fill"></i>Original</span><span><i class="bi bi-copy"></i>Copia</span><span class="suelto"><i class="bi bi-circle-fill"></i>Sin pareja</span></p></div>
-        <ul>
-        <?php foreach ($vitrina as $d): $papel = $papeles[$d['nombre']] ?? 'suelto'; $censado = isset($d['id']); ?>
+        <div class="fj-grupos">
+        <?php foreach ($grupos as [$titulo, $suyos]): ?>
+        <div class="fj-grupo" style="--n: <?= count($suyos) ?>"><h3><?= esc($titulo) ?></h3><ul>
+        <?php foreach ($suyos as $d): $papel = $papeles[$d['nombre']] ?? 'suelto'; $censado = isset($d['id']); ?>
             <li class="<?= $papel ?><?= $censado ? '' : ' falta' ?>">
                 <<?= $censado ? 'a href="#arbol" data-abrir="' . (int) $d['id'] . '"' : 'div' ?> class="fj-trofeo">
-                    <i class="bi bi-device-<?= ($d['medio'] ?? 'HDD') === 'SSD' ? 'ssd' : 'hdd' ?>-fill" aria-hidden="true"></i>
+                    <i class="bi bi-device-<?= ($d['medio'] ?? 'HDD') === 'SSD' ? 'ssd' : 'hdd' ?><?= $papel === 'copia' ? '' : '-fill' ?>" aria-hidden="true"></i>
                     <strong><?= $teras($d['capacidad']) ?></strong>
                     <?php if ($censado): $usado = max(0, $d['capacidad'] - $d['libre']); $pc = $d['capacidad'] ? min(100, round(100 * $usado / $d['capacidad'])) : 0; ?>
                     <span class="fj-ocupado"><?= $tam($usado) ?> · <?= $pc ?> %</span>
-                    <span class="fj-nivel" role="img" aria-label="<?= $pc ?> % ocupado"><i style="width: <?= $pc ?>%; background: hsl(<?= round(140 * (1 - $pc / 100)) ?> 72% 52%)"></i></span>
+                    <span class="fj-nivel" role="img" aria-label="<?= $pc ?> % ocupado"><i style="width: <?= $pc ?>%"></i></span>
                     <?php endif; ?>
-                    <b><?= esc($d['nombre']) ?></b>
+                    <b><?= esc($d['nombre']) ?> <?= $check($d) ?></b>
                     <small><?php if ($papel !== 'suelto'): ?><i class="bi bi-<?= $papel === 'original' ? 'star-fill' : 'copy' ?>"></i><?= ucfirst($papel) ?><?php else: ?><?= ($d['medio'] ?? '') === 'SSD' ? 'SSD' : 'Sin pareja' ?><?php endif; ?><?= $censado ? '' : ' · sin censar' ?></small>
                 </<?= $censado ? 'a' : 'div' ?>>
             </li>
         <?php endforeach; ?>
-        <?= str_repeat('<li class="hueco" aria-hidden="true"></li>', (6 - count($vitrina) % 6) % 6) ?>
-        </ul>
+        </ul></div>
+        <?php endforeach; ?>
+        </div>
+        <p class="fj-leyenda fj-checks"><span><i class="bi bi-check2-all fj-verde"></i>Todo en dos discos</span><span><i class="bi bi-check2 fj-verde"></i>Solo falta lo que no preocupa</span><span><i class="bi bi-check2 fj-gris"></i>Queda algo por copiar</span></p>
     </section>
 
     <section class="fj-seccion" aria-labelledby="t-discos">
@@ -117,11 +136,12 @@ $ficha = static function (array $d, string $papel) use ($tam, $num, $colores): s
             [$clase, $icono, $texto] = match (true) {
                 ! $p['copias']                => ['mal', 'exclamation-circle', 'Sin copia'],
                 (bool) $p['sin_censar']       => ['nada', 'question-circle', 'Falta censar ' . $lista($p['sin_censar'])],
-                $p['falta']['archivos'] > 0   => ['medio', 'exclamation-circle', 'A la copia le faltan ' . $num($p['falta']['archivos']) . ' archivos, ' . $tam($p['falta']['bytes'])],
+                ! empty($original['solo_archivos']) => ['mal', 'exclamation-circle', 'Por copiar: ' . $num($original['solo_archivos']) . ' archivos, ' . $tam($original['solo_bytes'])],
+                $p['falta']['archivos'] > 0   => ['calma', 'info-circle', 'Nada por copiar'],
                 default                       => ['ok', 'check2-circle', 'Copia completa'],
             }; ?>
         <article class="sv-panel fj-fila">
-            <header><h3><?= esc($original['nota'] ?: $p['original']) ?></h3><span class="fj-estado <?= $clase ?>"><i class="bi bi-<?= $icono ?>"></i><?= esc($texto) ?><?php if ($clase === 'medio'): ?><small class="t2"> · <?= empty($original['solo_bytes']) ? 'todo eso está en otros discos' : 'sin ninguna otra copia, ' . $tam($original['solo_bytes']) ?></small><?php endif; ?></span></header>
+            <header><h3><?= esc($original['nota'] ?: $p['original']) ?></h3><span class="fj-estado <?= $clase ?>"><i class="bi bi-<?= $icono ?>"></i><?= esc($texto) ?><?php if ($clase === 'calma'): ?><small class="t2"> · a esta copia le faltan <?= $num($p['falta']['archivos']) ?> archivos, pero están en otro disco o no preocupan</small><?php endif; ?></span></header>
             <div class="fj-pareja">
                 <?= $ficha($original, 'Original') ?>
                 <i class="bi bi-arrow-right fj-hacia" aria-hidden="true"></i>
@@ -160,6 +180,7 @@ $ficha = static function (array $d, string $papel) use ($tam, $num, $colores): s
         </div>
         <p class="fj-leyenda">
             <span><i class="bi bi-folder-fill fj-roja"></i>Tiene algo sin copia</span>
+            <span><i class="bi bi-folder-minus fj-azul"></i>En un solo disco, pero no preocupa</span>
             <span><i class="bi bi-folder-check fj-verde"></i>Todo está en otro disco</span>
             <span><i class="bi bi-folder fj-gris"></i>Sin fotos, vídeo ni audio</span>
         </p>
@@ -168,9 +189,9 @@ $ficha = static function (array $d, string $papel) use ($tam, $num, $colores): s
     </section>
 
     <section class="sv-panel">
-            <h2>Solo en un sitio</h2>
+            <h2>Por copiar</h2>
             <p class="sv-nota">Fotos, vídeo, audio y catálogos que no se han visto en otro disco<?= $sinCensar ? '. Bajará según censes los que faltan' : '' ?>.</p>
-            <?php if (! $soloAqui): ?><p class="fj-bien"><i class="bi bi-check2-circle"></i>Todo lo censado está al menos en dos discos.</p><?php endif; ?>
+            <?php if (! $soloAqui): ?><p class="fj-bien"><i class="bi bi-check2-circle"></i>No queda nada por copiar.</p><?php endif; ?>
             <ul class="fj-solo">
             <?php foreach ($soloAqui as $d): ?>
                 <li><a href="#arbol" data-abrir="<?= (int) $d['id'] ?>" data-rojas>
@@ -180,6 +201,11 @@ $ficha = static function (array $d, string $papel) use ($tam, $num, $colores): s
                 </a></li>
             <?php endforeach; ?>
             </ul>
+            <?php $tranquilos = array_filter($discos, static fn ($d) => ! empty($d['asumido'])); if ($tranquilos): ?>
+            <div class="fj-calma"><h3><i class="bi bi-info-circle"></i>En un solo disco, pero no preocupa</h3>
+                <ul><?php foreach ($tranquilos as $d): foreach ($d['asumido'] as $motivo => [$n, $b]): ?><li><span><b><?= esc($d['nombre']) ?></b> · <?= esc($motivo) ?></span><em><?= $tam($b) ?></em></li><?php endforeach; endforeach; ?></ul>
+            </div>
+            <?php endif; ?>
     </section>
 
 <?php if (! empty($originales['tipos'])):

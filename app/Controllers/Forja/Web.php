@@ -26,16 +26,16 @@ class Web extends BaseController
         ]);
     }
 
-    /** Filas del último censo para el árbol, que se monta en el navegador: [disco, ruta, archivos, bytes, material, solo_archivos, solo_bytes, otros]. */
+    /** Filas del último censo para el árbol, que se monta en el navegador: [disco, ruta, archivos, bytes, material, solo_archivos, solo_bytes, otros, asumido_bytes]. */
     public function carpetas()
     {
         $filas = db_connect()->table('forja_carpetas c')
-            ->select('c.disco_id, c.ruta, c.archivos, c.bytes, c.material, c.solo_archivos, c.solo_bytes, c.otros')
+            ->select('c.disco_id, c.ruta, c.archivos, c.bytes, c.material, c.solo_archivos, c.solo_bytes, c.otros, c.asumido_bytes')
             ->join('forja_censos s', 's.id = c.censo_id')->where('s.completo', 1)->orderBy('c.id')->get()->getResultArray();
 
         return $this->response->setJSON(array_map(static fn ($f) => [
             (int) $f['disco_id'], $f['ruta'], (int) $f['archivos'], (int) $f['bytes'],
-            (int) $f['material'], (int) $f['solo_archivos'], (int) $f['solo_bytes'], $f['otros'],
+            (int) $f['material'], (int) $f['solo_archivos'], (int) $f['solo_bytes'], $f['otros'], (int) $f['asumido_bytes'],
         ], $filas));
     }
 

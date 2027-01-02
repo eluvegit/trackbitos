@@ -125,13 +125,46 @@
         ['lleno', 'El disco de trabajo está lleno', 'bi-device-hdd', 'espacio lleno sin sitio h liberar', 'mano',
             '<p>Lo que libera sitio sin riesgo es pasar un proyecto acabado por los pasos 7 y 8. Para ver cuál ocupa más, pulsa el disco en ' . $a('forja', 'Forja') . '.</p>
             <p>No borres RAW ni originales con prisa: primero, las dos copias.</p>'],
-        ['copia', 'A una copia le faltan archivos', 'bi-files', 'copia incompleta falta backup bk pareja original', 'mano',
-            '<p>En ' . $a('forja', 'Forja') . ', «Originales y copias» enseña qué carpetas faltan. Cópialas del original a la copia y vuelve a censar la copia.</p>
+        ['copia', 'Hay algo en rojo: falta una copia', 'bi-files', 'copia incompleta falta backup bk pareja original rojo por copiar check gris dos discos', 'mano',
+            '<p>La regla es <b>original y una copia, en dos discos físicos distintos</b>. ' . $a('forja', 'Forja') . ' dice qué falta, pero todavía no copia:</p>
+            <ol>
+                <li>Conecta los dos discos, mejor en los puertos de atrás, y mira qué letra es cada uno con <code>forja --conectados</code>.</li>
+                <li>En el árbol, pulsa <b>Solo sin copia</b> para ver las carpetas.</li>
+                <li>Copia <b>solo lo que falta</b>, del original a la copia y en la misma ruta. Si la copia ya tiene un archivo con ese nombre, no lo pises: mira el caso siguiente.</li>
+                <li>Comprueba lo copiado comparando el contenido, no solo el tamaño y la fecha. En FreeFileSync, la comparación <b>Contenido del archivo</b>.</li>
+                <li>Vuelve a censar la copia. El rojo tiene que desaparecer.</li>
+            </ol>
             <p>Si hay algo <b>en la copia y no en el original</b>, no lo borres: puede ser lo único que queda de algo que se perdió.</p>'],
+        ['edicion-vieja', 'La copia tiene una versión vieja del archivo', 'bi-clock-history', 'edicion editada sustituir version anterior xmp tif dng actualizar copia', 'mano',
+            '<p>Pasa cuando editas el original después de copiarlo. Antes de sustituir nada:</p>
+            <ol>
+                <li>Comprueba que la del original es la más nueva.</li>
+                <li>Guarda la vieja en una carpeta <code>_VERSIONES ANTERIORES</code> con la fecha, en el mismo disco.</li>
+                <li>Copia la nueva en su sitio y compruébala.</li>
+            </ol>
+            <p>Así se hizo con las 372 de <code>BKRAW-23</code> el 2 de enero de 2027. Las viejas salen en azul; cuándo borrarlas lo decides tú.</p>
+            <p>En los discos del ordenador anterior, Windows puede decir <b>Acceso denegado</b> al mover un archivo. Copia la vieja en vez de moverla.</p>'],
+        ['azul', 'Está en un solo disco, pero no me preocupa', 'bi-info-circle', 'azul asumir ignorar anomalia rojo no importa motivo', 'ya',
+            '<p>Anótalo con su motivo y pasará de rojo a azul. Vale para una carpeta entera o para un archivo:</p>' . $cmd('forja --asumir "SSD 2" "Escritorio\prueba.jpg" "Imagen de prueba"')
+            . '<p>Con el motivo vacío, <code>""</code>, vuelve a contar. Si marcas una carpeta, lo que metas después en ella también saldrá en azul.</p>'],
+        ['catalogos', 'Qué copio de un catálogo de Lightroom o Capture One', 'bi-journal-album', 'catalogo lightroom capture one cache previews lrdata copiar', 'mano',
+            '<p>La <b>versión actual</b>, con el programa cerrado. Las vistas previas y la caché no hacen falta: el programa las vuelve a crear. Los catálogos de cada proyecto ya viajan dentro de su carpeta <code>RW</code>.</p>'],
+        ['no-forja', 'Una carpeta no es de Forja', 'bi-slash-circle', 'fuera cursos videos caseros excluir no censar', 'ya',
+            '<p>Se saca de la lista y no se vuelve a censar. En el disco no se toca nada:</p>' . $cmd('forja --fuera "My Book" "CURSOS"')],
+        ['salud', 'Un disco hace ruidos o da errores', 'bi-activity', 'smart salud clic temperatura cable puerto error desconecta', 'mano',
+            '<p>Cambia primero el cable y el puerto: los de atrás dan menos problemas. Si sigue, no escribas en él y mira su estado SMART en PowerShell <b>como administrador</b>, con la letra del disco:</p>' . $cmd('smartctl -a E:')
+            . '<p>Malas señales: <code>Reallocated</code>, <code>Pending</code> o <code>Uncorrectable</code> por encima de 0. En ese caso, copia primero lo que esté en rojo.</p>'],
         ['cambios', 'He movido o borrado cosas después de censar', 'bi-arrow-repeat', 'repetir censo actualizar desactualizado otra vez', 'ya',
             '<p>La web enseña lo que había el día del censo. Vuelve a censar ese disco: solo lee lo que ha cambiado.</p>' . $cmd('forja')],
+        ['que-disco-es', 'No sé qué disco es cada letra', 'bi-question-circle', 'letra unidad identificar ficha json conectado cual es', 'ya',
+            '<p>Las letras cambian, así que Forja no se fía de ellas. Pregúntale qué hay conectado:</p>' . $cmd('forja --conectados')
+            . '<p>Para censar puedes usar el nombre en vez de la letra:</p>' . $cmd('forja BKRAW-23')
+            . '<p>Para dejar en cada disco conectado una ficha con su nombre, <code>.forja_disco.json</code>:</p>' . $cmd('forja --identificar')
+            . '<p>La ficha se queda en el disco aunque lo conectes a otro ordenador. Si ya tiene una, no la pisa. Si la ficha y el aparato no cuadran (un clon, otra caja), avisa y no toca nada.</p>
+            <p>En los discos que también son de Silo convive con la suya, <code>.silo_unit.json</code>.</p>'],
         ['disco-nuevo', 'Estreno un disco', 'bi-usb-drive', 'nuevo disco pegatina etiqueta nombre comprar', 'ya',
-            '<p>Ponle una pegatina, conéctalo y ejecuta <code>forja</code>. Cuando pregunte, escribe lo mismo que en la pegatina.</p>
+            '<p>Ponle una pegatina, conéctalo y ejecuta <code>forja</code>. Cuando pregunte, escribe lo mismo que en la pegatina.</p>' . $cmd('forja')
+            . '<p>Después, déjale su ficha:</p>' . $cmd('forja --identificar') . '
             <p>Si va a ser copia de otro, dímelo para apuntar la pareja: el comando aún no lo pregunta.</p>'],
     ];
 
@@ -141,7 +174,7 @@
         ['El disco no sale en la lista', 'Espera unos segundos y pulsa Enter para volver a mirar. Si tampoco lo ve el Explorador, prueba otro cable u otro puerto.'],
         ['«El resumen no ha llegado a Trackbitos»', 'El censo está guardado en el PC. Repite el envío con <code>forja --web</code>.'],
         ['«Sin poder leer»', 'Una carpeta de Windows es normal. Si son fotos o vídeos, el disco puede estar fallando: no escribas nada en él y copia primero lo que solo esté ahí.'],
-        ['Sale «Solo aquí» y sé que tiene copia', 'Ese otro disco aún no está censado, o el archivo no es idéntico.'],
+        ['Sale en rojo y sé que tiene copia', 'Ese otro disco aún no está censado, o el archivo no es idéntico.'],
         ['No me acuerdo de qué tiene un disco', 'Búscalo en ' . $a('forja', 'Forja') . ', o escribe <code>forja --informe VID23</code>. No hace falta conectarlo.'],
     ];
 
@@ -172,6 +205,7 @@
 <nav class="sy-indice" aria-label="Apartados">
     <a class="ir" href="#idea"><i class="bi bi-lightbulb"></i>La idea</a>
     <a class="ir" href="#censo"><i class="bi bi-device-hdd"></i>Censar un disco</a>
+    <a class="ir" href="#colores"><i class="bi bi-check2-all"></i>Colores y checks</a>
     <a class="ir" href="#pasos"><i class="bi bi-list-ol"></i>Una sesión, paso a paso</a>
     <a class="ir" href="#casos"><i class="bi bi-signpost-split"></i>¿Y si…?</a>
     <?php foreach ($casos as [$id, $titulo]): ?><a class="ir sub" href="#<?= $id ?>"><?= esc($titulo) ?></a><?php endforeach; ?>
@@ -209,6 +243,23 @@
             </div>
         </div>
         <p>Un disco mecánico con muchas fotos puede tardar media hora o más. Puedes cortar con Ctrl+C y seguir otro día. Mientras tanto, no muevas ni renombres nada en él.</p>
+    </section>
+
+    <section id="colores">
+        <h2>Colores y checks</h2>
+        <p>Todo debe estar en <b>dos discos físicos</b>. Se calcula con lo que había el día de cada censo.</p>
+        <ul>
+            <li><i class="bi bi-folder-check fj-verde" aria-hidden="true"></i> <b>Verde:</b> está en otro disco.</li>
+            <li><i class="bi bi-folder-minus fj-azul" aria-hidden="true"></i> <b>Azul:</b> está en un solo disco, pero ya lo has mirado y no preocupa. <a href="#azul">Cómo se marca</a>.</li>
+            <li><i class="bi bi-folder-fill fj-roja" aria-hidden="true"></i> <b>Rojo:</b> está en un solo disco y hay que copiarlo. <a href="#copia">Cómo se copia</a>.</li>
+        </ul>
+        <p>Arriba, los discos van agrupados por parejas y en grises: el <b>original</b> en blanco, la <b>copia</b> en contorno. Así el color solo habla del estado.</p>
+        <p>Junto al nombre de cada disco, como en WhatsApp:</p>
+        <ul>
+            <li><i class="bi bi-check2-all fj-verde" aria-hidden="true"></i> <b>Doble check verde:</b> todo lo suyo está en dos discos.</li>
+            <li><i class="bi bi-check2 fj-verde" aria-hidden="true"></i> <b>Un check verde:</b> solo falta lo azul.</li>
+            <li><i class="bi bi-check2 fj-gris" aria-hidden="true"></i> <b>Un check gris:</b> queda algo por copiar.</li>
+        </ul>
     </section>
 
     <section id="pasos">

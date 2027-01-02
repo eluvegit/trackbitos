@@ -94,8 +94,8 @@
 2. **H: → J:** `RAWS 2026` salvo la sesión de danza, que ya está en `RAW25-` y J:; `RENDERS VHS`; y el `19-07-1992 Cumple.mp4` suelto en el escritorio de R:. 134 GB. **Hecho y comprobado el 2027-01-02**, en `J:\_FORJA`.
 3. **R: → J:** solo lo esencial de la versión actual de cada catálogo general (bases, ajustes y máscaras; sin vistas previas, cachés ni versiones antiguas) y las bases de DaVinci. 7 GB. **Hecho y comprobado el 2027-01-02**, en `J:\_FORJA\SSD 2`. Repetir cuando se edite.
 4. El catálogo de Lightroom de `RAW-23/VID-22` no hace falta: tiene el mismo contenido que el de R:.
-5. **`RAW-23/VID-22` → `BKRAW-23`:** 372 ediciones más nuevas (13,8 GB; libres 34). La versión vieja se aparta en una carpeta con fecha, no se pisa.
-6. **`RAW24-/VID24-` → `BKRAW24-/BKVID24-`:** lo que no está en ningún otro disco, 8,2 GB sin las vistas previas de Lightroom.
+5. **`RAW-23/VID-22` → `BKRAW-23`:** 372 ediciones más nuevas (13,8 GB; libres 34). La versión vieja se aparta en una carpeta con fecha, no se pisa. **Hecho y comprobado el 2027-01-02**; las viejas están en `_VERSIONES ANTERIORES 2027-01-02` de `BKRAW-23`.
+6. **`RAW24-/VID24-` → `BKRAW24-/BKVID24-`:** lo que no está en ningún otro disco, 8,2 GB sin las vistas previas de Lightroom. **Hecho y comprobado el 2027-01-02:** 976 archivos, 7,51 GB. Con esto, todo lo de Forja está en dos discos.
 7. **Comprobar** cada copia comparando los archivos enteros y volver a censar J:, `BKRAW-23` y `BKRAW24-`.
 
 ## Más adelante

@@ -21,9 +21,9 @@
         return b.toLocaleString('es-ES', { maximumFractionDigits: i > 3 ? 2 : i > 2 ? 1 : 0 }) + ' ' + u[i];
     }
 
-    const nodo = (nombre, padre) => ({ nombre, padre, hijos: new Map(), n: 0, b: 0, mat: 0, sb: 0, otros: new Set(), propio: null, abierto: false });
+    const nodo = (nombre, padre) => ({ nombre, padre, hijos: new Map(), n: 0, b: 0, mat: 0, sb: 0, ab: 0, otros: new Set(), propio: null, abierto: false });
     function sumar(x, f) {
-        x.n += f[2]; x.b += f[3]; x.mat += f[4]; x.sb += f[6];
+        x.n += f[2]; x.b += f[3]; x.mat += f[4]; x.sb += f[6]; x.ab += f[8];
         if (f[7]) f[7].split(', ').forEach(o => x.otros.add(o));
     }
 
@@ -56,11 +56,12 @@
         })(raices);
     }
 
-    const estado = x => x.sb > 0 ? 'roja' : x.mat > 0 ? 'verde' : 'gris';
+    const estado = x => x.sb > 0 ? 'roja' : x.ab > 0 ? 'azul' : x.mat > 0 ? 'verde' : 'gris';
     function texto(x, e) {
         if (e === 'gris') return 'Sin fotos, vídeo ni audio';
         const otros = [...x.otros].join(', ');
         if (e === 'verde') return 'También en ' + otros;
+        if (e === 'azul') return x.ab >= x.mat ? 'En un solo disco, no preocupa' : tam(x.ab) + ' en un solo disco, no preocupa';
         return x.sb >= x.mat ? 'Sin copia' : tam(x.sb) + ' sin copia';
     }
     const ordenar = l => l.sort((a, b) => (a.sueltos ? 1 : 0) - (b.sueltos ? 1 : 0) || (porTamano ? b.b - a.b : 0) || orden.compare(a.nombre, b.nombre));
@@ -114,9 +115,13 @@
         const li = document.createElement('li'), e = estado(x), hoja = !x.hijos.size && !x.silo;
         const b = document.createElement(hoja ? 'div' : 'button');
         b.className = 'fj-rama ' + e + (x.padre ? '' : ' disco');
-        const ico = x.sueltos ? 'bi-files' : !x.padre ? 'bi-device-hdd-fill' : { roja: 'bi-folder-fill', verde: 'bi-folder-check', gris: 'bi-folder' }[e];
+        const ico = x.sueltos ? 'bi-files' : !x.padre ? 'bi-device-hdd-fill' : { roja: 'bi-folder-fill', azul: 'bi-folder-minus', verde: 'bi-folder-check', gris: 'bi-folder' }[e];
         const nom = pieza('nom');
         resaltar(nom, x.nombre);
+        if (!x.padre) {
+            const c = icono((e === 'roja' || e === 'azul' ? 'bi-check2' : 'bi-check2-all') + ' fj-check fj-' + (e === 'roja' ? 'gris' : 'verde'));
+            nom.append(' ', c);
+        }
         const t = pieza('tam', tam(x.b));
         t.title = num(x.n) + ' archivos';
         b.append(hoja ? pieza('fle') : icono('bi-chevron-right fle'), icono(ico + ' ico fj-' + e), nom, t, pieza('est', texto(x, e)));

@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """
 Forja, fase 1: censo de discos. SOLO LECTURA: en los discos no escribe,
-mueve, renombra ni borra nada. La lista se guarda en una base SQLite en este
+mueve, renombra ni borra nada (salvo su ficha `.forja_disco.json`, y solo con
+--identificar). La lista se guarda en una base SQLite en este
 PC (C:\\ServBay\\forja\\censo.sqlite; otra carpeta con FORJA_DATOS).
 
     forja                  lista los discos conectados y pregunta cuál censar
-    forja H: I:            censa esos
+    forja H: BKRAW-23      censa esos, por letra o por nombre
+    forja --conectados     qué disco es cada letra ahora mismo
+    forja --identificar    escribe en los conectados la ficha que dice cuál es cada uno
     forja --discos         todos los discos ya censados
     forja --informe VID23  repite el informe de un disco
     forja --nota VID23 "…" cambia lo que dijiste de un disco
@@ -50,6 +53,7 @@ AUDIO = {"wav", "mp3", "aac", "m4a", "flac", "aif", "aiff"}
 CATALOGO = {"lrcat", "cocatalogdb", "cosessiondb", "drp", "dra", "xmp", "cos", "prproj"}
 TIPOS = [("RAW de foto", RAW), ("Foto", FOTO), ("Vídeo", VIDEO), ("Audio", AUDIO), ("Catálogos y proyectos", CATALOGO)]
 CON_HUELLA = RAW | FOTO | VIDEO | AUDIO | CATALOGO
+FICHA = ".forja_disco.json"
 MINIMO_RESTO = 1024 * 1024  # lo demás solo lleva huella a partir de 1 MB
 
 ESQUEMA = """
@@ -160,6 +164,80 @@ def buscar(bd: sqlite3.Connection, d: dict) -> sqlite3.Row | None:
     return None
 
 
+def leer_ficha(raiz: Path) -> dict | None:
+    try:
+        f = json.loads((raiz / FICHA).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return f if isinstance(f, dict) and f.get("nombre") else None
+
+
+def reconocer(bd: sqlite3.Connection, raiz: Path, d: dict) -> tuple[sqlite3.Row | None, str | None]:
+    """
+    (disco, aviso). Manda el aparato; la ficha sola no basta, porque un clon o
+    una carpeta copiada también la llevan. Si no cuadran, se avisa y no se elige.
+    """
+    f, ficha = buscar(bd, d), leer_ficha(raiz)
+    if not ficha or (f and f["nombre"].lower() == ficha["nombre"].lower()):
+        return f, None
+    if f:
+        return f, f"es {f['nombre']}, pero su ficha dice {ficha['nombre']}"
+    if bd.execute("SELECT 1 FROM discos WHERE nombre=? COLLATE NOCASE", (ficha["nombre"],)).fetchone():
+        return None, f"su ficha dice {ficha['nombre']}, pero el aparato es otro: ¿un clon, o el mismo disco en otra caja?"
+    return None, None
+
+
+def identificar_discos(bd: sqlite3.Connection, escribir: bool, nombres: list[str]) -> int:
+    """Qué disco es cada letra. Con `escribir`, deja la ficha en los que ya están en Forja."""
+    mal, vistos = 0, set()
+    for raiz in raices_montadas():
+        try:
+            d = identificar(raiz)
+        except OSError:
+            continue
+        f, aviso = reconocer(bd, raiz, d)
+        if nombres and (not f or f["nombre"].lower() not in nombres):
+            continue
+        if aviso:
+            print(f"{raiz}  ! {aviso}. No toco nada.")
+            mal += 1
+            continue
+        if f is None:
+            print(f"{raiz}  «{d['etiqueta']}»  no está en Forja")
+            continue
+        vistos.add(f["nombre"].lower())
+        estado = "con ficha" if leer_ficha(raiz) else "sin ficha"
+        if escribir and estado == "sin ficha":
+            datos = {"forja": 1, "nombre": f["nombre"], "nota": f["nota"], "capacidad": f["capacidad"],
+                     "serie_disco": f["serie_disco"], "serie_volumen": f["serie_volumen"],
+                     "creado_en": dt.datetime.now().isoformat(" ", "seconds")}
+            try:
+                with open(raiz / FICHA, "x", encoding="utf-8") as h:  # «x»: nunca encima de otra
+                    json.dump(datos, h, ensure_ascii=False, indent=4)
+                estado = "ficha escrita" if leer_ficha(raiz) == datos else "la ficha no se lee bien"
+            except OSError as e:
+                estado = f"no he podido escribir la ficha: {e.strerror or e}"
+            mal += estado != "ficha escrita"
+        print(f"{raiz}  {f['nombre']}  · {estado}")
+    for n in nombres:
+        if n not in vistos:
+            print(f"{n} no está conectado.")
+            mal += 1
+    return 1 if mal else 0
+
+
+def montado(bd: sqlite3.Connection, nombre: str) -> Path | None:
+    """La letra que tiene ahora un disco, por su nombre."""
+    for raiz in raices_montadas():
+        try:
+            f, aviso = reconocer(bd, raiz, identificar(raiz))
+        except OSError:
+            continue
+        if f and not aviso and f["nombre"].lower() == nombre.lower():
+            return raiz
+    return None
+
+
 def preguntar_texto(texto: str) -> str:
     try:
         return input(texto).strip()
@@ -200,7 +278,9 @@ def pedir_etiqueta(bd: sqlite3.Connection, d: dict, defecto: str) -> tuple[str, 
 
 def registrar(bd: sqlite3.Connection, raiz: Path, nota: str | None) -> sqlite3.Row:
     d = identificar(raiz)
-    f = buscar(bd, d)
+    f, aviso = reconocer(bd, raiz, d)
+    if aviso:
+        raise SystemExit(f"{raiz} {aviso}. No lo censo hasta aclararlo.")
     if f is None:
         medio, modelo = medio_y_modelo(raiz)
         n = bd.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM discos").fetchone()[0]
@@ -209,7 +289,10 @@ def registrar(bd: sqlite3.Connection, raiz: Path, nota: str | None) -> sqlite3.R
         propio = d["etiqueta"].strip()
         cogido = bd.execute("SELECT 1 FROM discos WHERE nombre=? COLLATE NOCASE", (propio,)).fetchone()
         generico = re.fullmatch(r"(wd )?(elements|my passport|my book|easystore|nuevo vol|new volume|untitled|no name|usb.*)?", propio, re.IGNORECASE)
-        nombre, sabida = pedir_etiqueta(bd, d, f"F-{n:02d}" if cogido or generico else propio)
+        if ficha := leer_ficha(raiz):  # Forja no lo tiene, pero el disco sabe quién es
+            nombre, sabida = ficha["nombre"], ficha.get("nota")
+        else:
+            nombre, sabida = pedir_etiqueta(bd, d, f"F-{n:02d}" if cogido or generico else propio)
         print(f"En Forja se llama {nombre}" + (f": {sabida}." if sabida else "."))
         if nota is None and sys.stdin.isatty():
             nota = preguntar_texto("¿Algo más que deba saber de él? (Enter si no): ")
@@ -268,6 +351,34 @@ def dejar_fuera(bd: sqlite3.Connection, disco: sqlite3.Row, carpeta: str) -> Non
           "En el disco sigue todo igual.")
 
 
+def asumidos(bd: sqlite3.Connection, did: int) -> dict[str, str]:
+    """{ruta en minúsculas: motivo} de lo que está en un solo disco y ya se ha mirado: no preocupa."""
+    f = bd.execute("SELECT valor FROM ajustes WHERE clave=?", (f"asumido-{did}",)).fetchone()
+    return json.loads(f[0]) if f else {}
+
+
+def motivo_de(ruta: str, lista: dict[str, str]) -> str | None:
+    """El motivo si esa ruta, o una carpeta por encima, está asumida."""
+    r = ruta.lower()
+    return next((m for a, m in lista.items() if r == a or r.startswith(a + os.sep)), None)
+
+
+def asumir(bd: sqlite3.Connection, disco: sqlite3.Row, ruta: str, motivo: str) -> None:
+    """Carpeta o archivo que puede quedarse con una sola copia. Con motivo vacío, vuelve a contar."""
+    did, rel = disco["id"], os.path.normpath(ruta.strip().strip("\\/"))
+    lista = asumidos(bd, did)
+    if not motivo.strip():
+        if lista.pop(rel.lower(), None) is None:
+            raise SystemExit(f"En {disco['nombre']} no estaba anotado «{rel}».")
+    else:
+        if not any(motivo_de(r, {rel.lower(): "x"}) for (r,) in bd.execute("SELECT ruta FROM archivos WHERE disco_id=?", (did,))):
+            raise SystemExit(f"En {disco['nombre']} no consta «{rel}».")
+        lista[rel.lower()] = motivo.strip()
+    bd.execute("INSERT OR REPLACE INTO ajustes VALUES (?, ?)", (f"asumido-{did}", json.dumps(lista, ensure_ascii=False)))
+    bd.commit()
+    print(f"{disco['nombre']}: «{rel}» {'se queda como está: ' + motivo.strip() if motivo.strip() else 'vuelve a contar como sin copia'}.")
+
+
 def recorrer(raiz: str, ilegibles: list, saltar: set[str] = frozenset()):
     """Archivos de todo el árbol, sin seguir enlaces (evita bucles y contar dos veces)."""
     pendientes = [raiz]
@@ -288,6 +399,8 @@ def recorrer(raiz: str, ilegibles: list, saltar: set[str] = frozenset()):
                 if e.is_dir(follow_symlinks=False):
                     if e.name.lower() not in IGNORAR and os.path.relpath(ruta, raiz).lower() not in saltar:
                         subcarpetas.append(ruta)
+                elif e.name.lower() == FICHA:
+                    continue
                 elif e.is_file(follow_symlinks=False):
                     st = e.stat(follow_symlinks=False)
                     yield ruta, e.name, st
@@ -566,16 +679,17 @@ def resumen(bd: sqlite3.Connection) -> dict:
             donde[h] = donde.get(h, ()) + (d,)
     tipo_de = {e: n for n, exts in TIPOS for e in exts}
     carpetas: dict = {}
-    salida = {d: {"archivos": 0, "bytes": 0, "solo_archivos": 0, "solo_bytes": 0, "tipos": {}} for d in discos}
+    salida = {d: {"archivos": 0, "bytes": 0, "solo_archivos": 0, "solo_bytes": 0, "asumido": {}, "tipos": {}} for d in discos}
+    asumido = {d: asumidos(bd, d) for d in discos}
     plegadas: dict = {}
-    for did, carpeta, ext, t, h in bd.execute("SELECT disco_id, carpeta, ext, tam, huella FROM archivos"):
+    for did, ruta_archivo, carpeta, ext, t, h in bd.execute("SELECT disco_id, ruta, carpeta, ext, tam, huella FROM archivos"):
         if did not in discos:
             continue
         if carpeta not in plegadas:
             plegadas[carpeta] = plegar(carpeta)
         ruta, cache = plegadas[carpeta]
         tipo = "Otros" if cache else tipo_de.get(ext, "Otros")
-        c = carpetas.setdefault((did, ruta), [0, 0, 0, 0, 0, set()])
+        c = carpetas.setdefault((did, ruta), [0, 0, 0, 0, 0, set(), 0, 0])
         s = salida[did]
         c[0] += 1
         c[1] += t
@@ -590,6 +704,12 @@ def resumen(bd: sqlite3.Connection) -> dict:
         fuera = [o for o in donde[h] if aparato(discos[o]) != aparato(discos[did])]
         if fuera:
             c[5].update(fuera)
+        elif motivo := motivo_de(ruta_archivo, asumido[did]):
+            c[6] += 1
+            c[7] += t
+            x = s["asumido"].setdefault(motivo, [0, 0])
+            x[0] += 1
+            x[1] += t
         else:
             c[3] += 1
             c[4] += t
@@ -608,7 +728,7 @@ def resumen(bd: sqlite3.Connection) -> dict:
         "etiquetas": etiquetas,
         "parejas": [pareja(bd, n) for n in con_copia],
         "originales": en_originales(bd),
-        "carpetas": [[did, r or "(sueltos)", c[0], c[1], c[2], c[3], c[4], ", ".join(discos[o]["nombre"] for o in sorted(c[5]))]
+        "carpetas": [[did, r or "(sueltos)", c[0], c[1], c[2], c[3], c[4], c[6], c[7], ", ".join(discos[o]["nombre"] for o in sorted(c[5]))]
                      for (did, r), c in carpetas.items()],
     }
 
@@ -681,11 +801,15 @@ def elegir(bd: sqlite3.Connection) -> Path | None:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(prog="forja", description="Censo de discos. Solo lectura.")
-    p.add_argument("discos", nargs="*", help="letras a censar, p. ej. H: I:")
+    p.add_argument("discos", nargs="*", help="letras o nombres a censar, p. ej. H: BKRAW-23")
     p.add_argument("--discos", dest="lista", action="store_true", help="lista los discos censados")
+    p.add_argument("--conectados", action="store_true", help="qué disco es cada letra")
+    p.add_argument("--identificar", action="store_true", help="escribe la ficha en los conectados, o solo en los que digas")
     p.add_argument("--informe", metavar="DISCO")
     p.add_argument("--nota", nargs="+", metavar="TEXTO", help='VID23 "qué es"; o solo el texto, al censar un disco')
     p.add_argument("--fuera", nargs=2, metavar=("DISCO", "CARPETA"), help="esa carpeta no es de Forja: no censarla más")
+    p.add_argument("--asumir", nargs=3, metavar=("DISCO", "RUTA", "MOTIVO"),
+                   help='eso puede quedarse con una sola copia (en azul, no en rojo); con motivo "" se deshace')
     p.add_argument("--web", action="store_true", help="manda el resumen a Trackbitos")
     p.add_argument("--copia", metavar="CARPETA", help="dónde dejar una copia de la lista tras cada censo")
     a = p.parse_args()
@@ -700,6 +824,12 @@ def main() -> int:
         dejar_fuera(bd, por_nombre(bd, a.fuera[0]), a.fuera[1])
         copiar_base(bd)
         return 0 if enviar(bd) else 1
+    if a.asumir:
+        asumir(bd, por_nombre(bd, a.asumir[0]), a.asumir[1], a.asumir[2])
+        copiar_base(bd)
+        return 0 if enviar(bd) else 1
+    if a.conectados or a.identificar:
+        return identificar_discos(bd, a.identificar, [x.lower() for x in a.discos])
     if a.web:
         return 0 if enviar(bd) else 1
     if a.lista:
@@ -720,7 +850,18 @@ def main() -> int:
         print(f"Nota de {d['nombre']} cambiada.")
         return 0
 
-    cola = [Path(x.rstrip(":\\/").upper() + ":\\") if len(x.rstrip(":\\/")) == 1 else Path(x) for x in a.discos]
+    cola = []
+    for x in a.discos:
+        letra = x.rstrip(":\\/")
+        if len(letra) == 1:
+            cola.append(Path(letra.upper() + ":\\"))
+        elif bd.execute("SELECT 1 FROM discos WHERE nombre=? COLLATE NOCASE", (x,)).fetchone():
+            raiz = montado(bd, x)
+            if raiz is None:
+                raise SystemExit(f"{x} no está conectado.")
+            cola.append(raiz)
+        else:
+            cola.append(Path(x))
     preguntar = not cola
     try:
         while True:

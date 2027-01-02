@@ -32,7 +32,7 @@ class Agente extends BaseController
         }
         $filas = [];
         foreach ((array) ($this->cuerpo()['filas'] ?? []) as $f) {
-            if (! is_array($f) || count($f) !== 8) {
+            if (! is_array($f) || count($f) !== 10) {
                 return $this->response->setStatusCode(422)->setJSON(['error' => 'Fila de carpeta mal formada.']);
             }
             $filas[] = [
@@ -44,7 +44,9 @@ class Agente extends BaseController
                 'material'      => (int) $f[4],
                 'solo_archivos' => (int) $f[5],
                 'solo_bytes'    => (int) $f[6],
-                'otros'         => mb_substr((string) $f[7], 0, 500),
+                'asumido_archivos' => (int) $f[7],
+                'asumido_bytes' => (int) $f[8],
+                'otros'         => mb_substr((string) $f[9], 0, 500),
             ];
         }
         if ($filas) {
