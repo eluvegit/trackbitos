@@ -32,8 +32,7 @@
 .su-uso { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; font-size: 13px; color: var(--fv-text-2); font-variant-numeric: tabular-nums; }
 .su-uso b { font-weight: 600; color: var(--fv-text); }
 .su-uso > i { flex-basis: 100%; height: 6px; overflow: hidden; border-radius: 6px; background: var(--fv-border-2); }
-.su-uso > i > i { display: block; height: 100%; border-radius: 6px; background: var(--fv-accent); }
-.su-uso.excede > i > i { background: #f0553f; }
+.su-uso > i > i { display: block; height: 100%; border-radius: 6px; }
 .su-uso.excede span:last-child { color: #ff8b78; font-weight: 600; }
 .su-dentro { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 12px; border-radius: 12px; background: var(--fv-inset); font-size: 13px; font-weight: 500; color: var(--fv-text-2); }
 .su-dentro:hover { color: var(--fv-text); background: var(--fv-hover); }
